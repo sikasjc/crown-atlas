@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import { createGame } from '../dist/simulation.js';
+import { playerRoster, applyRosterLosses, recruitArm } from '../dist/army.js';
+
+const game = createGame(), s = game.state;
+assert.equal(s.player.faction,null);
+assert.deepEqual(playerRoster(s), {infantry:2,spear:2,archer:1,knight:1});
+assert.equal(recruitArm(s,'knight').ok,false);
+assert.ok(game.act('audience','ravenhold').ok);assert.ok(game.act('swear','ravenhold').ok);
+const money=s.player.silver,muster=s.sites.ravenhold.garrison;
+assert.ok(recruitArm(s,'knight').ok);
+assert.equal(s.player.troops,7);
+assert.equal(s.player.roster.knight,2);
+assert.equal(s.player.silver,money-28);
+assert.equal(s.sites.ravenhold.garrison,muster-1);
+const limited=playerRoster(s,5);
+assert.equal(Object.values(limited).reduce((a,b)=>a+b),5);
+assert.ok(limited.knight>0);
+applyRosterLosses(s,{knight:2,spear:1});
+assert.equal(s.player.troops,4);
+assert.equal(playerRoster(s).knight,0);
+assert.deepEqual(playerRoster(createGame(game.save()).state),s.player.roster);
+s.player.troops+=6;
+assert.equal(playerRoster(s).infantry,8);
+s.player.at=null;
+assert.equal(recruitArm(s,'archer').ok,false);
+console.log('兵种补员、战损、旧兵力同步、出战上限与读档通过。');

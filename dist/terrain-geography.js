@@ -1,0 +1,169 @@
+// Map-space distances are shared by the illustration, the travel simulation and picking.
+export const extent = { west: -150, east: 150, north: -118, south: 118 };
+
+export const ridges = [
+  // center x/z, orientation, length, breadth, and prominence
+  [-46, -32, -.46, 28, 7, 1.0], [-18, -44, -.24, 19, 7.6, 1.1],
+  [37, -43, .48, 20, 7, .93], [0, -68, .14, 46, 9, 1.0],
+  [-52, 24, .7, 15, 6, .79], [41, 44, .34, 13, 5.8, .77],
+  [75, -63, -.42, 18, 5, .85], [-76, -3, 1.05, 11, 4.5, .55]
+];
+
+export const woods = [
+  [-43, -8, 14, 9], [-20, 4, 8, 8], [-23, 28, 11, 9], [13, 15, 13, 9],
+  [23, -22, 11, 9], [46, -5, 9, 9], [49, 31, 12, 8], [-4, -30, 9, 6],
+  [-59, -48, 14, 8], [-49, 53, 22, 13], [12, 62, 14, 11], [64, -38, 12, 9]
+];
+
+// The pass points along the local x axis. Roads, off-road travel and the cartographer
+// sample this same surface, including both rock ledges and the opening between them.
+export const plateaus = [
+  { name:'苍石高原', x:-57, z:-1, rx:15, rz:10.5, rise:6.1, turn:-.24, pass:1 },
+  { name:'赤砾台地', x:33, z:3, rx:11.3, rz:7.6, rise:4.6, turn:.19, pass:-1 }
+].map(p => ({...p, cos:Math.cos(p.turn), sin:Math.sin(p.turn)}));
+
+export const REEFS = [
+  { name:'白鸥屿', x:92, z:-32, rx:3.4, rz:2.4, kind:'island' },
+  { name:'三齿礁', x:82.4, z:-34.5, rx:2.5, rz:1.6, kind:'reef' },
+  { name:'盐牙浅滩', x:68.5, z:-14.5, rx:2.7, rz:1.7, kind:'reef' },
+  { name:'钟形礁', x:87.4, z:-5.5, rx:2.3, rz:1.4, kind:'reef' },
+  { name:'牧潮岛', x:84.5, z:22.5, rx:3.8, rz:2.5, kind:'island' },
+  { name:'碎银礁', x:91.2, z:27.5, rx:1.9, rz:1.4, kind:'reef' },
+  { name:'南岬暗礁', x:84, z:47, rx:2.6, rz:1.6, kind:'reef' }
+];
+const islands = REEFS.filter(r => r.kind === 'island');
+const smooth = (lo,hi,x) => {
+  const t=Math.max(0,Math.min(1,(x-lo)/(hi-lo)));
+  return t*t*(3-2*t);
+};
+
+export function plateauAt(x,z) {
+  for (const p of plateaus) {
+    const dx=x-p.x,dz=z-p.z;
+    if (Math.abs(dx)>p.rx*1.3 || Math.abs(dz)>p.rz*1.45) continue;
+    const u=(dx*p.cos+dz*p.sin)/p.rx, v=(dz*p.cos-dx*p.sin)/p.rz;
+    const radius=Math.sqrt(u*u+v*v);
+    const r=radius*(1+.055*Math.sin(u*5+v*3)+.045*Math.sin(v*8-u*2));
+    if(r>=1.14) continue;
+    const pass=smooth(.68,.95,p.pass*u/Math.max(.001,radius));
+    const ledges=.18*smooth(1.12,.92,r)+.46*smooth(.92,.80,r)+.36*smooth(.78,.66,r);
+    const level=ledges*(1-pass)+smooth(1.14,.36,r)*pass;
+    const rock=(1-pass)*smooth(.955,.88,r)*smooth(.64,.705,r);
+    return {level, elevation:p.rise*level, rock, cliff:r>=.68&&r<=.909&&pass<.53};
+  }
+  return null;
+}
+
+const riverKnots = [
+  [-58, -8], [-49,-10], [-40,-8], [-32,-13], [-24,-10], [-18,-13], [-11,-10],
+  [-4,-13], [3,-11], [9,-16], [15,-20], [22,-18], [28,-21], [34,-25],
+  [40,-21], [47,-26], [53,-22], [60,-25], [70,-28], [90,-33]
+];
+
+export function riverX(z) {
+  let i = 1;
+  while (i < riverKnots.length - 1 && riverKnots[i][0] < z) i++;
+  const [za, xa] = riverKnots[i-1], [zb, xb] = riverKnots[i];
+  const t = Math.max(0, Math.min(1, (z-za)/(zb-za)));
+  const prev = riverKnots[Math.max(0,i-2)], next = riverKnots[Math.min(riverKnots.length-1,i+1)];
+  const tangentA = (xb-prev[1])/(zb-prev[0])*(zb-za);
+  const tangentB = (next[1]-xa)/(next[0]-za)*(zb-za);
+  return xa + (xb-xa)*(3*t*t-2*t*t*t) + tangentA*t*(1-t)*(1-t) - tangentB*t*t*(1-t);
+}
+
+export function riverWidth(z) {
+  return .38 + Math.max(0, Math.min(1, (z + 55) / 113)) * 2.56;
+}
+
+function coastRipple(z) {
+  return 1.25*Math.sin(z*.51) + .72*Math.cos(z*.89) + .32*Math.sin(z*1.95);
+}
+
+function islandDepth(r,x,z) {
+  const u=(x-r.x)/r.rx,v=(z-r.z)/r.rz;
+  return (1-Math.sqrt(u*u+v*v)*(1+.09*Math.sin(u*5+v*3)))*Math.min(r.rx,r.rz);
+}
+
+export function coastDepth(x,z) {
+  const west = -89 + 55/(1+Math.exp(-(z-24)*.077)) + 5*Math.sin(z*.106) + coastRipple(z) + 10*Math.exp(-((z-55)**2)/31);
+  const east = 78 - 17*Math.exp(-((z+18)**2)/175) - 18*Math.exp(-((z-17)**2)/142)
+    + 6*Math.sin(z*.09) - coastRipple(z+.9)
+    + 6*smooth(5,0,Math.abs(z+30)) - 4*smooth(5,0,Math.abs(z+37))
+    + 5*smooth(5,0,Math.abs(z-30));
+  const south = 87 - 24*Math.exp(-((x+22)**2)/360) + 4*Math.sin(x*.13) + coastRipple(x)*.7;
+  // Two tidal arms leave a narrow, walkable strip between the marsh and the western headland.
+  const inlet = Math.max(49-z, Math.abs(x+19+3*Math.sin((z-50)*.16))-3.3-.13*Math.max(0,z-53));
+  let shore=Math.min(x-west, east-x, south-z, inlet);
+  // Keep near-shore soundings around the islands continuous out into deep water.
+  for(const island of islands) {
+    if(Math.abs(x-island.x)<island.rx+22 && Math.abs(z-island.z)<island.rz+22)
+      shore=Math.max(shore,islandDepth(island,x,z));
+  }
+  return shore;
+}
+
+export function isNavigableSea(x,z) {
+  if (!Number.isFinite(x) || !Number.isFinite(z) || coastDepth(x,z)>-.85) return false;
+  return !REEFS.some(r => ((x-r.x)/(r.rx+.85))**2 + ((z-r.z)/(r.rz+.85))**2 <= 1);
+}
+
+export function lakeDepth(x,z) {
+  const dx = x-52.5, dz = z-4.5;
+  const a = dx*.91+dz*.42, b = -dx*.42+dz*.91;
+  return (Math.sqrt((a/6.8)**2+(b/3.1)**2) - 1)*3 + .50*Math.sin(x*.85+z*.57)+.23*Math.cos(z*1.55);
+}
+
+export function ridgeAt(x,z) {
+  let strongest = 0;
+  for (const [cx,cz,angle,rx,rz,strength] of ridges) {
+    const dx=x-cx, dz=z-cz, c=Math.cos(angle), s=Math.sin(angle);
+    const u=(dx*c+dz*s)/rx, v=(-dx*s+dz*c)/rz;
+    strongest = Math.max(strongest, Math.max(0,1-u*u-v*v)*strength);
+  }
+  return strongest;
+}
+
+export function forestAt(x,z) {
+  let cover = 0;
+  for (const [cx,cz,rx,rz] of woods) {
+    cover = Math.max(cover, 1-((x-cx)/rx)**2-((z-cz)/rz)**2);
+  }
+  return Math.max(0,cover + .12*Math.sin(x*.84)*Math.sin(z*.53));
+}
+
+export function biomeAt(x,z) {
+  if (coastDepth(x,z) < 0) return '海域';
+  if (lakeDepth(x,z) < 0) return '湖泊';
+  if (z > -58 && Math.abs(x-riverX(z)) < riverWidth(z)*.55) return '河流';
+  const p=plateauAt(x,z),ridge=ridgeAt(x,z);
+  if (p?.cliff || ridge>.57) return '山脉';
+  if (p && p.level>.84) return '高原';
+  if (ridge>.14 || p && p.level>.14) return '山地';
+  if (forestAt(x,z) > .25) return '森林';
+  if (((x+26)/9)**2 + ((z-49)/8)**2 < 1 || ((x-54)/6)**2+((z-12)/5)**2<1) return '沼泽';
+  if (z > 50 && z < 62 && x > -36 && x < -16) return '地峡';
+  if (z > -49 && z < -27 && Math.abs(x-riverX(z)) < 3.9) return '峡谷';
+  return '草原';
+}
+
+export function heightAt(x,z) {
+  const land = Math.max(0, Math.min(1, coastDepth(x,z)/3, lakeDepth(x,z)/1.7));
+  const bank = z > -58 ? Math.max(0,Math.min(1,(Math.abs(x-riverX(z))-.35*riverWidth(z))/2.1)) : 1;
+  const rim = canyonRim(x,z);
+  return land * (.13 + bank*(.28 + .10*Math.sin(x*.15+z*.12) + .12*Math.cos(z*.22) + 1.55*ridgeAt(x,z)) + rim*2.15 + (plateauAt(x,z)?.elevation || 0));
+}
+
+export function canyonRim(x,z) {
+  if(z < -52 || z > -25) return 0;
+  const edge=Math.abs(x-riverX(z))-1.05, ends=Math.min(1,(z+52)/5,(-25-z)/6);
+  return ends * Math.max(0,Math.min(1,edge/.78)) * Math.exp(-Math.max(0,edge-.78)/2.65);
+}
+
+export function roadPoint(a,b,t) {
+  if (a.x>b.x || (a.x===b.x && a.z>b.z)) return roadPoint(b,a,1-t);
+  const dx=b.x-a.x, dz=b.z-a.z, length=Math.hypot(dx,dz);
+  if (!length) return {x:a.x,z:a.z};
+  const phase=(a.x+b.x+a.z+b.z)*.137;
+  const bend = Math.sin(Math.PI*t) * (Math.sin(phase+4*t)*3.82 + Math.sin(phase+10*t)*1.95) * Math.min(1,length/24);
+  return {x:a.x+dx*t-dz/length*bend,z:a.z+dz*t+dx/length*bend};
+}

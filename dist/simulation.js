@@ -1,0 +1,948 @@
+import {createDialogue} from './dialogue.js';
+import {restoreStories,expireStories,witnessBattle} from './personal-quests.js';
+import { initialDevelopment, validDevelopment, recordTrade, dailyDevelopment, settlementInfo, resettlementSize, resettle } from './settlement-economy.js';
+import { transferSettlement } from './conquest.js';
+import { roadPoint } from './terrain-geography.js';
+import { createNavigation, moveAlongRoute, distance as dist, clamp } from './march.js';
+import { PLAYER_HOUSE as CROWN, FREE_BANNER, claimantFaction, playerRoster, recruitmentReason } from './army.js';
+import { fortificationLevel, siegeWorkshop, restoreSiegeTrain, siegeBreachValid, consumeSiegeEngines } from './siege-campaign.js';
+import { standing, changeFavor, makeAlliance, mobilizeCounters, marchCounter, resolveCounterBattle } from './diplomacy.js';
+import { startingTroops, validTroopBands, enlistTroops, deployTroops, lockTroopPromotion, settleTroopBattle, troopStrength } from './troop-tree.js';
+import { PORTS, createMaritime } from './maritime.js';
+
+const NORTH = '灰杉家族';
+const LEAGUE = '潮汐商盟';
+const CHURCH = '晨钟教团';
+const FACTIONS = [CROWN, NORTH, LEAGUE, CHURCH, FREE_BANNER];
+const garrisonBase = {capital:96,fort:76,pass:60,port:54,abbey:40,manor:32,village:32};
+const garrisonCapacity = (site,market) => garrisonBase[site.type]+8*market.level;
+
+export const SITES = [
+  { id: 'ravenhold', name: '鸦冠城', type: 'capital', x: 4, z: -3, faction: CROWN, product: '织布', description: '王廷所在。两条驿道在城门外相会，各领的誓约都在鸦冠厅内存档。' },
+  { id: 'ashford', name: '白桦村', type: 'village', x: -37, z: 14, faction: CROWN, product: '谷物', description: '桦林中的农户以谷物换取织布，也常为经过的领主募集乡勇。' },
+  { id: 'goldfield', name: '金穗庄园', type: 'manor', x: 32, z: 24, faction: CROWN, product: '谷物', description: '河谷最肥沃的麦田属于庄园佃户。领主出资修缮谷仓后，可按日分得田租。' },
+  { id: 'westgate', name: '西风关', type: 'pass', x: -34, z: -32, faction: NORTH, product: '守备', description: '石垒扼守西部山口。谁掌管关防，谁就掌管北境与河谷之间的商路。' },
+  PORTS[0],
+  { id: 'frostwatch', name: '霜峭堡', type: 'fort', x: 21, z: -44, faction: NORTH, product: '守备', description: '北境诸侯倚仗这座山堡控制王道，先王失落的王冠也藏在这里。' },
+  { id: 'reedmoor', name: '芦泽村', type: 'village', x: -8, z: 45, faction: LEAGUE, product: '谷物', description: '芦苇荡旁的木屋供应鱼干与谷物。村民会把需要送往邻镇的公文交给来客。' },
+  { id: 'dawnabbey', name: '晨钟修院', type: 'abbey', x: 61, z: 43, faction: CHURCH, product: '织布', description: '修士编织细布，照料旅人。捐资举办集会可以改善家族与教团的关系。' },
+  ...PORTS.slice(1)
+];
+
+export const ROADS = [
+  ['ravenhold', 'ashford'], ['ravenhold', 'goldfield'], ['ravenhold', 'westgate'],
+  ['ravenhold', 'saltport'], ['ravenhold', 'frostwatch'], ['ravenhold', 'reedmoor'],
+  ['ashford', 'westgate'], ['ashford', 'reedmoor'], ['westgate', 'frostwatch'],
+  ['saltport', 'frostwatch'], ['saltport', 'goldfield'], ['goldfield', 'dawnabbey'],
+  ['goldfield', 'reedmoor'], ['frostwatch','northhaven'], ['dawnabbey','southbay']
+];
+
+const byId = Object.fromEntries(SITES.map(site => [site.id, site]));
+const navigation = createNavigation(SITES, ROADS);
+const DAY_SECONDS = 23;
+const SEASONS = ['春季', '夏季', '秋季', '冬季'];
+const WEATHER = ['晴天', '阴天', '细雨', '晴天', '暴雨', '阴天', '雷电', '晴天', '细雨'];
+const raiderTrail = [{x:24,z:10}, {x:17,z:23}, {x:5,z:15}, {x:-18,z:-20}, {x:-6,z:-14}, {x:10,z:7}];
+const now = s => (s.day - 1) * DAY_SECONDS + s.time;
+const borderRivals=(a,b)=>(a===CROWN&&b===NORTH)||(a===NORTH&&b===CROWN);
+const hostile = (s,npc) => !!npc && (npc.job==='raider' || (npc.job==='marshal' && npc.faction!==s.player.faction && !s.relations[npc.faction] &&
+  (npc.reclaim || standing(s,npc.faction)<=-30 || borderRivals(s.player.faction,npc.faction))));
+const planVisit = npc => navigation.plan(npc, npc.job === 'raider' ? raiderTrail[npc.trips % raiderTrail.length] : byId[npc.target], npc);
+
+const arms = ['infantry','spear','archer','knight'];
+const countRoster = roster => arms.reduce((sum,kind) => sum + roster[kind],0);
+const validRoster = roster => !!roster && arms.every(kind => Number.isSafeInteger(roster[kind]) && roster[kind] >= 0);
+const sortieLimit = () => 40;
+
+function fitEnemyRoster(previous, count, raiders = false) {
+  const result = validRoster(previous) ? {...previous} : {infantry:0,spear:0,archer:0,knight:0};
+  const levy = raiders ? ['infantry','knight','archer','spear','knight','infantry','archer'] :
+    ['spear','infantry','archer','knight','spear','infantry','archer','infantry'];
+  let strength = countRoster(result);
+  // Roster changes outside a battle (e.g. recruitment or a patrol clash) also affect the next muster.
+  while (strength > count) {
+    const biggest = arms.reduce((a,b) => result[a] >= result[b] ? a : b);
+    result[biggest]--; strength--;
+  }
+  while (strength < count) {
+    result[levy[strength % levy.length]]++; strength++;
+  }
+  return result;
+}
+
+function casualties(deployed, report, fallback = 0) {
+  const lost = {};
+  if (report?.byType) {
+    for (const kind of arms) {
+      const count = Math.floor(Number(report.byType[kind]?.fallen) || 0);
+      lost[kind] = clamp(count,0,deployed[kind]);
+    }
+  } else {
+    let remaining = clamp(Math.floor(Number(report?.fallen ?? fallback) || 0),0,countRoster(deployed));
+    for (const kind of arms) {
+      lost[kind] = Math.min(remaining,deployed[kind]);
+      remaining -= lost[kind];
+    }
+  }
+  return lost;
+}
+
+function localSite(position) {
+  return SITES.find(site => dist(site, position) <= (site.type === 'capital' ? 9 : 6.6))?.id ?? null;
+}
+
+function newGame() {
+  const sites = {};
+  for (const site of SITES) {
+    const farm = site.product === '谷物';
+    sites[site.id] = { faction: site.faction, stock: farm ? 72 : 38, cloth: farm ? 8 : 26,
+      garrison:garrisonBase[site.type], ...initialDevelopment(site) };
+  }
+  const roster = [
+    ['mara', '玛拉的骡队', 'caravan', 'trader', LEAGUE, 'ashford', 'ravenhold'],
+    ['lyon', '里昂的布商队', 'caravan', 'trader', LEAGUE, 'saltport', 'goldfield'],
+    ['owen', '奥文的巡骑', 'patrol', 'marshal', CROWN, 'ravenhold', 'westgate'],
+    ['birgit', '北境征召军', 'patrol', 'marshal', NORTH, 'frostwatch', 'westgate'],
+    ['ilda', '伊尔妲使团', 'envoy', 'courier', CHURCH, 'dawnabbey', 'goldfield'],
+    ['bram', '庄园收粮队', 'caravan', 'steward', CROWN, 'reedmoor', 'goldfield'],
+    ['redlance', '赤枪游骑', 'patrol', 'raider', '赤枪佣兵团', 'westgate', 'goldfield'],
+    ['tideguard', '商盟护路军', 'patrol', 'marshal', LEAGUE, 'saltport', 'reedmoor'],
+    ['abbeyguard', '晨钟守望军', 'patrol', 'marshal', CHURCH, 'dawnabbey', 'southbay']
+  ];
+  const npcs = roster.map(([id, name, kind, job, faction, home, target], i) => {
+    const start = job === 'raider' ? {x:10,z:7} : roadPoint(byId[home], byId[target], .22 + (i % 3) * .16);
+    const npc = { id, name, kind, job, faction, home, target, ...start,
+      heading: 0, wait: 0, cargo: job === 'trader' ? 12 : 0, ware: i === 1 ? 'cloth' : 'stock',
+      silver: 160, strength: {marshal:48,raider:14,trader:12,steward:10,courier:8}[job], trips: 0, greetedDay: 0,
+      morale: job === 'raider' ? 73 : 82, readyAt:0, repathAt:0, chasing:false, hostile:job === 'raider',
+      task: { trader: '运货', marshal: '巡防', courier: '递送公文', steward: '押运收成', raider:'巡掠荒野' }[job] };
+    npc.route = planVisit(npc);
+    return npc;
+  });
+  return {
+    version: 2, battleSerial:0, encounter:null, encounterCooldown:0, day: 1, time: 0, speed: 1, season: '春季', weather: '晴天', stage: 0, won: false,
+    player: { name: '埃德里克·瓦伦', house: CROWN, faction:null, x: -3.3, z: 1.9, heading: -.8, at: 'ravenhold',
+      destination: null, waypoint:null, pursuit:null, repathAt:0, morale:88, route: [], silver: 160, food: 60, troops: 6, troopBands:startingTroops(6), renown: 12, cloth: 0 },
+    sites, npcs, estate: false, contract: null, contractCount: 0, lastWork: {}, relations: {},
+    logs: [{ id: 1, day: 1, kind: 'quest', text: '你带着六名随从抵达鸦冠城，尚未向任何势力宣誓。摄政议会正在招募递送敕令的骑手。' }],
+    nextLog: 2
+  };
+}
+
+function record(state, text, kind = 'world') {
+  state.logs.unshift({ id: state.nextLog++, day: state.day, text, kind });
+  if (state.logs.length > 60) state.logs.pop();
+}
+
+function unitPrice(siteId, market, ware) {
+  if (ware === 'stock') return Math.max(2, Math.min(8, (byId[siteId].product === '谷物' ? 5 : 8) - Math.floor(market.stock / 20)));
+  return Math.max(4, Math.min(15, (byId[siteId].product === '织布' ? 9 : 14) - Math.floor(market.cloth / 14)));
+}
+
+function dailyTurn(s) {
+  s.day++;
+  expireStories(s,record);
+  s.season = SEASONS[Math.floor((s.day - 1) / 7) % 4];
+  s.weather = WEATHER[Math.floor((s.day - 1) / 2) % WEATHER.length];
+  const yieldFactor = { 春季: 1, 夏季: 1.3, 秋季: 1.7, 冬季: .5 }[s.season];
+  const weatherFactor = s.weather === '暴雨' || s.weather === '雷电' ? .65 : 1;
+  for (const site of SITES) {
+    const market = s.sites[site.id];
+    const grain = site.product === '谷物' ? 14 : 2;
+    const granary=110+market.level*30;
+    const households=Math.max(2,Math.ceil(market.population/450));
+    market.stock = clamp(market.stock + Math.round(grain * yieldFactor * weatherFactor * market.productionFactor) - households,0,granary);
+    market.cloth = Math.min(55+market.level*15, market.cloth + (site.product === '织布' ? 4+market.level : 1));
+    const previous=market.level;
+    dailyDevelopment(site,market);
+    if (previous!==market.level) {
+      const info=settlementInfo(site,market);
+      record(s,site.name+(market.level>previous?'晋升为':'降级为')+info.title+'，繁荣度 '+market.prosperity+'。','world');
+    }
+    const capacity=garrisonCapacity(site,market);
+    if(market.garrison<capacity)market.garrison=Math.min(capacity,market.garrison+2);
+    if (market.guardRoster) {
+      const ready = Math.min(sortieLimit(site.id), market.garrison, countRoster(market.guardRoster) + 1);
+      market.guardRoster = fitEnemyRoster(market.guardRoster,ready);
+    }
+  }
+  const upkeep = Math.max(1, Math.ceil(s.player.troops / 10));
+  if (s.player.food < upkeep && s.player.troops > 6) {
+    s.player.troops--;playerRoster(s);
+    record(s, '军粮不足，一名随从离队。村庄和庄园可以补充粮草。', 'army');
+  }
+  s.player.food = Math.max(0, s.player.food - upkeep);
+  if (s.estate) {
+    const rent = Math.max(2, Math.round(5 * yieldFactor * weatherFactor));
+    s.player.food += rent;
+    s.player.silver += 5;
+    record(s, '金穗庄园交付田租，得到 ' + rent + ' 粮草和 5 银币。', 'trade');
+  }
+  if ((s.day - 1) % 7 === 0) record(s, s.season + '开始，各领地按新季节安排生产。');
+}
+
+const otherSite = (current, ids, score) => ids.filter(id => id !== current).sort((a, b) => score(b) - score(a))[0];
+const allIds = SITES.map(site => site.id);
+
+function tradeVisit(s, npc, here) {
+  const local = s.sites[here];
+  if (npc.cargo) {
+    const amount = npc.cargo;
+    npc.silver += amount * unitPrice(here, local, npc.ware);
+    local[npc.ware] += amount;
+    recordTrade(local,amount);
+    const commodity = npc.ware === 'stock' ? '谷物' : '织布';
+    record(s, npc.name + '向' + byId[here].name + '交付了 ' + amount + ' 份' + commodity + '。', 'trade');
+    npc.cargo = 0;
+  }
+  // Merchants compare the actual local purchase price against offers elsewhere before departing.
+  let best = null;
+  for (const ware of ['stock', 'cloth']) {
+    const buy = unitPrice(here, local, ware);
+    const quantity = Math.min(15, Math.floor(local[ware] / 2), Math.floor(npc.silver / buy));
+    if (quantity < 2) continue;
+    for (const target of allIds) {
+      if (target === here) continue;
+      const margin = (unitPrice(target, s.sites[target], ware) - buy) * quantity - dist(byId[here], byId[target]) * .12;
+      if (margin > 0 && (!best || margin > best.margin)) best = { ware, buy, quantity, target, margin };
+    }
+  }
+  if (best) {
+    npc.ware = best.ware;
+    npc.cargo = best.quantity;
+    npc.silver -= best.buy * best.quantity;
+    local[best.ware] -= best.quantity;
+    recordTrade(local,best.quantity);
+    npc.task = npc.ware === 'stock' ? '运送谷物' : '运送织布';
+    return best.target;
+  }
+  npc.task = '寻找货源';
+  return otherSite(here, allIds, id => s.sites[id].stock + s.sites[id].cloth * .5 - dist(byId[here], byId[id]) * .35);
+}
+
+function fulfillVisit(s, npc) {
+  const here = npc.target;
+  npc.trips++;
+  let next;
+  if (npc.job === 'trader') next = tradeVisit(s, npc, here);
+  if (npc.job === 'courier') {
+    const sequence = ['goldfield', 'saltport', 'ravenhold', 'dawnabbey'];
+    if(s.sites[here].garrison<garrisonCapacity(byId[here],s.sites[here]))s.sites[here].garrison++;
+    record(s, npc.name + '在' + byId[here].name + '递交了领主的通行文书。', 'council');
+    next = sequence[npc.trips % sequence.length];
+  }
+  if (npc.job === 'steward') {
+    const crops = Math.min(8, s.sites[here].stock);
+    if (here === 'goldfield') {
+      s.sites[here].stock += npc.cargo;
+      npc.cargo = 0;
+      npc.task = '前往收粮';
+      next = npc.trips % 4 === 1 ? 'ashford' : 'reedmoor';
+    } else {
+      npc.cargo = crops;
+      s.sites[here].stock -= crops;
+      npc.task = '押运收成';
+      next = 'goldfield';
+    }
+  }
+  if (npc.job === 'raider') {
+    npc.strength = Math.min(19, npc.strength + 1);
+    const waypoint = raiderTrail[npc.trips % raiderTrail.length];
+    next = SITES.reduce((best,site) => dist(site,waypoint) < dist(best,waypoint) ? site : best).id;
+    npc.task = '巡掠荒野';
+  }
+  if (npc.job === 'marshal') {
+    const market = s.sites[here];
+    const rivals=borderRivals(npc.faction,market.faction);
+    const truce=(s.player.faction===CROWN&&s.relations[NORTH])||(s.player.faction===NORTH&&s.relations[CROWN]);
+    const frontier = here==='ashford' || (here==='westgate' && s.stage<4) || here===npc.home;
+    if (frontier && rivals && !market.counterclaim && !s.npcs.some(n=>n.reclaim&&n.target===here) && !truce && s.day-(market.lastOccupiedDay??-10)>=3) {
+      if (navigation.status(npc,s.weather).power>=market.garrison) {
+        const change=transferSettlement(s,byId[here],npc.faction,Math.max(9,Math.floor(npc.strength*.6)));
+        record(s,npc.name+'攻占'+byId[here].name+'。'+change,'war');
+      } else {
+        market.garrison=Math.max(5,market.garrison-5);
+        record(s,byId[here].name+'守军击退'+npc.name+'。','war');
+      }
+      npc.strength=Math.max(10,npc.strength-7);
+    } else if (here!==npc.home && market.faction===npc.faction) {
+      if(market.garrison<garrisonCapacity(byId[here],market))market.garrison+=Math.min(2,garrisonCapacity(byId[here],market)-market.garrison);
+    }
+    if (here===npc.home) {
+      if (market.faction===npc.faction && npc.strength<60) npc.strength=Math.min(60,npc.strength+8);
+      // Both armies maintain a second frontier at Ashford after their initial race for the pass.
+      next = npc.faction===LEAGUE ? (npc.trips%4===0?'southbay':'reedmoor') : npc.faction===CHURCH ? (npc.trips%4===0?'southbay':'reedmoor') :
+        !truce && s.day>=6 && (npc.trips%8===4 || s.stage>=4) ? 'ashford' :
+        s.stage<4 ? 'westgate' : npc.faction===NORTH ? 'northhaven' : 'ashford';
+      npc.task=(npc.faction===CHURCH || npc.faction===LEAGUE || s.sites[next].faction===npc.faction || truce?'巡防':'进军')+byId[next].name;
+    } else {
+      npc.task='返回驻地';next=npc.home;
+    }
+  }
+  npc.target = next;
+  npc.route = planVisit(npc);
+  npc.wait = 3 + (npc.trips % 3) * 1.3;
+}
+
+const CHAPTERS = [
+  { title: '鸦冠之誓', description: '你带着六名随从抵达鸦冠城。可在军务中雇用独立佣兵，或在领地向当地势力宣誓。觐见议会、递送粮草可赚取威望和第一枚盟印。',
+    steps: [['ravenhold', '在鸦冠城会见摄政官伊索尔德'], ['goldfield', '把 15 粮草交给金穗庄园的玛尔塔']] },
+  { title: '西风关的誓旗', description: '西部山口的驻军只听从执印者。带着庄园盟印，与守备官会面，重新订立关防誓约。',
+    steps: [['westgate', '与西风关的奥斯温商议关防'], ['westgate', '选择战术或议和，取得关防盟印']] },
+  { title: '霜堡寻冠', description: '两枚盟印足以号召诸侯。前往霜峭堡，在北境领主转移先王的王冠之前收回它。',
+    steps: [['frostwatch', '在霜峭堡请鲁娜召集诸侯'], ['frostwatch', '攻取霜峭堡或谈判交还王冠']] },
+  { title: '诸领加冕', description: '带着先王的王冠返回鸦冠城。等待已久的议会将见证新君与各领的盟约。',
+    steps: [['ravenhold', '在鸦冠厅举行加冕典礼']] }
+];
+const allSteps = CHAPTERS.flatMap(chapter => chapter.steps);
+
+function currentQuest(s) {
+  const index = s.stage < 6 ? Math.floor(s.stage / 2) : 3;
+  const chapter = CHAPTERS[index];
+  const steps = chapter.steps.map(([target, text], i) => ({ text, target, done: s.stage > index * 2 + i }));
+  return { title: chapter.title, description: chapter.description, steps, target: allSteps[s.stage]?.[0] ?? 'ravenhold',
+    chapter: index + 1, progress: s.stage / allSteps.length, objective: allSteps[s.stage]?.[1] ?? '诸领已经加冕' };
+}
+
+function advance(s, message, rewards = {}) {
+  s.stage++;
+  for (const [key, amount] of Object.entries(rewards)) s.player[key] += amount;
+  if(rewards.troops)playerRoster(s);
+  s.won = s.stage === allSteps.length;
+  return message;
+}
+
+function options(s, siteId) {
+  const site = byId[siteId];
+  if (!site) return [];
+  const p = s.player, market = s.sites[siteId];
+  const list = [];
+  function add(id, group, label, detail, requirement, run) {
+    const reason = p.at !== siteId ? '请先率队抵达' + site.name : requirement || '';
+    list.push({ id, group, label, detail, disabled: !!reason, reason, run });
+  }
+
+  if (!s.won && allSteps[s.stage][0] === siteId) {
+    const addQuest = (id, label, detail, reason, run) => add(id, '主线', label, detail, reason, run);
+    switch (s.stage) {
+      case 0:
+        addQuest('audience', '觐见摄政议会', '领取征粮敕令，威望 +3', '', () =>
+          advance(s, '摄政官递上征粮敕令。请前往金穗庄园交付 15 粮草。你也已获得宣誓所需的威望，可在领地选择效忠。', { renown: 3 }));
+        break;
+      case 1:
+        addQuest('provision', '交付赈济粮草', '粮草 −15，取得庄园盟印', p.food < 15 && '需要 15 粮草', () =>
+          advance(s, '谷仓重新开门。庄园长交出麦穗盟印，并为你的军队捐助 35 银币。', { food: -15, silver: 35, renown: 5 }));
+        break;
+      case 2:
+        addQuest('council', '会见关隘守备官', '查明关防，召开军议', '', () =>
+          advance(s, '守备官愿意重订关防。你可以用冲车或云梯攻关，也可以付通行费换取盟印。'));
+        break;
+      case 4:
+        addQuest('muster', '召集城下诸侯', '展示两枚盟印，接应 4 名瓦伦骑士', '', () => {
+          enlistTroops(s,'knight',4);
+          return advance(s, '盟旗在霜峭堡城下聚齐。从鸦冠城赶来的四名瓦伦骑士加入军营，诸侯等待你的决断。');
+        });
+        break;
+      case 3:
+      case 5: {
+        const siege = s.stage === 5;
+        const tribute = siege ? 95 : 65;
+        function resolve(costs, method) {
+          return advance(s, method + '。' + (siege ? '守臣交还了先王的王冠，返回鸦冠城即可加冕。' : '关隘重开，你取得关防盟印。两枚盟印已齐，可以召集诸侯进军霜峭堡。'),
+            { ...costs, renown: siege ? 9 : 6 });
+        }
+        if (market.faction===p.faction) addQuest('ratify','接收守臣效忠',siege?'领受守臣呈交的王冠':'由本方守臣呈交关防盟印','',
+          ()=>resolve({},'守臣依誓在印册上签名'));
+        else if (!s.relations[market.faction]) addQuest('ride', '亲率部队攻城', '面对当地守备军。城门与城墙需要使用攻城器械突破。至少 6 名随从。',
+          p.troops < 6 && '需要至少 6 名随从', () => '你带领亲卫驰入战场。');
+        addQuest('pact', siege ? '谈判交还王冠' : '谈判通行权', '支付 ' + tribute + ' 银币，取得'+(siege?'王冠':'关防盟印')+'，当地领主保留领地',
+          p.silver < tribute && '银币不足', () => {
+            if (siege && market.faction!==p.faction) makeAlliance(s,market.faction);
+            return resolve({ silver: -tribute }, '双方签订条约，当地领主保留领地');
+          });
+        break;
+      }
+      case 6:
+        addQuest('crown', '举行加冕典礼', '完成战役，继续治理鸦境诸领', '', () =>
+          advance(s, '晨钟响彻鸦冠城，埃德里克·瓦伦获封鸦境之王。诸领归于盟约，王国仍在你的治下。', { renown: 20 }));
+        break;
+    }
+  }
+
+  if (s.contract) {
+    if (s.contract.target === siteId) add('deliver', '委托', '交付密封公文', '报酬 ' + s.contract.reward + ' 银币，威望 +2', '', () => {
+      const reward = s.contract.reward;
+      p.silver += reward;
+      p.renown += 2;
+      s.contract = null;
+      s.contractCount++;
+      changeFavor(s,market.faction,4);
+      return '收信人在蜡封上按下印记。你获得 ' + reward + ' 银币与 2 威望，'+market.faction+'好感 +4。';
+    });
+  } else {
+    const neighbors = ROADS.filter(road => road.includes(siteId)).map(road => road.find(id => id !== siteId));
+    const target = neighbors[(s.day + s.contractCount) % neighbors.length];
+    const reward = Math.round(18 + dist(site, byId[target]) * .55);
+    add('contract', '委托', '承接驿站委托', '将公文送到' + byId[target].name + '，报酬 ' + reward + ' 银币', '', () => {
+      s.contract = { title: '驿站送信', from: siteId, target, reward };
+      return '你收下密封的文书。请到' + byId[target].name + '当面交付。';
+    });
+  }
+
+  for (const [ware, resource, name, units] of [['stock', 'food', '粮草', 10], ['cloth', 'cloth', '织布', 5]]) {
+    // Quote each successive unit so a stock threshold cannot reward an immediate buyback.
+    let buy = 0, saleValue = 0;
+    for (let i = 0; i < units; i++) {
+      buy += unitPrice(siteId, { ...market, [ware]: market[ware] - i }, ware);
+      saleValue += unitPrice(siteId, { ...market, [ware]: market[ware] + i + 1 }, ware);
+    }
+    const sell = Math.floor(saleValue * .8);
+    add('buy-' + ware, '市集', '购买' + name, units + ' ' + name + ' · ' + buy + ' 银币',
+      market[ware] < units ? '本地库存不足' : p.silver < buy && '银币不足', () => {
+        p.silver -= buy;
+        p[resource] += units;
+        market[ware] -= units;
+        recordTrade(market,units);
+        return '用 ' + buy + ' 银币购入 ' + units + ' ' + name + '。';
+      });
+    add('sell-' + ware, '市集', '出售' + name, units + ' ' + name + ' · 收入 ' + sell + ' 银币',
+      p[resource] < units && '需要 ' + units + ' ' + name, () => {
+        p[resource] -= units;
+        p.silver += sell;
+        market[ware] += units;
+        recordTrade(market,units);
+        return '售出 ' + units + ' ' + name + '，收得 ' + sell + ' 银币。';
+      });
+  }
+  const house = market.faction;
+  const allies = house === p.faction || s.relations[house];
+  if (!p.faction) {
+    add('swear','领地','宣誓效忠'+house,'加入该势力，可在其领地募兵，日后攻占的土地归其所有。',
+      p.renown<15?'需要 15 威望，可先觐见鸦冠城议会':standing(s,house)<0?'当地领主要求好感达到 0':'',()=>{
+        p.faction=house;
+        return '你向'+house+'宣誓效忠，获得在其领地征兵的资格。';
+      });
+    add('found','领地','自立'+FREE_BANNER,'建立独立势力，日后攻占的土地由你统治。需 18 威望和 70 银币。',
+      p.renown<18?'需要 18 威望，可通过主线或委托积累':p.silver<70?'需要 70 银币':'',()=>{
+        p.silver-=70;p.faction=FREE_BANNER;
+        return '你以自己的名义升起鸦旗。'+FREE_BANNER+'已经成立，第一块领地仍需亲自争取。';
+      });
+  }
+  const movers=resettlementSize(site,market);
+  add('resettle','领地','安置流民','人口 +'+movers+' · 15 银币、10 粮草 · 每地每日一次',
+    !allies?'需由本家或盟友治理':market.lastResettled===s.day?'今日已安置流民':!movers?'领地住户已满':
+      p.silver<15||p.food<10?'需要 15 银币和 10 粮草':'',()=>{changeFavor(s,house,4);return resettle(s,site);});
+  if (!allies) add('conquer','军务',fortificationLevel(site,market)?'围攻城池':'攻占领地','守军 '+market.garrison+' 人。'+(fortificationLevel(site,market)?'突破城门或城墙需要冲车或云梯。':'部队将在聚落外与守军交战。')+'胜利后领地归'+(p.faction||'你新建的'+FREE_BANNER)+'，原领主会视你为敌。',
+    p.troops<6 && '需要至少 6 名随从');
+  const recruitCost = 36;
+  add('recruit', '军务', '招募当地随从', '兵力 +6 · ' + recruitCost + ' 银币',
+    recruitmentReason(s,siteId) || (p.silver < recruitCost ? '银币不足' : market.garrison < 6 && '本日可供招募的兵员不足'), () => {
+      p.silver -= recruitCost;
+      enlistTroops(s,'levy',6);
+      market.garrison -= 6;
+      return '六名随从响应号召，从'+house+'的驻军加入你的队伍。';
+    });
+  if (site.type==='capital'||site.type==='port'||(site.type==='village'&&market.level>=2)) {
+    const landless=p.faction===null||(p.faction===FREE_BANNER&&!Object.values(s.sites).some(m=>m.faction===FREE_BANNER));
+    const hiringBar=p.faction!==house&&!landless?'已效忠势力的队伍须在本方市镇补员':standing(s,house)<=-25?'当地营地拒绝接待敌军':'';
+    add('hire','军务','雇用独立佣兵','3 名剑盾步兵 · 39 银币。佣兵独立受雇，每座市镇每日一队。',
+      hiringBar||(market.lastHired===s.day?'今日的佣兵已经受雇':p.silver<39?'需要 39 银币':''),()=>{
+        market.lastHired=s.day;p.silver-=39;enlistTroops(s,'swordsman',3);
+        return '三名游历到此的独立剑盾步兵接受雇佣，加入了你的队伍。';
+      });
+  }
+  siegeWorkshop(s,site,add);
+  if (site.type === 'manor' && !s.estate) {
+    add('estate', '领地', '修缮庄园谷仓', '投入 70 银币，每日领取粮草与 5 银币', p.silver < 70 && '需要 70 银币', () => {
+      p.silver -= 70;
+      s.estate = true;
+      market.productionFactor = Math.min(2,market.productionFactor+.5);
+      return '庄园长将谷仓钥匙交给你。下一日起，田租将随收成按日发放。';
+    });
+  }
+  add('work', '领地', site.product === '谷物' ? '协助农事' : '协助整备物资',
+    '粮草 +5，银币 +11 · 每地每日一次', s.lastWork[siteId] === s.day && '今日劳作已经完成', () => {
+      s.lastWork[siteId] = s.day;
+      market.stock += 4;
+      p.food += 5;
+      p.silver += 11;
+      changeFavor(s,house,2);
+      return '你和随从完成劳作，获得 5 粮草和 11 银币，'+house+'好感 +2。';
+    });
+  if (house!==p.faction) {
+    add('envoy', '领地', '拜访并赠送礼物', house+'好感 +18 · 30 银币，每地每日一次',
+      market.lastGift===s.day?'今日已向当地领主赠礼':p.silver<30?'需要 30 银币':'', () => {
+        p.silver-=30;market.lastGift=s.day;changeFavor(s,house,18);
+        return house+'收下礼物，当前好感为 '+standing(s,house)+'。';
+      });
+    if (!s.relations[house]) add('alliance','领地','与'+house+'缔结盟约','需要 30 好感。盟友开放安置流民和议会往来。',
+      standing(s,house)<30?'当前好感 '+standing(s,house)+'，需要 30 好感':'',()=>{
+        makeAlliance(s,house);return '你与'+house+'签订盟约。';
+    });
+  }
+  for (const npc of s.npcs) {
+    if (dist(npc, site) > 9 || hostile(s,npc)) continue;
+    add('meet-' + npc.id, '交谈', '拜访' + npc.name, meetingTerms(npc),
+      meetingRequirement(s, npc), () => meetParty(s, npc));
+  }
+  return list;
+}
+
+function meetingTerms(npc) {
+  return { trader: '购买行粮 · 9 银币换取 5 粮草', marshal: '交换军情 · 威望 +1',
+    steward: '分享收成 · 粮草 +2', courier: '交换消息 · 威望 +1' }[npc.job];
+}
+
+function meetingRequirement(s, npc) {
+  if (npc.greetedDay === s.day) return '今日已经会面。';
+  if (npc.job === 'trader' && s.player.silver < 9) return '购买行粮需要 9 银币。';
+  return '';
+}
+
+function meetParty(s, npc) {
+  npc.greetedDay = s.day;
+  if (npc.job === 'trader') {
+    s.player.silver -= 9;
+    npc.silver += 9;
+    s.player.food += 5;
+    const local=s.player.at;
+    if(local && localSite(npc)===local)recordTrade(s.sites[local],5);
+    return npc.name + '收下 9 银币，为你的队伍备好了 5 粮草。';
+  }
+  if (npc.job === 'steward') {
+    s.player.food += 2;
+    return npc.name + '送来两袋行粮，随后沿驿道继续' + npc.task + '。';
+  }
+  s.player.renown++;
+  return npc.name + '与你互通消息。对方正在' + npc.task + '，目的地是' + byId[npc.target].name + '。威望 +1。';
+}
+
+const positiveInt = value => Number.isSafeInteger(value) && value >= 0;
+const pointIsValid = point => point && Number.isFinite(point.x) && Number.isFinite(point.z)
+  && Math.abs(point.x) <= 101 && Math.abs(point.z) <= 71;
+const siteExists = id => typeof id === 'string' && Object.hasOwn(byId, id);
+const routeIsValid = route => Array.isArray(route) && route.length <= 800 && route.every(pointIsValid);
+const moraleIsValid = value => Number.isFinite(value) && value >= 0 && value <= 100;
+const timeIsValid = value => Number.isFinite(value) && value >= 0;
+
+function migrateRoadCampaign(s, baseline) {
+  if (!s.player || !Array.isArray(s.npcs) || s.npcs.length !== 6) return;
+  const oldRoute = value => Array.isArray(value) && value.length <= 800 && value.every(positiveInt);
+  if (!pointIsValid(s.player) || !oldRoute(s.player.route) || (s.player.destination !== null && !siteExists(s.player.destination))) return;
+  if (!s.npcs.every((n,i) => pointIsValid(n) && n.id === baseline.npcs[i].id && oldRoute(n.route) && siteExists(n.target))) return;
+  const p = s.player, recovery = navigation.recoveryPoint(p);
+  if (!recovery) return;
+  Object.assign(p,recovery,{morale:88, waypoint:null, pursuit:null, repathAt:0});
+  p.route = p.destination ? navigation.plan(p, byId[p.destination], p) : [];
+  for (const [i,npc] of s.npcs.entries()) {
+    const where = navigation.recoveryPoint(npc);
+    if (!where) return;
+    Object.assign(npc,where,{morale:82,readyAt:0,repathAt:0,chasing:false,hostile:baseline.npcs[i].hostile});
+    if (npc.job !== 'marshal') npc.strength = baseline.npcs[i].strength;
+    npc.route = planVisit(npc);
+  }
+  s.npcs.push(...baseline.npcs.slice(6));
+  s.encounter = null; s.encounterCooldown = 0; s.version = 2;
+}
+
+function restore(saved) {
+  const baseline = newGame();
+  if (saved === undefined || saved === null) return baseline;
+  let s;
+  try {
+    s = typeof saved === 'string' ? JSON.parse(saved) : JSON.parse(JSON.stringify(saved));
+  } catch {
+    throw new Error('存档内容无法读取。');
+  }
+  const invalid = () => { throw new Error('存档版本或数据无效。'); };
+  if (s?.sea === undefined && s?.sites) {
+    for (const port of PORTS.slice(1)) s.sites[port.id] ??= baseline.sites[port.id];
+  }
+  if (s?.version === 1) migrateRoadCampaign(s,baseline);
+  // The previous campaign had seven permanent parties, with the Red Lances in the final slot.
+  if(s?.version===2&&Array.isArray(s.npcs)&&s.npcs.length>=7&&s.npcs[6]?.id==='redlance'&&s.npcs.slice(7).every(n=>n?.reclaim)){
+    s.npcs.splice(7,0,...baseline.npcs.slice(7));
+  }
+  if (s?.version === 2 && s.battleSerial === undefined) s.battleSerial = 0;
+  if (!s || s.version !== 2 || !positiveInt(s.battleSerial) || !positiveInt(s.stage) || s.stage > allSteps.length || s.won !== (s.stage === allSteps.length)
+      || !positiveInt(s.day) || s.day < 1 || !Number.isFinite(s.time) || s.time < 0 || s.time >= DAY_SECONDS
+      || ![0, 1, 2, 3].includes(s.speed) || !SEASONS.includes(s.season) || !WEATHER.includes(s.weather)) invalid();
+  const p = s.player;
+  if(p&&!Object.hasOwn(p,'faction'))p.faction=CROWN;
+  if(p&&p.faction!==null&&!FACTIONS.includes(p.faction))invalid();
+  if (!Array.isArray(s.npcs) || !pointIsValid(p) || ![p.food, p.silver, p.troops, p.renown, p.cloth].every(positiveInt)
+      || !Number.isFinite(p.heading) || !routeIsValid(p.route) || (p.destination !== null && !siteExists(p.destination))
+      || !moraleIsValid(p.morale) || !timeIsValid(p.repathAt) || !timeIsValid(s.encounterCooldown)
+      || (p.waypoint !== null && !pointIsValid(p.waypoint)) || (p.pursuit !== null && !s.npcs?.some(n => n.id === p.pursuit))
+      || [p.destination,p.waypoint,p.pursuit].filter(Boolean).length > 1
+      || (!!p.route.length !== !!(p.destination || p.waypoint) && !p.pursuit)
+      || (s.encounter !== null && (!s.npcs?.some(n => n.id === s.encounter?.npcId) || !['ambush','intercept','defense'].includes(s.encounter?.reason)))) invalid();
+  p.at = s.sea?.aboard ? null : localSite(p);
+  if (!s.sites || !SITES.every(site => {
+    const m = s.sites[site.id];
+    if (m && m.population===undefined && m.level===undefined && m.tradeHistory===undefined &&
+        Number.isFinite(m.prosperity) && m.prosperity>=1 && m.prosperity<=2) {
+      Object.assign(m,initialDevelopment(site,m.prosperity));
+    }
+    return m && FACTIONS.includes(m.faction) && ['lastOccupiedDay','lastGift','lastHired'].every(k=>m[k]===undefined||(positiveInt(m[k])&&m[k]<=s.day)) && [m.stock, m.cloth, m.garrison].every(positiveInt)
+      && (!m.guardRoster || (validRoster(m.guardRoster) && countRoster(m.guardRoster) <= 40))
+      && (!m.counterclaim || (FACTIONS.includes(m.counterclaim.faction) && m.counterclaim.occupier===m.faction && m.counterclaim.faction!==m.faction && positiveInt(m.counterclaim.day) && m.counterclaim.day<=s.day))
+      && validDevelopment(m,s.day);
+  })) invalid();
+  if(s.favor!==undefined && (!s.favor || typeof s.favor!=='object' || Array.isArray(s.favor) || !Object.entries(s.favor).every(([house,n])=>FACTIONS.includes(house)&&Number.isInteger(n)&&Math.abs(n)<=100)))invalid();
+  if (s.npcs.length < baseline.npcs.length || s.npcs.length>baseline.npcs.length+SITES.length || new Set(s.npcs.map(n=>n?.id)).size!==s.npcs.length || !s.npcs.every((npc, index) => {
+    const known = baseline.npcs[index];
+    if(!pointIsValid(npc)||!siteExists(npc.target))return false;
+    const identity=known ? !npc.reclaim && npc.id===known.id && npc.kind===known.kind && npc.job===known.job && npc.home===known.home && npc.name===known.name && npc.faction===known.faction :
+      npc.reclaim===true && npc.id==='reclaim-'+npc.target && npc.name===byId[npc.target].name+'收复军' && npc.kind==='patrol' && npc.job==='marshal' && FACTIONS.includes(npc.faction) && FACTIONS.includes(npc.occupier) && siteExists(npc.home) && typeof npc.atWalls==='boolean';
+    return identity
+      && typeof npc.task === 'string' && Number.isFinite(npc.heading) && routeIsValid(npc.route)
+      && (!npc.battleRoster || (validRoster(npc.battleRoster) && countRoster(npc.battleRoster) <= 40))
+      && moraleIsValid(npc.morale) && timeIsValid(npc.readyAt) && timeIsValid(npc.repathAt) && typeof npc.chasing === 'boolean' && typeof npc.hostile === 'boolean'
+      && Number.isFinite(npc.wait) && npc.wait >= 0 && [npc.trips, npc.cargo, npc.silver, npc.strength, npc.greetedDay].every(positiveInt)
+      && ['stock', 'cloth'].includes(npc.ware);
+  })) invalid();
+  if(s.encounter?.reason==='defense' && !s.npcs.some(n=>n.id===s.encounter.npcId&&n.reclaim&&n.atWalls&&n.target===s.player.at))invalid();
+  if (s.contract !== null && (!s.contract || !siteExists(s.contract.from) || !siteExists(s.contract.target)
+    || !positiveInt(s.contract.reward))) invalid();
+  if (typeof s.estate !== 'boolean' || !positiveInt(s.contractCount)
+    || !s.lastWork || typeof s.lastWork !== 'object' || !s.relations || typeof s.relations !== 'object'
+    || !positiveInt(s.nextLog) || !Array.isArray(s.logs) || s.logs.length > 60
+    || !s.logs.every(log => log && typeof log.text === 'string' && typeof log.kind === 'string'
+      && positiveInt(log.day) && positiveInt(log.id))) invalid();
+  return s;
+}
+
+export function createGame(saved) {
+  const state = restore(saved);
+  restoreStories(state,FACTIONS);
+  expireStories(state,record);
+  const p = state.player;
+  restoreSiegeTrain(p);
+  if(p.troopBands!==undefined&&!validTroopBands(p.troopBands,p.roster,p.troops))throw new Error('兵种名册数据无效。');
+  playerRoster(state);
+  let pendingBattle = null;
+  const sea = createMaritime(state,record,unitPrice,()=>!!pendingBattle);
+  const npcById = id => state.npcs.find(n => n.id === id);
+  const disputeHooks={sites:byId,record,transfer:transferSettlement,plan:(from,to,party)=>navigation.plan(from,to,party),
+    move:(who,dt,weather)=>moveAlongRoute(navigation,who,dt,weather),walls:fortificationLevel};
+  const marchStatus = (who = p) => {
+    const party = typeof who === 'string' ? who === 'player' ? p : npcById(who) : who;
+    if (party === p && state.sea.aboard) return sea.status();
+    if(!party)return null;
+    const status=navigation.status(party,state.weather);
+    if(party===p){playerRoster(state);status.power=Math.round(troopStrength(p.troopBands)*status.powerFactor);}
+    return status;
+  };
+  function stopPlayer() {
+    p.destination = null; p.waypoint = null; p.pursuit = null; p.route = [];
+  }
+  function refreshLocation() {
+    p.at = localSite(p);
+    if (p.destination && p.at === p.destination) {
+      record(state, '你的队伍抵达' + byId[p.at].name + '。', 'travel');
+      stopPlayer();
+    }
+    if (p.waypoint && !p.route.length) stopPlayer();
+  }
+  function engageable(npc) {
+    if (state.sea.aboard) return '舰队须在港口登岸后才能组织野战。';
+    if (!npc || !hostile(state, npc)) return '这支队伍与你处于和平状态。';
+    if ((!npc.atWalls && npc.readyAt > now(state)) || npc.strength < 6) return '对方正在整队，暂时无法交战。';
+    if (p.troops < 3) return '至少需要 3 名随从才能组织野战。';
+    return '';
+  }
+  function closeEnough(npc) {
+    if(!npc)return false;
+    if(npc.reclaim&&npc.atWalls&&state.encounter?.reason==='defense'&&state.encounter.npcId===npc.id)return p.at===npc.target&&!state.sea.aboard;
+    return !p.at && !localSite(npc) && dist(npc,p) <= 7 && navigation.canWalk(p, npc);
+  }
+  function offer(npc, reason) {
+    if (state.encounter || engageable(npc) || !closeEnough(npc)) return false;
+    state.encounter = {npcId:npc.id,reason};
+    if (p.pursuit === npc.id) stopPlayer();
+    record(state,npc.name + (reason === 'ambush' ? '逼近你的队伍，正在野外列阵。' : '已被你的队伍截住。'),'war');
+    return true;
+  }
+  function evade() {
+    if (!state.encounter || pendingBattle) return {ok:false,message:'当前没有需要撤离的遭遇。'};
+    const npc = npcById(state.encounter.npcId);
+    if(state.encounter.reason==='defense'){
+      const message=resolveCounterBattle(state,npc,false,disputeHooks).trim();
+      state.encounter=null;record(state,message,'war');return {ok:true,message};
+    }
+    npc.readyAt = Math.max(npc.readyAt,now(state) + 16);
+    npc.wait = Math.max(npc.wait,3);
+    p.morale = Math.max(20,p.morale - 2);
+    state.encounter = null; state.encounterCooldown = now(state) + 16;
+    if (p.pursuit) stopPlayer();
+    const message='队伍避开敌军，士气下降 2 点。';
+    record(state,message,'war');
+    return {ok:true,message};
+  }
+  function marchPlayer(dt) {
+    if (p.pursuit) {
+      const target = npcById(p.pursuit);
+      if (engageable(target)) stopPlayer();
+      else if (!offer(target,'intercept') && (now(state) >= p.repathAt || !p.route.length)) {
+        p.route = navigation.plan(p,target,p);
+        p.repathAt = now(state) + 1.3;
+      }
+    }
+    if (p.route.length) {
+      moveAlongRoute(navigation,p,dt,state.weather);
+      refreshLocation();
+    } else if (p.at) p.morale = Math.min(100,p.morale + dt * .46);
+  }
+  function marchNpc(npc,dt) {
+    npc.hostile = hostile(state,npc);
+    if(npc.reclaim){marchCounter(state,npc,dt,disputeHooks);return;}
+    if (state.encounter?.npcId === npc.id) return;
+    if (npc.wait > 0) {
+      npc.wait = Math.max(0,npc.wait - dt);
+      npc.morale = Math.min(100,npc.morale + dt * (localSite(npc) ? .78 : .22));
+      return;
+    }
+    if (npc.strength < 6 && npc.job === 'raider' && npc.readyAt <= now(state)) npc.strength = 12;
+    // Raiders patrol the open country and pursue an exposed party, then resume their own itinerary.
+    const chase = npc.job === 'raider' && !state.sea.aboard && !p.at && !localSite(npc) && dist(npc,p) < 16 &&
+      npc.readyAt <= now(state) && state.encounterCooldown <= now(state) && p.troops >= 3;
+    if (chase) {
+      if (offer(npc,p.pursuit === npc.id ? 'intercept' : 'ambush')) return;
+      if (!npc.chasing || now(state) >= npc.repathAt) {
+        npc.route = navigation.plan(npc,p,npc);
+        npc.repathAt = now(state) + 1.8;
+      }
+      npc.chasing = true; npc.task = '追击暴露的队伍';
+    } else if (npc.chasing) {
+      npc.chasing = false; npc.task = '巡掠荒野'; npc.route = planVisit(npc);
+    }
+    moveAlongRoute(navigation,npc,dt,state.weather);
+    if (!npc.route.length && !npc.chasing) fulfillVisit(state,npc);
+  }
+  function patrolClashes() {
+    const raider = npcById('redlance');
+    if (raider.readyAt > now(state) || localSite(raider) || raider.chasing || state.encounter?.npcId === raider.id || p.pursuit === raider.id) return;
+    const rival = state.npcs.find(n => n.job === 'marshal' && !n.reclaim && n.readyAt <= now(state) && !localSite(n) && dist(n,raider) < 3.5 && navigation.canWalk(raider,n));
+    if (!rival) return;
+    const winner = marchStatus(rival).power >= marchStatus(raider).power ? rival : raider;
+    const loser = winner === rival ? raider : rival;
+    loser.strength = Math.max(2,loser.strength - 3); winner.strength = Math.max(2,winner.strength - 1);
+    loser.morale = Math.max(20,loser.morale - 10); winner.morale = Math.min(100,winner.morale + 3);
+    winner.readyAt = now(state) + 22; loser.readyAt = now(state) + 30;
+    record(state,winner.name + '在' + marchStatus(loser).terrain + '击退' + loser.name + '，双方各自重整队列。','war');
+  }
+  function tick(seconds) {
+    if (pendingBattle || sea.fighting || !Number.isFinite(seconds) || seconds <= 0 || !state.speed) return;
+    let remaining = Math.min(seconds,120) * state.speed;
+    while (remaining > .00001) {
+      const dt = Math.min(.5,remaining);
+      if (!state.sea.aboard) marchPlayer(dt);
+      sea.tick(dt);
+      for (const npc of state.npcs) marchNpc(npc,dt);
+      if (state.encounter && (!closeEnough(npcById(state.encounter.npcId)) || !hostile(state,npcById(state.encounter.npcId)))) {
+        state.encounter = null; state.encounterCooldown = now(state) + 12;
+      }
+      patrolClashes();
+      state.time += dt;
+      if (state.time >= DAY_SECONDS) { state.time -= DAY_SECONDS; dailyTurn(state); mobilizeCounters(state,disputeHooks); }
+      remaining -= dt;
+    }
+  }
+  function travel(id) {
+    if (state.sea.aboard) return sea.sailTo(id);
+    if (pendingBattle) return {ok:false,message:'请先结束当前战斗。'};
+    if (!siteExists(id)) return {ok:false,message:'没有这个地点。'};
+    if (p.at === id) {stopPlayer();return {ok:true,message:'队伍已在' + byId[id].name + '，可以就地交互。'};}
+    const route = navigation.plan(p,byId[id],p);
+    if (!route.length) return {ok:false,message:'找不到可通行的路线。'};
+    stopPlayer(); p.route = route; p.destination = id;
+    return {ok:true,message:'已选择驿道和可通行地形之间用时较短的路线，前往' + byId[id].name + '。'};
+  }
+  function travelTo(x,z) {
+    if (state.sea.aboard) return sea.sailPoint(x,z);
+    if (pendingBattle) return {ok:false,message:'请先结束当前战斗。'};
+    const target = {x,z};
+    if (!navigation.terrainAt(target)) return {ok:false,message:'此处无法驻足，请选择陆地或桥面。'};
+    const route = navigation.plan(p,target,p);
+    if (!route.length) return {ok:false,message:'找不到前往此地的陆路。'};
+    stopPlayer(); p.route = route; p.waypoint = target;
+    return {ok:true,message:'已向选定地点行军。'};
+  }
+  function intercept(id) {
+    const target = npcById(id), reason = engageable(target);
+    if (reason || pendingBattle) return {ok:false,message:reason || '战斗正在进行。'};
+    const route = navigation.plan(p,target,p);
+    if (!route.length) return {ok:false,message:'当前无法抵达这支队伍。'};
+    stopPlayer();p.route = route;p.pursuit = id;p.repathAt = now(state) + 1.3;
+    offer(target,'intercept');
+    return {ok:true,message:'正在根据' + target.name + '的位置调整拦截路线。'};
+  }
+  function move(dx,dz,seconds) {
+    if (state.sea.aboard) return sea.move(dx,dz,seconds);
+    const length = Math.hypot(dx,dz);
+    if (pendingBattle || !Number.isFinite(length) || !Number.isFinite(seconds) || !length || seconds <= 0 || !state.speed) return false;
+    let remaining = Math.min(seconds,.5) * state.speed, moved = false;
+    stopPlayer();
+    while (remaining > 1e-7) {
+      const profile = marchStatus();
+      if (!profile.speed) break;
+      const dt = Math.min(remaining,.45 / profile.speed);
+      const next = {x:p.x + dx / length * profile.speed * dt,z:p.z + dz / length * profile.speed * dt};
+      if (!navigation.canWalk(p,next)) break;
+      p.x = next.x; p.z = next.z;
+      p.morale = clamp(p.morale + profile.moraleRate * dt,20,100);
+      remaining -= dt; moved = true;
+    }
+    if (moved) p.heading = Math.atan2(dx,dz);
+    refreshLocation();
+    return moved;
+  }
+  function fieldReadiness(id) {
+    const npc = npcById(id), reason = engageable(npc);
+    const ready = !reason && !pendingBattle, near = ready && closeEnough(npc);
+    return {hostile:!!npc && hostile(state,npc), ready, canIntercept:ready, canFight:!!near,
+      distance:npc ? dist(p,npc) : Infinity, cooldown:npc ? Math.max(0,Math.ceil(npc.readyAt - now(state))) : 0,
+      reason:reason || (pendingBattle ? '战斗正在进行。' : near ? '双方已进入野战距离。' : '可在野外拦截，须离开聚落并接近敌军。')};
+  }
+  function prepareBattle(siteId, npc, conquest=false) {
+    const defense=!!npc?.atWalls && state.encounter?.npcId===npc.id && state.encounter.reason==='defense';
+    const site=byId[defense?npc.target:siteId],market=site&&state.sites[site.id],ally=marchStatus();
+    const walls=site?fortificationLevel(site,market):0;
+    // A withdrawn garrison sortie refills over time. The rest of a fortified garrison still contributes to defending the keep.
+    const available=market?.guardRoster&&countRoster(market.guardRoster);
+    const garrisonReady=market?Math.min(market.garrison,available||40):0;
+    const enemyParty=npc||{...site,job:'marshal',strength:garrisonReady,morale:walls?84:76};
+    const enemy=marchStatus(enemyParty),allies=Math.min(40,p.troops),enemies=Math.min(40,enemyParty.strength);
+    const allyRoster=playerRoster(state,allies),allyDeployment=deployTroops(state,allyRoster);
+    const opposition=fitEnemyRoster(npc?npc.battleRoster:market.guardRoster,enemies,npc?.job==='raider');
+    const factors=profile=>({speed:profile.speedFactor,combat:profile.combat,morale:profile.morale});
+    const title=site?site.name+(defense?'守卫战':walls?'攻城战':'争夺战'):ally.biome+'遭遇战';
+    const siege=walls?{defending:defense,fortification:walls,garrison:market.garrison,attackerStrength:defense?npc.strength:p.troops,
+      engines:defense?{ram:1,ladder:npc.strength>=24?2:1}:{...p.siegeEngines}}:null;
+    pendingBattle={token:'battle-'+(++state.battleSerial),siteId,scene:walls?'siege':site?'settlement':'field',
+      conquest,siege,defense,allyFaction:p.faction,enemyFaction:npc?npc.faction:market.faction,allyName:p.faction?p.faction+'军':'自由小队',
+      settlement:site?{...site,faction:market.faction,level:market.level}:null,title,enemyName:npc?npc.name:site.name+'守备军',
+      enemyId:npc?.id??null,terrain:ally.biome,routeTerrain:ally.terrain,enemies,allies,troops:p.troops,
+      allyRoster,allyDeployment,enemyRoster:opposition,playerFactors:factors(ally),enemyFactors:factors(enemy),
+      playerPower:Math.round(troopStrength(allyDeployment)*ally.powerFactor),enemyPower:Math.round(enemies*enemy.powerFactor),weather:state.weather,season:state.season};
+    lockTroopPromotion(state,true);
+    return {ok:true,message:'部队准备列阵。',battle:structuredClone(pendingBattle)};
+  }
+  function beginFieldBattle(id) {
+    const readiness = fieldReadiness(id);
+    if (!readiness.canFight) return {ok:false,message:readiness.reason};
+    stopPlayer();
+    return prepareBattle('field:' + id,npcById(id));
+  }
+  function lossByArm(result) {
+    const report = result.report?.friendly;
+    // Old rider-only callers report one loss count plus the campaign's fixed cost for that outcome.
+    const legacyCost = {victory:1,defeat:4,retreat:1}[result.outcome] || 0;
+    return casualties(pendingBattle.allyRoster,report,legacyCost + (Number(result.fallen) || 0));
+  }
+  function previewBattle(result) {
+    const delta = {troops:0,silver:0,renown:0,food:0,morale:0};
+    if (!pendingBattle || result?.token !== pendingBattle.token || !['victory','defeat','retreat'].includes(result.outcome)) return delta;
+    const win = result.outcome === 'victory', field = !!pendingBattle.enemyId;
+    const loss = Object.values(lossByArm(result)).reduce((sum,n) => sum+n,0);
+    delta.troops = loss ? -loss : 0;
+    delta.renown = win ? (field ? 3 : pendingBattle.conquest ? 4 : state.stage === 5 ? 9 : 6) : 0;
+    delta.silver = field && win ? Math.min(npcById(pendingBattle.enemyId).silver,18 + pendingBattle.enemies) : 0;
+    delta.food = field && win ? 5 : 0;
+    const shift = win ? 7 : result.outcome === 'retreat' ? -3 : -10;
+    delta.morale = clamp(p.morale + shift,20,100) - p.morale;
+    return delta;
+  }
+  function resolveBattle(siteId,result) {
+    const battle = pendingBattle;
+    if (!battle || battle.siteId !== siteId || result?.token !== battle.token)
+      return {ok:false,message:'没有这场尚待结算的战斗。'};
+    if (!['victory','defeat','retreat','cancelled'].includes(result.outcome))
+      return {ok:false,message:'战斗结果无法识别。'};
+    if (!battle.enemyId && (p.at !== siteId ||
+        (!battle.conquest && (![3,5].includes(state.stage) || allSteps[state.stage][0]!==siteId))))
+      return {ok:false,message:'当前战役位置与军令不符。'};
+    if (!siegeBreachValid(battle,result))return {ok:false,message:'尚未攻破城门或登上城墙并控制内堡。'};
+    lockTroopPromotion(state,false);
+    if (result.outcome === 'cancelled') {
+      pendingBattle = null;
+      if (battle.enemyId && !battle.defense) {
+        state.encounter = null; state.encounterCooldown = now(state) + 12;
+      }
+      const message = result.cancelReason === 'unavailable' ? '战场暂时无法载入，兵力和物资均已保留。' :
+        '队伍已退出部署，尚未交战。兵力和物资均已保留。';
+      return {ok:false,cancelled:true,message};
+    }
+    const delta = previewBattle(result), losses = lossByArm(result);
+    const foeLosses = casualties(battle.enemyRoster,result.report?.enemy);
+    const enemyLoss = countRoster(foeLosses);
+    const survivors = Object.fromEntries(arms.map(type => [type,battle.enemyRoster[type] - foeLosses[type]]));
+    const win = result.outcome === 'victory';
+    const training=settleTroopBattle(state,battle.allyDeployment,losses,result,enemyLoss);
+    for (const key of ['silver','renown','food','morale']) p[key] += delta[key];
+    pendingBattle = null; state.encounter = null;
+    let message;
+    if (battle.enemyId) {
+      const enemy = npcById(battle.enemyId);
+      enemy.strength = Math.max(0,enemy.strength - enemyLoss);
+      enemy.battleRoster = survivors;
+      enemy.silver -= delta.silver;
+      enemy.morale = clamp(enemy.morale + (win ? -13 : 4),20,100);
+      enemy.readyAt = now(state) + (win ? 30 : 18);
+      enemy.wait = win ? 6 : 3; enemy.chasing = false; enemy.route = planVisit(enemy);
+      state.encounterCooldown = now(state) + 16;
+      message = win ? '你击退了' + enemy.name + '，缴获 ' + delta.silver + ' 银币和 5 粮草。' :
+        (result.outcome === 'retreat' ? '你的队伍撤出野战。' : '队伍失利，随从护送领主撤回营地。');
+      message+=resolveCounterBattle(state,enemy,win,disputeHooks,battle.defense && result.outcome==='defeat' && result.report?.siege?.keepTaken===true);
+    } else if (win) {
+      const siege = state.stage === 5;
+      const change=transferSettlement(state,byId[siteId],claimantFaction(state),Math.min(12,Math.floor((state.sites[siteId].garrison-enemyLoss)/3)),true,true);
+      message=battle.conquest ? change : advance(state,change+(siege ? '霜峭堡守军交还了先王的王冠。' : '骑队击退关前守军，取得关防盟印。'));
+    } else {
+      const market = state.sites[siteId];
+      market.garrison = Math.max(0,market.garrison - enemyLoss);
+      market.guardRoster = survivors;
+      message = result.outcome === 'retreat' ? '你收拢队伍撤离战场。' : '你的部队退回营地，可以招募援军后再次出阵。';
+    }
+    message += witnessBattle(state,battle,result,record);
+    message += consumeSiegeEngines(p,battle,result);
+    message += ' 本战折损 ' + (-delta.troops) + ' 兵。';
+    record(state,message,win && !battle.enemyId && !battle.conquest ? 'quest' : 'war');
+    return {ok:true,message,delta,training};
+  }
+  function act(id, siteId) {
+    if (pendingBattle) return { ok: false, message: '战斗正在进行。' };
+    const action = options(state, siteId).find(option => option.id === id);
+    if (!action) return { ok: false, message: '当前无法进行这项行动。' };
+    if (action.disabled) return { ok: false, message: action.reason };
+    stopPlayer();
+    if (id === 'ride' || id === 'conquer') return prepareBattle(siteId,null,id==='conquer');
+    const message = action.run();
+    const kind = { 主线: 'quest', 市集: 'trade', 军务: 'army', 委托: 'contract', 交谈: 'council', 领地: 'council' }[action.group];
+    record(state, message, kind);
+    return { ok: true, message };
+  }
+  const game={
+    state,sea,tick,travel,travelTo,move,act,intercept,beginFieldBattle,previewBattle,resolveBattle,evade,marchStatus,fieldReadiness,
+    isHostile: id => !!npcById(id) && hostile(state,npcById(id)),
+    interactNpc(id) {
+      if (state.sea.aboard) return {ok:false,message:'请先在港口下船，再与陆上队伍会面。'};
+      if (pendingBattle) return { ok: false, message: '请先结束当前战斗。' };
+      const npc = state.npcs.find(party => party.id === id);
+      if (!npc) return { ok: false, message: '队伍不存在。' };
+      if (hostile(state,npc)) return {ok:false,message:'这支队伍与你敌对，可以在野外拦截。'};
+      if (dist(npc, p) > 9) return { ok: false, message: '请先靠近这支队伍，双方相距 9 里以内即可会面。' };
+      const reason = meetingRequirement(state, npc);
+      if (reason) return { ok: false, message: reason };
+      const message = meetParty(state, npc);
+      record(state, message, 'council');
+      return { ok: true, message };
+    },
+    actions: siteId => options(state, siteId).map(({ run, ...view }) => view),
+    quest: () => currentQuest(state),
+    save() {playerRoster(state);return JSON.stringify(state);}
+  };
+  game.dialogue=createDialogue(game,byId,{record,meetingRequirement,occupied:()=>!!pendingBattle||sea.fighting});
+  return game;
+}

@@ -1,0 +1,376 @@
+import {RESIDENTS,residentsAt,MAIN_SPEAKERS} from './residents.js';
+import {objective} from './personal-quests.js';
+import {createResidentModel} from './resident-art.js';
+import { createTerrain, heightAt } from './terrain.js';
+import { updateSettlementModel, createParty } from './models.js';
+import { SITES, ROADS } from './simulation.js';
+import { icon } from './art.js';
+import { PORTS, fleetFaction } from './maritime.js';
+import { createShip, animateShip, setShipTheme } from './naval-art.js';
+import { createMapView } from './map-view.js';
+import { settlementInfo } from './settlement-economy.js';
+import { factionThemes, independentTheme } from './faction-themes.js';
+export { factionColors } from './faction-themes.js';
+
+export const siteKinds = {
+  capital: ['王城', 'crown'], village: ['村庄', 'village'], manor: ['庄园', 'manor'],
+  pass: ['关隘', 'castle'], port: ['港口', 'port'], fort: ['城堡', 'castle'], abbey: ['修院', 'abbey']
+};
+const playfield = document.querySelector('#world');
+const labelsLayer = document.querySelector('#map-labels');
+
+export function createAtlas(T, game, onSelect, onNpc, onWalk) {
+  const renderer = new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.7));
+  renderer.setClearColor(0xddceab);
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  const canvas = renderer.domElement;
+  canvas.tabIndex = 0;
+  canvas.ariaLabel = '战役地图。点击聚落查看详情，按 W A S D 移动领主。';
+  playfield.append(canvas);
+  const scene = new T.Scene();
+  const camera = new T.OrthographicCamera(-80,80,44,-44,.1,600);
+  scene.add(new T.HemisphereLight(0xfff4d9,0x827966,1.75));
+  const sun = new T.DirectionalLight(0xffe9c2,1.45);
+  sun.position.set(-45,65,-26);
+  scene.add(sun);
+
+  const terrain = createTerrain(T,scene,SITES,ROADS);
+  const siteModels = new Map(), units = new Map(), labels = new Map(), towns=[];
+  for (const site of SITES) {
+    const model = new T.Group();
+    model.position.set(site.x,heightAt(site.x,site.z),site.z);
+    model.userData.siteId = site.id;
+    siteModels.set(site.id,model);
+    scene.add(model);
+    const label = document.createElement('button');
+    label.className = 'town-label' + (site.type === 'capital' ? ' capital' : '');
+    label.dataset.siteId=site.id;
+    label.innerHTML='<span class="site-sigil"></span><span class="town-lettering"><span class="town-name"></span><small class="settlement-rank"></small></span>';
+    label.querySelector('.town-name').textContent=site.name;
+    label.onclick = () => onSelect(site.id);
+    labelsLayer.append(label);
+    labels.set(site.id,label);towns.push({site,model,label,width:0,height:0,x:0,y:0,placed:0});
+  }
+  function addPartyModel(person){
+    const model = new T.Group();
+    model.userData.partyId = person.id;
+    model.scale.setScalar(person.id==='player'?1.6:1.22);
+    scene.add(model);
+    units.set(person.id, model);return model;
+  }
+  for(const person of [...game.state.npcs,{id:'player',kind:'player'}])addPartyModel(person);
+  const playerLand=units.get('player'),residents=new Map();
+  for(const site of SITES){
+    residentsAt(site.id).forEach((id,i)=>{
+      const model=createResidentModel(T,RESIDENTS[id]),side=i?1:-1;
+      const x=site.x+side*(site.type==='capital'?5.1:3.6),z=site.z+(site.type==='capital'?4.0:2.7);
+      model.position.set(x,heightAt(x,z),z);model.rotation.y=side*-.48;model.scale.setScalar(1.08);
+      model.userData.partyId='resident-'+id;residents.set(id,model);scene.add(model);
+    });
+  }
+  const call=document.createElement('button');call.className='resident-call';call.hidden=true;
+  call.innerHTML=icon('feather',11)+'<span></span>';
+  call.onclick=()=>onNpc('resident-'+call.dataset.person,call);labelsLayer.append(call);
+  const fleets=new Map();
+  function fleetMarker(id,side){
+    const model=new T.Group();
+    model.userData.partyId=id;scene.add(model);
+    const tag=id==='player'?null:document.createElement('button');
+    if(tag){
+      tag.className='sea-marker '+side;
+      tag.onclick=()=>onNpc(id);
+      labelsLayer.append(tag);
+    }
+    fleets.set(id,{model,side,tag,signature:null});
+  }
+  fleetMarker('player','ally');
+  fleets.get('player').model.userData.partyId='player-fleet';
+  for(const f of game.state.sea.fleets)fleetMarker(f.id,f.role==='pirate'?'enemy':f.role==='navy'?'navy':'merchant');
+
+  // Hulls stay attached between frames. Detached ships can be reused after a purchase or a repair.
+  const spareHulls=new Map();
+  function updateFleet(id,fleet,x,z,heading,visible,time){
+    const entry=fleets.get(id),model=entry.model,tag=entry.tag;
+    model.visible=visible&&fleet.ships.length>0;
+    if(tag)tag.hidden=!model.visible;
+    if(!model.visible)return;
+    const house=id==='player'?game.state.player.faction:fleetFaction(fleet),theme=factionThemes[house]||(id==='player'?independentTheme:null);
+    const signature=fleet.ships.map(ship=>ship.kind).join(',');
+    if(signature!==entry.signature){
+      for(const hull of [...model.children]){
+        model.remove(hull);
+        spareHulls.get(hull.userData.poolKey).push(hull);
+      }
+      for(const [i,ship] of fleet.ships.entries()){
+        const key=entry.side+'-'+ship.kind;
+        if(!spareHulls.has(key))spareHulls.set(key,[]);
+        const hull=spareHulls.get(key).pop()||createShip(T,ship.kind,entry.side);
+        hull.userData.poolKey=key;
+        hull.position.set(i?(i%2?1:-1)*1.7*Math.ceil(i/2):0,0,-2.7*Math.ceil(i/2));
+        hull.scale.setScalar(id==='player'?1:.82);
+        model.add(hull);
+      }
+      entry.signature=signature;
+      entry.tint=null;
+    }
+    if(entry.tint!==theme?.primary){
+      for(const hull of model.children)setShipTheme(T,hull,theme);
+      if(tag&&theme){tag.style.backgroundColor=theme.dark;tag.style.borderColor=theme.metal;tag.dataset.faction=house;}
+      entry.tint=theme?.primary;
+    }
+    model.position.set(x,heightAt(x,z)+.12,z);model.rotation.y=heading||0;
+    for(let i=0;i<model.children.length;i++)animateShip(model.children[i],time+i,fleet.route.length?1.8:0,1);
+    if(tag){
+      const brief=!game.state.sea.aboard&&hovered!==id;
+      if(tag.dataset.brief!==String(brief)){
+        tag.dataset.brief=String(brief);
+        tag.innerHTML=icon(fleet.role==='pirate'?'swords':fleet.role==='navy'?'shield':'coin',11)+(brief?'':'<span></span>');
+        if(!brief)tag.querySelector('span').textContent=fleet.name;
+        tag.ariaLabel='查看'+fleet.name;
+      }
+      project(tag,x,model.position.y+3.9,z,-3);
+    }
+  }
+  const enemyLabels=new Map();
+  function addEnemyLabel(person){
+    const tag=document.createElement('button');
+    tag.className='hostile-marker';
+    tag.ariaLabel='侦察'+person.name;
+    tag.innerHTML=icon('swords',12);
+    tag.append(document.createTextNode(person.name));
+    tag.onclick=()=>onNpc(person.id);
+    labelsLayer.append(tag);
+    enemyLabels.set(person.id,tag);
+  }
+  for(const person of game.state.npcs.filter(n=>n.job==='marshal'||n.job==='raider'))addEnemyLabel(person);
+  const playerTag = document.createElement('span');
+  playerTag.className='player-tag';
+  playerTag.textContent='你的队伍';
+  labelsLayer.append(playerTag);
+  const npcTag=document.createElement('span');
+  npcTag.className='npc-tag';
+  npcTag.hidden=true;
+  labelsLayer.append(npcTag);
+
+  function ring(radius, color, opacity) {
+    const geometry = new T.RingGeometry(radius-.09,radius+.09,80);
+    const material = new T.MeshBasicMaterial({color,opacity,transparent:true,side:T.DoubleSide,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+    const mesh=new T.Mesh(geometry,material);
+    mesh.rotation.x=-Math.PI/2;
+    scene.add(mesh);
+    return mesh;
+  }
+  const waypointRing=ring(1.35,0x7a492d,1);
+  waypointRing.visible=false;
+  const selectionRing=ring(6.3,0x85582c,.9);
+  const playerRing=ring(1.95,0x80562e,.85);
+  selectionRing.visible=false;
+
+  let hovered=null,follow=false,lastFollowX,lastFollowZ;
+  const location = new T.Vector3();
+  const raycaster=new T.Raycaster();
+  raycaster.params.Line.threshold=.36;
+  const selectable=[...siteModels.values(),...units.values(),...residents.values(),...[...fleets.values()].map(f=>f.model)];
+  function pick(event) {
+    const rect=canvas.getBoundingClientRect();
+    raycaster.setFromCamera({x:2*(event.clientX-rect.left)/rect.width-1,y:1-2*(event.clientY-rect.top)/rect.height},camera);
+    const hits=raycaster.intersectObjects(selectable.filter(root=>root.visible),true);
+    for(const hit of hits){
+      let obj=hit.object;
+      while(obj && !obj.userData.siteId && !obj.userData.partyId) obj=obj.parent;
+      if(obj) return obj.userData;
+    }
+    return {};
+  }
+  const view=createMapView(camera,renderer,canvas,{
+    pick,
+    tap(event){
+      const obj=pick(event);
+      if(obj.siteId)onSelect(obj.siteId);
+      else if(obj.partyId)onNpc(obj.partyId);
+      else{
+        const ground=raycaster.intersectObject(terrain.ground,false)[0];
+        if(ground)onWalk(ground.point.x,ground.point.z);
+      }
+    },
+    hover(hit){hovered=hit?.partyId;canvas.style.cursor=hit?.siteId||hovered?'pointer':'grab';},
+    onPan(){follow=false;}
+  });
+  function project(label,x,y,z,offsetY=0) {
+    location.set(x,y,z).project(camera);
+    label.style.left=((location.x+1)*view.width/2).toFixed(1)+'px';
+    label.style.top=((1-location.y)*view.height/2+offsetY).toFixed(1)+'px';
+  }
+  function select(id){
+    for(const [key,label] of labels) label.classList.toggle('selected',key===id);
+    const site=SITES.find(s=>s.id===id);
+    selectionRing.visible=!!site;
+    if(site){
+      selectionRing.position.set(site.x,heightAt(site.x,site.z)+.24,site.z);
+      selectionRing.scale.setScalar(site.type==='capital'?1.38:.85);
+    }
+  }
+  function center(x,z) {view.center(x,z);lastFollowX=x;lastFollowZ=z;}
+  function placeParty(person,id){
+    const obj=units.get(id),theme=factionThemes[person.faction]||(id==='player'?independentTheme:null);
+    if(!obj.children.length||obj.userData.tint!==theme?.primary){
+      const previous=obj.children[0];
+      if(previous){obj.remove(previous);previous.traverse(part=>{part.geometry?.dispose();part.material?.dispose();});}
+      obj.add(createParty(T,id==='player'?'player':person.kind,theme));
+      obj.userData.tint=theme?.primary;
+    }
+    let x=person.x,z=person.z;
+    // Park visitors at the gate so the roofs do not hide a party standing in the settlement.
+    if(!person.destination && id==='player' && person.at){
+      const s=SITES.find(v=>v.id===person.at);
+      if(Math.hypot(x-s.x,z-s.z)<2){x-=1;z+=s.type==='capital'?6:3.7;}
+    }
+    obj.position.set(x,heightAt(x,z),z);
+    obj.rotation.y=person.heading||0;
+    if(id==='player'){
+      playerRing.position.set(x,obj.position.y+.18,z);
+      const front=view.facing(0,2.3);
+      project(playerTag,x+front.x,obj.position.y,z+front.z,14);
+    }
+  }
+  const lineGeometry=new T.BufferGeometry();
+  const routePositions=new T.BufferAttribute(new Float32Array(768*3),3);
+  const routeDistance=new T.BufferAttribute(new Float32Array(768),1);
+  lineGeometry.setAttribute('position',routePositions);
+  lineGeometry.setAttribute('lineDistance',routeDistance);
+  lineGeometry.setDrawRange(0,0);
+  const trail=new T.Line(lineGeometry,new T.LineDashedMaterial({color:0x8e5528,dashSize:1.05,gapSize:.6,depthWrite:false,transparent:true,opacity:.95}));
+  trail.frustumCulled=false;scene.add(trail);
+  let nextTrail=0, lastRoute=null;
+  function drawTrail(p,time){
+    const sea=game.state.sea,route=sea.aboard?sea.route:p.route;
+    trail.visible=!!route?.length;
+    const target=sea.aboard?(sea.pursuit?sea.fleets.find(f=>f.id===sea.pursuit):route?.at(-1)):(p.waypoint || (p.pursuit&&game.state.npcs.find(n=>n.id===p.pursuit)));
+    waypointRing.visible=!!target;
+    if(target)waypointRing.position.set(target.x,heightAt(target.x,target.z)+.14,target.z);
+    if(!trail.visible || (lastRoute===route && time<nextTrail))return;
+    lastRoute=route;nextTrail=time+.16;
+    let count=0,length=0,prev=p;
+    function emit(x,z,d){
+      routePositions.setXYZ(count,x,heightAt(x,z)+.21,z);
+      routeDistance.setX(count++,d);
+    }
+    emit(p.x,p.z,0);
+    for(const point of route){
+      const dx=point.x-prev.x,dz=point.z-prev.z,gap=Math.hypot(dx,dz);
+      const steps=Math.max(1,Math.ceil(gap/1.55));
+      for(let i=1;i<=steps && count<routePositions.count;i++){
+        emit(prev.x+dx*i/steps,prev.z+dz*i/steps,length+gap*i/steps);
+      }
+      length+=gap;prev=point;
+      if(count===routePositions.count)break;
+    }
+    lineGeometry.setDrawRange(0,count);
+    routePositions.needsUpdate=true;routeDistance.needsUpdate=true;
+  }
+  let labelViewport=0;
+  function placeTownLabels(measure){
+    if(labelsLayer.classList.contains('no-labels')){labelViewport=0;return;}
+    if(measure||labelViewport!==view.width){
+      for(const town of towns){town.width=town.label.offsetWidth;town.height=town.label.offsetHeight;}
+      labelViewport=view.width;
+    }
+    for(let i=0;i<towns.length;i++){
+      const town=towns[i],preferred=town.y<view.height*.76?1:-1;
+      let y=town.y;
+      // Neighbouring harbours and abbeys often share a latitude. Stagger only colliding labels.
+      for(const step of [0,1,-1,2,-2]){
+        y=town.y+step*preferred*(town.height+4);
+        let clear=true;
+        for(let j=0;j<i;j++){
+          const other=towns[j];
+          if(Math.abs(town.x-other.x)<(town.width+other.width)/2+2 &&
+             y<other.placed+other.height+2 && y+town.height+2>other.placed){clear=false;break;}
+        }
+        if(clear)break;
+      }
+      town.placed=y;
+      town.label.style.left=town.x.toFixed(1)+'px';town.label.style.top=y.toFixed(1)+'px';
+    }
+  }
+  let elapsed=0;
+  function draw(dt){
+    elapsed+=dt;
+    const state=game.state,p=state.player,ownTheme=factionThemes[p.faction]||independentTheme;
+    if(ownTheme&&playerTag.dataset.tint!==ownTheme.primary){
+      playerTag.dataset.tint=ownTheme.primary;
+      playerTag.style.backgroundColor=ownTheme.dark;playerTag.style.borderColor=ownTheme.metal;
+      playerRing.material.color.set(ownTheme.primary);
+    }
+    if(follow && (Math.abs(lastFollowX-p.x)>.07||Math.abs(lastFollowZ-p.z)>.07)) center(p.x,p.z);
+    terrain.update?.(state.season,state.weather,elapsed);
+    let measure=false;
+    for(const town of towns){
+      const {site,label,model}=town,market=state.sites[site.id];
+      if(updateSettlementModel(T,model,site,market)){
+        measure=true;
+        const info=settlementInfo(site,market),theme=factionThemes[market.faction];
+        label.dataset.faction=market.faction;label.dataset.level=String(info.level);
+        label.style.setProperty('--sigil',theme.primary);label.style.setProperty('--heraldic-metal',theme.metal);
+        label.querySelector('.site-sigil').innerHTML=icon(theme.mark,12);
+        label.querySelector('.settlement-rank').textContent=info.title+' '+['','Ⅰ','Ⅱ','Ⅲ'][info.level];
+        label.title=label.ariaLabel=site.name+'，'+market.faction+'，'+info.title+'，'+info.level+' 级';
+      }
+      const offset=site.type==='capital'?5.4:site.type==='village'&&market.level===3?4.8:site.type==='fort'?4.1:3.25;
+      const front=view.facing(0,offset);
+      location.set(site.x+front.x,heightAt(site.x,site.z),site.z+front.z).project(camera);
+      town.x=(location.x+1)*view.width/2;town.y=(1-location.y)*view.height/2;
+    }
+    placeTownLabels(measure);
+    const here=p.at&&!state.sea.aboard&&residentsAt(p.at);
+    call.hidden=!here?.length;
+    if(here?.length){
+      const task=Object.entries(state.stories).find(([id,r])=>r.phase!=='closed'&&here.includes(objective(id,r).person));
+      const key=task?objective(task[0],task[1]).person:here.includes(MAIN_SPEAKERS[state.stage])?MAIN_SPEAKERS[state.stage]:here[0];
+      if(call.dataset.person!==key){call.dataset.person=key;call.querySelector('span').textContent='会见'+RESIDENTS[key].name;call.ariaLabel='与'+RESIDENTS[key].name+'交谈';}
+      const model=residents.get(key),pos=model.position;project(call,pos.x,pos.y+3.6,pos.z,-5);
+      for(const id of here)residents.get(id).userData.head.rotation.y=Math.sin(elapsed*.68+id.length)*.16;
+    }
+
+    // Reuse the marker if a later army contests the same settlement.
+    for(const [id,obj] of units)if(id.startsWith('reclaim-')&&!state.npcs.some(n=>n.id===id)){
+      obj.visible=false;enemyLabels.get(id).hidden=true;
+    }
+    for(const npc of state.npcs){
+      if(!units.has(npc.id)){selectable.push(addPartyModel(npc));addEnemyLabel(npc);}
+      units.get(npc.id).visible=true;
+      placeParty(npc,npc.id);
+      const tag=enemyLabels.get(npc.id);
+      if(tag){
+        tag.hidden=!game.isHostile(npc.id);
+        const theme=factionThemes[npc.faction];
+        if(theme&&tag.dataset.tint!==theme.primary){
+          tag.dataset.tint=theme.primary;tag.style.setProperty('--standard',theme.dark);
+          tag.style.borderColor=theme.metal;
+        }
+        if(!tag.hidden)project(tag,npc.x,heightAt(npc.x,npc.z)+4.4,npc.z,-2);
+      }
+    }
+    drawTrail(p,elapsed);
+    for(const f of state.sea.fleets)updateFleet(f.id,f,f.x,f.z,f.heading,true,elapsed);
+    playerLand.visible=!state.sea.aboard;
+    const berth=PORTS.find(port=>port.id===state.sea.moored)?.berth;
+    const flagship=state.sea.aboard?p:berth;
+    if(flagship)updateFleet('player',state.sea,flagship.x,flagship.z,state.sea.aboard?p.heading:Math.PI*.33,true,elapsed);
+    if(state.sea.aboard){
+      const y=heightAt(p.x,p.z);
+      playerRing.position.set(p.x,y+.19,p.z);
+      const offset=view.facing(2.8,-2.5);
+      project(playerTag,p.x+offset.x,y+1.8,p.z+offset.z,-5);playerTag.textContent='你的船队';
+    }else{placeParty(p,'player');playerTag.textContent='你的队伍';}
+    const npc=hovered&&state.npcs.find(n=>n.id===hovered);
+    npcTag.hidden=!npc;
+    if(npc){
+      npcTag.textContent=npc.name+' · '+npc.task;
+      project(npcTag,npc.x,heightAt(npc.x,npc.z)+3.7,npc.z,-3);
+    }
+    renderer.render(scene,camera);
+  }
+  return {draw,select,center,zoomBy:view.zoomBy,facing:view.facing,rotate:view.rotate,north:view.north,locate(){follow=true;center(game.state.player.x,game.state.player.z);},reset(){follow=false;view.reset();},setFollow(value){follow=value;}};
+}

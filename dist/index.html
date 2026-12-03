@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#202724">
+<title>王冠纪年 · 主菜单</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 50'%3E%3Cpath fill='%236c3732' stroke='%23be9c63' stroke-width='3' d='M5 5h40v20q0 11-20 21Q5 36 5 25z'/%3E%3Cpath fill='%23d9b97d' d='m10 15 9 7 6-11 6 11 9-7-4 17H14z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./menu.css">
+</head>
+<body>
+<main id="main-menu" aria-labelledby="cover-title">
+  <figure class="cover-land"><canvas id="cover-art" width="1200" height="900" aria-hidden="true"></canvas><figcaption><i aria-hidden="true"></i><span>鸦冠城<small lang="en">RAVENHOLD</small></span></figcaption></figure>
+  <div class="cover-panel">
+    <div class="cover-content">
+      <div class="cover-identity"><div class="cover-seal" aria-hidden="true"></div><p lang="en">CROWN CHRONICLES</p><h1 id="cover-title">王冠纪年</h1><div class="cover-divider" aria-hidden="true"><i></i><b></b><i></i></div></div>
+      <nav class="cover-nav" aria-label="主菜单">
+        <button type="button" data-menu="new"><i></i><span>新游戏</span><b></b></button>
+        <button type="button" data-menu="load"><i></i><span>加载游戏</span><b></b></button>
+        <button type="button" data-menu="tutorial"><i></i><span>新手教程</span><b></b></button>
+        <button type="button" data-menu="settings"><i></i><span>设置</span><b></b></button>
+      </nav>
+    </div>
+    <footer class="cover-foot"><span>游戏版本</span><strong id="release-version">v1.1.0</strong></footer>
+  </div>
+</main>
+<div id="game" hidden>
+  <header class="topbar metal">
+    <div class="brand"><span id="brand-crest"></span><div><h1>王冠纪年<small id="game-version" aria-label="游戏版本"></small></h1><span>CROWN CHRONICLES</span></div></div>
+    <div class="resources" id="resources" aria-label="领主资源"></div>
+    <div class="calendar"><span class="weather-glyph" id="weather-glyph"></span><div><strong id="calendar-date">王历 1124 年</strong><small id="calendar-season">春季 · 第 1 日 · 晴天</small></div></div>
+    <div class="utility"><button id="sound" class="icon-button" title="开启声音" aria-label="开启声音"></button><button id="settings" class="icon-button" title="设置与操作指南" aria-label="设置与操作指南"></button></div>
+  </header>
+  <main id="stage" aria-label="鸦境诸领可交互战役地图">
+    <div id="world"></div><div id="weather-overlay"></div><div class="paper-vignette"></div>
+    <div id="map-labels"></div>
+    <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="region-title"><div class="eyebrow"><b></b> 战役地图 <span>CAMPAIGN MAP</span></div><h2>鸦境诸领</h2><div class="region-en">THE RAVEN MARCHES</div><div class="title-ornament"><i></i><b></b><i></i></div></div>
+    <div class="compass-wrap"><div id="compass"></div><div class="scale"><span></span><small id="scale-text">50 里</small></div></div>
+    <div id="map-tools" class="map-tools"><button data-map="plus" title="放大地图" aria-label="放大地图"></button><button data-map="minus" title="缩小地图" aria-label="缩小地图"></button><i></i><button data-map="locate" title="定位领主" aria-label="定位领主"></button><button data-map="orbit" title="调整视角" aria-label="调整地图视角" aria-controls="view-controls" aria-expanded="false"></button><button data-map="layers" title="地图标记" aria-label="切换地图标记" aria-pressed="true"></button></div>
+    <section id="view-controls" class="parchment" aria-label="地图视角" hidden>
+      <div class="view-heading"><strong>地图视角</strong><button id="close-view" class="paper-close" aria-label="关闭地图视角">×</button></div>
+      <label for="map-yaw">环绕方位 <output id="yaw-readout" for="map-yaw">0°</output></label><input id="map-yaw" type="range" min="-180" max="180" value="0">
+      <label for="map-pitch">俯视角度 <output id="pitch-readout" for="map-pitch">52°</output></label><input id="map-pitch" type="range" min="26" max="82" value="52">
+      <button id="view-north" class="row-button">重置朝向</button>
+    </section>
+    <div class="mission-dock">
+      <button id="academy-entry" type="button" aria-label="打开新手教程"><i></i><strong>新手教程</strong><span id="academy-entry-label">开始修习</span></button>
+      <button class="mission-card metal" id="mission" aria-label="查看当前主线任务"><span class="card-corners"></span><span class="mission-heading"><span class="eyebrow gold"><span id="mission-icon"></span><span id="mission-kind">主线任务</span></span><span class="chapter-small" id="chapter-small">第一章</span></span><strong id="quest-title">鸦冠之誓</strong><span class="mission-step"><b></b><span id="quest-step">觐见鸦冠城的摄政议会</span><span id="quest-chevron"></span></span></button>
+    </div>
+    <button id="march-strip" title="查看行军状态与部队" aria-label="查看行军状态与部队"><span id="march-terrain"></span><i></i><span id="march-morale"></span><i></i><span id="march-power"></span></button>
+    <div class="map-tip"><span id="tip-mouse"></span> 拖动平移 <b>·</b> 右键旋转 <b>·</b> 滚轮缩放</div>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <aside id="site-panel" class="parchment" aria-label="地点详情" hidden></aside>
+    <div id="loading" role="status"><div class="loading-box"><div class="loading-symbol">✦</div><strong>正在展开鸦境地图</strong><span>整备领地与行军路线</span></div></div>
+  </main>
+  <footer class="commandbar metal">
+    <button id="lord" class="lord"><span id="knight"></span><span><small><i></i><span id="allegiance">无势力 · 自由骑手</span></small><strong>埃德里克<span>·瓦伦</span></strong></span></button>
+    <nav class="nav" id="nav" aria-label="战役导航"></nav>
+    <div class="time-control"><button id="pause" title="暂停或继续（空格）" aria-label="暂停或继续"></button><button id="speed" title="切换时间流速" aria-label="切换时间流速">1×</button></div>
+  </footer>
+</div>
+<dialog id="ledger" aria-labelledby="ledger-title"><div class="ledger-head"><div><div class="eyebrow gold" id="ledger-kicker"></div><h2 id="ledger-title"></h2></div><button class="icon-button" id="close-ledger" aria-label="关闭窗口"></button></div><div id="ledger-body"></div></dialog>
+<dialog id="conversation" aria-labelledby="speaker-name" aria-describedby="speaker-line">
+  <header class="talk-top"><span><i class="talk-stamp"></i>人物会面 <b>·</b> <strong class="talk-location"></strong></span><span class="talk-date"></span><button type="button" data-talk-close aria-label="结束交谈"></button></header>
+  <div class="talk-layout">
+    <div class="talk-figure"><div class="talk-portrait"></div><div class="talk-caption"><span class="talk-role"></span><h2 id="speaker-name"></h2><small class="talk-place"></small></div></div>
+    <div class="talk-reading"><div class="talk-topic"></div><p class="talk-previous" hidden></p><p class="talk-line" id="speaker-line" tabindex="-1"></p><div class="talk-receipt" role="status" hidden></div><div class="talk-options" aria-label="选择答复"></div><button type="button" class="talk-leave" data-talk-leave>告辞</button></div>
+  </div>
+</dialog>
+<script type="module" src="./entrance.js"></script>
+</body>
+</html>
