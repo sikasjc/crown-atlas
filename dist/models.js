@@ -116,7 +116,7 @@ class Painter {
   }
 }
 
-function shadow(THREE,group,rx,rz,shift=.1) {
+export function shadow(THREE,group,rx,rz,shift=.1) {
   // A feathered contact shadow also works when the host disables shadow maps.
   const coords=[],alpha=[],idx=[],n=24;
   for (const [radius,opacity] of [[0,.27],[.62,.21],[1,0]]) {
@@ -609,53 +609,221 @@ export function updateSettlementModel(T,anchor,site,market){
   return true;
 }
 
-function horse(p,coat,mane,cloth){
-  p.oval(0,1.03,0,.35,.42,.82,coat,9);
-  p.oval(0,1.36,.51,.23,.52,.33,coat);
-  p.oval(0,1.72,.72,.20,.27,.34,coat);
-  p.oval(0,1.60,.98,.14,.15,.19,coat);
-  p.oval(0,1.53,.42,.14,.42,.13,mane);
-  for(const side of [-1,1]){
-    const x=side*.14;
-    p.face([[x-.07,1.92,.67],[x+.06,1.92,.81],[x+side*.04,2.13,.70]],coat);
-    p.oval(x*1.29,1.78,.85,.033,.044,.048,P.ink,6);
-    for(const z of [-.50,.43]) {
-      const leg=x*1.32,knee=z+(.12*side);
-      p.drum(leg,.42,knee,.069,.09,.46,6,coat);
-      p.oval(leg,.27,knee,.061,.25,.061,coat,6);
-      p.oval(leg,.085,knee+.02,.085,.08,.115,mane,6);
-    }
-    p.face([[side*.28,1.34,-.47],[side*.34,1.24,.16],[side*.35,.91,.16],[side*.34,.83,-.30]],cloth,.90);
-    p.line([side*.35,.91,.16],[side*.34,.83,-.30],P.gold);
-  }
-  p.oval(0,.87,-.71,.095,.42,.17,mane);
-  p.box(0,1.36,-.09,.51,.18,.41,P.beam);
+// Marching parties are jointed miniatures. Each part is painted around its own pivot so that
+// legs, necks, cloaks and wheels can move while the baked pen-and-wash shading stays intact.
+function part(T,paints,pivot,draw){
+  const p=new Painter(T,paints);
+  p.pose={x:-pivot[0],y:-pivot[1],z:-pivot[2],r:0,s:1};
+  draw(p);
+  const node=p.finish('');
+  node.position.set(...pivot);node.userData.pivot=pivot;
+  return node;
 }
-function rider(p,kind){
-  const lord=kind==='player', messenger=kind==='envoy';
-  const cloak=lord?P.red:messenger?'#557363':'#536975';
-  horse(p,lord?'#925c3c':messenger?'#aa8262':'#605950','#473d35',cloak);
-  p.oval(0,1.81,-.08,.22,.39,.17,lord?'#b99b60':'#899393');
-  for(const side of [-1,1]){
-    p.oval(side*.26,1.31,-.04,.11,.32,.14,P.wood);
-    p.oval(side*.32,1.07,.0,.10,.12,.14,P.beam);
-    p.oval(side*.21,1.80,.04,.09,.22,.12,cloak);
-    p.line([side*.21,1.70,.14],[side*.18,1.62,.81],P.beam);
+function join(parent,...children){
+  const origin=parent.userData.pivot;
+  for(const child of children){
+    if(origin)child.position.set(child.position.x-origin[0],child.position.y-origin[1],child.position.z-origin[2]);
+    parent.add(child);
   }
-  p.face([[-.18,2.08,-.18],[.18,2.08,-.18],[.27,1.53,-.58],[0,1.40,-.71],[-.27,1.51,-.60]],cloak,1);
-  p.oval(0,2.18,-.03,.14,.20,.135,'#d1ac82',8);
-  p.drum(0,2.21,-.03,.171,.130,.12,8,messenger?P.green:P.slateLight);
-  p.drum(0,2.33,-.03,.13,.005,.13,8,messenger?P.green:P.slateLight);
-  if(lord) p.oval(0,2.47,-.11,.06,.13,.17,P.red,6);
-  // Face the passing reader, so the charge remains visible even from an oblique camera.
-  p.at(-.30,1.68,-.04,-.78,.78,()=>{
-    const v=[[-.18,.24,.03],[.18,.24,.03],[.18,-.06,.07],[0,-.28,.08],[-.18,-.06,.07]];
-    p.face(v,cloak,1.05);p.loop(v,P.gold);
-    p.line([0,-.15,.11],[0,.18,.11],P.gold);
-    p.line([-.11,.07,.11],[.11,.07,.11],P.gold);
+}
+// The cloth is a strip whose vertices are rewritten every frame. It streams behind the bearer.
+function flag(T,cloth,trim,size){
+  const n=7,count=(n+1)*2,positions=new Float32Array(count*3),colors=new Float32Array(count*3),index=[];
+  for(let i=0;i<n;i++){const a=i*2;index.push(a,a+2,a+1,a+1,a+2,a+3);}
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.BufferAttribute(positions,3));
+  geometry.setAttribute('color',new T.BufferAttribute(colors,3));
+  geometry.setIndex(index);
+  const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+  mesh.frustumCulled=false;
+  const base=new T.Color(cloth),hoist=new T.Color(trim),length=1.18*size,height=.44*size;
+  mesh.userData.wave=(time,pace)=>{
+    const speed=3.6+pace*4.4,reach=1-.14*(1-pace);
+    for(let i=0;i<=n;i++){
+      const u=i/n,ripple=time*speed-u*5.4,sway=Math.sin(ripple)*u*(.09+.09*pace)*size;
+      const droop=u*u*.34*size*(1-.8*pace),z=-u*length*reach,k=i*6;
+      positions[k]=sway;positions[k+1]=-droop-.05*height*u;positions[k+2]=z;
+      positions[k+3]=sway*1.25;positions[k+4]=-droop-height*(1-.34*u);positions[k+5]=z-.05*size*u;
+      const shade=.88+.17*Math.cos(ripple),c=i?base:hoist,light=i?shade:1;
+      for(const o of [k,k+3]){colors[o]=c.r*light;colors[o+1]=c.g*light;colors[o+2]=c.b*light;}
+    }
+    geometry.attributes.position.needsUpdate=true;geometry.attributes.color.needsUpdate=true;
+  };
+  mesh.userData.wave(0,0);
+  return mesh;
+}
+function horse(T,paints,{coat,mane,cloth,seed=0}){
+  const trunk=part(T,paints,[0,1.03,0],p=>{
+    p.oval(0,1.03,0,.35,.42,.82,coat,9);
+    p.oval(0,1.10,.58,.30,.36,.30,coat);
+    p.oval(0,1.08,-.60,.33,.38,.30,coat);
+    p.box(0,1.36,-.09,.51,.18,.41,P.beam);
+    p.box(0,1.50,-.27,.40,.10,.09,P.wood);
+    for(const side of [-1,1]){
+      const flap=[[side*.28,1.34,-.47],[side*.34,1.24,.16],[side*.35,.91,.16],[side*.34,.83,-.30]];
+      p.face(flap,cloth,.90);
+      p.line(flap[2],flap[3],P.gold);p.line(flap[1],flap[2],P.gold);
+      p.line([side*.345,1.02,.66],[side*.35,1.20,.16],P.beam);
+      p.oval(side*.352,1.06,-.07,.03,.09,.11,P.gold,6);
+    }
+    p.line([-.345,1.02,.66],[0,.93,.80],P.beam);p.line([.345,1.02,.66],[0,.93,.80],P.beam);
   });
-  if(lord || !messenger) banner(p,.30,1.43,-.03,lord?1.25:.88,cloak);
-  if(messenger) p.box(.30,1.34,-.22,.18,.24,.28,P.trim,true);
+  const neck=part(T,paints,[0,1.20,.44],p=>{
+    p.oval(0,1.36,.51,.23,.52,.33,coat);
+    p.oval(0,1.72,.72,.20,.27,.34,coat);
+    p.oval(0,1.60,.98,.14,.15,.19,coat);
+    p.oval(0,1.56,1.10,.10,.09,.08,mane,6);
+    p.oval(0,1.53,.42,.14,.42,.13,mane);
+    p.oval(0,1.93,.60,.09,.12,.12,mane,6);
+    for(const side of [-1,1]){
+      const x=side*.14;
+      p.face([[x-.07,1.92,.67],[x+.06,1.92,.81],[x+side*.04,2.13,.70]],coat);
+      p.oval(x*1.29,1.78,.85,.033,.044,.048,P.ink,6);
+      p.line([side*.15,1.60,.93],[side*.21,1.78,.70],P.beam);
+      p.line([side*.21,1.78,.70],[side*.20,1.50,.36],P.beam);
+    }
+    p.line([-.15,1.60,.93],[.15,1.60,.93],P.gold);
+  });
+  const tail=part(T,paints,[0,1.24,-.76],p=>{
+    p.oval(0,.90,-.74,.095,.40,.16,mane);p.oval(0,.60,-.80,.07,.22,.11,mane,6);
+  });
+  const legs=[];
+  for(const side of [-1,1])for(const z of [-.50,.43]){
+    const x=side*.185,knee=z+.12*side;
+    const leg=part(T,paints,[x,.90,knee],p=>{
+      p.drum(x,.42,knee,.069,.09,.48,6,coat);
+      p.oval(x,.27,knee,.061,.25,.061,coat,6);
+      p.oval(x,.085,knee+.02,.085,.08,.115,mane,6);
+    });
+    legs.push(leg);
+  }
+  join(trunk,neck,tail,...legs);
+  const rest=legs.map(leg=>leg.position.y);
+  function pose(time,pace,phase){
+    legs.forEach((leg,i)=>{
+      const a=phase+(i===0||i===3?0:Math.PI);
+      leg.rotation.x=Math.sin(a)*.66*pace;
+      leg.position.y=rest[i]+Math.max(0,Math.cos(a))*.07*pace;
+    });
+    // A standing horse shifts its weight, lowers its head now and then and flicks its tail.
+    const calm=1-pace,graze=Math.pow(.5+.5*Math.sin(time*.37+seed*2.1),10);
+    trunk.position.y=1.03+Math.abs(Math.sin(phase))*.055*pace+Math.sin(time*1.7+seed)*.007*calm;
+    trunk.rotation.x=Math.sin(phase*2)*.028*pace;
+    neck.rotation.x=Math.sin(phase*2+.7)*.07*pace+calm*(graze*.42+Math.sin(time*.9+seed)*.03);
+    neck.rotation.y=calm*Math.sin(time*.53+seed*3)*.10;
+    tail.rotation.x=.42*pace+Math.sin(phase*2)*.06*pace;
+    tail.rotation.z=Math.sin(time*2.6+seed)*(.10+.12*calm)+Math.sin(phase)*.16*pace;
+  }
+  return {node:trunk,pose};
+}
+function mounted(T,paints,style){
+  const {cloak,armor,helm='cap',pole=0,pennon=0,shield=false,satchel=false,crest,seed=0}=style;
+  const steed=horse(T,paints,{coat:style.coat,mane:style.mane||'#473d35',cloth:cloak,seed});
+  const metal=helm==='iron'?'#8f989c':P.slateLight,staff=pole||(pennon?1.12:0);
+  const body=part(T,paints,[0,1.45,-.08],p=>{
+    p.oval(0,1.81,-.08,.22,.39,.17,armor);
+    p.drum(0,1.50,-.08,.215,.19,.10,8,P.beam);
+    for(const side of [-1,1]){
+      p.oval(side*.26,1.31,-.04,.11,.32,.14,P.wood);
+      p.oval(side*.32,1.07,.0,.10,.12,.14,P.beam);
+      p.oval(side*.21,1.80,.04,.09,.22,.12,cloak);
+      p.oval(side*.20,1.63,.15,.06,.06,.07,'#d1ac82',6);
+      p.line([side*.20,1.63,.17],[side*.17,1.58,.55],P.beam);
+    }
+    p.oval(0,2.18,-.03,.14,.20,.135,'#d1ac82',8);
+    if(helm==='hood'){
+      p.oval(0,2.22,-.07,.185,.21,.185,cloak);
+      p.drum(0,2.36,-.13,.10,.005,.17,6,cloak);
+      p.oval(0,2.02,-.03,.21,.09,.18,cloak);
+    }else if(helm==='iron'){
+      p.drum(0,2.19,-.03,.176,.150,.16,8,metal);
+      p.drum(0,2.35,-.03,.150,.005,.11,8,metal);
+      p.box(0,2.09,.115,.045,.15,.035,metal);
+      for(const side of [-1,1])p.oval(side*.22,2.0,-.06,.11,.07,.13,metal,6);
+      if(crest)p.oval(0,2.47,-.10,.045,.11,.19,crest,6);
+    }else{
+      p.drum(0,2.21,-.03,.171,.130,.12,8,metal);
+      p.drum(0,2.33,-.03,.13,.005,.13,8,metal);
+      if(helm==='plume'){p.oval(0,2.47,-.11,.06,.13,.17,P.red,6);p.oval(0,2.40,-.24,.05,.10,.11,P.red,6);}
+    }
+    // Face the passing reader, so the charge remains visible even from an oblique camera.
+    if(shield)p.at(-.30,1.68,-.04,-.78,.78,()=>{
+      const v=[[-.18,.24,.03],[.18,.24,.03],[.18,-.06,.07],[0,-.28,.08],[-.18,-.06,.07]];
+      p.face(v,cloak,1.05);p.loop(v,P.gold);
+      p.line([0,-.15,.11],[0,.18,.11],P.gold);
+      p.line([-.11,.07,.11],[.11,.07,.11],P.gold);
+    });
+    if(staff){
+      p.drum(.30,1.43,-.03,.048*staff,.04*staff,1.6*staff,6,pole?P.gold:P.wood);
+      if(pole)p.oval(.30,1.43+1.62*staff,-.03,.09*pole,.12*pole,.09*pole,P.gold,6);
+      else p.drum(.30,1.43+1.6*staff,-.03,.05,.004,.24,6,'#aab1b3');
+    }
+    if(satchel){
+      p.box(.30,1.34,-.22,.18,.24,.28,P.trim,true);
+      p.box(.30,1.58,-.22,.20,.035,.30,P.wood);
+      p.oval(.30,1.66,-.22,.05,.05,.17,'#e7dcc0',6);
+      p.oval(.41,1.47,-.22,.03,.04,.04,P.gold,6);
+    }
+  });
+  const cape=part(T,paints,[0,2.06,-.18],p=>{
+    const hem=[[-.18,2.08,-.18],[.18,2.08,-.18],[.27,1.53,-.58],[0,1.40,-.71],[-.27,1.51,-.60]];
+    p.face(hem,cloak,1);p.line(hem[2],hem[3],P.gold);p.line(hem[3],hem[4],P.gold);
+  });
+  join(body,cape);
+  const size=pole||pennon,cloth=staff&&flag(T,paints[style.flag||cloak]||style.flag||cloak,paints[P.gold]||P.gold,size);
+  if(cloth){cloth.position.set(.30,1.43+1.5*staff-1.45,-.01);body.add(cloth);}
+  join(steed.node,body);
+  function pose(time,pace,phase){
+    steed.pose(time,pace,phase);
+    body.rotation.x=.09*pace+Math.sin(phase*2+1.1)*.035*pace;
+    body.position.y=.42+Math.abs(Math.sin(phase+.5))*.03*pace;
+    body.rotation.y=(1-pace)*Math.sin(time*.45+seed*1.7)*.16;
+    cape.rotation.x=pace*(.30+Math.sin(time*7.3+seed)*.09)+Math.sin(time*1.9+seed)*.035;
+    cloth?.userData.wave(time+seed,pace);
+  }
+  return {node:steed.node,pose};
+}
+function footman(T,paints,{tunic,helm='#8f989c',weapon='spear',shield=false,seed=0}){
+  const body=part(T,paints,[0,.56,0],p=>{
+    p.drum(0,.50,0,.185,.15,.50,8,tunic);
+    p.drum(0,.50,0,.19,.19,.06,8,P.beam);
+    p.oval(0,1.0,0,.17,.10,.14,tunic);
+    p.oval(0,1.20,.01,.115,.15,.115,'#d1ac82',8);
+    if(helm){p.drum(0,1.24,0,.135,.115,.10,8,helm);p.drum(0,1.34,0,.115,.005,.09,8,helm);}
+    else{p.oval(0,1.30,-.01,.15,.07,.15,'#8a6f4a');p.drum(0,1.27,0,.21,.20,.025,8,'#8a6f4a');}
+    for(const side of [-1,1]){
+      p.oval(side*.20,.84,.03,.065,.20,.075,tunic,6);
+      p.oval(side*.21,.64,.09,.05,.05,.055,'#d1ac82',6);
+    }
+    if(shield)p.at(-.25,.80,.07,-.5,.62,()=>{
+      const v=[[-.18,.24,.03],[.18,.24,.03],[.18,-.06,.07],[0,-.28,.08],[-.18,-.06,.07]];
+      p.face(v,tunic,1.08);p.loop(v,P.gold);
+    });
+    if(weapon==='spear'){
+      p.drum(.22,.10,.10,.022,.02,1.72,5,P.wood);
+      p.drum(.22,1.82,.10,.045,.004,.22,5,'#aab1b3');
+    }else if(weapon==='fork'){
+      p.drum(.22,.10,.10,.022,.02,1.45,5,P.wood);
+      for(const x of [-.07,0,.07])p.line([.22+x,1.55,.10],[.22+x,1.80,.10],P.ink);
+      p.line([.15,1.55,.10],[.29,1.55,.10],P.ink);
+    }else{
+      p.drum(.22,.06,.10,.024,.02,1.30,5,P.wood);
+    }
+  });
+  const legs=[-1,1].map(side=>part(T,paints,[side*.085,.54,0],p=>{
+    p.drum(side*.085,.08,0,.06,.075,.46,6,P.wood);
+    p.oval(side*.085,.06,.035,.065,.06,.11,P.beam,6);
+  }));
+  const node=new T.Group();node.add(body,...legs);
+  function pose(time,pace,phase){
+    const step=phase*2+seed;
+    legs[0].rotation.x=Math.sin(step)*.62*pace;legs[1].rotation.x=-Math.sin(step)*.62*pace;
+    body.position.y=.56+Math.abs(Math.cos(step))*.035*pace+Math.sin(time*1.5+seed)*.005;
+    body.rotation.z=Math.sin(step)*.045*pace;
+    body.rotation.x=.07*pace;
+    body.rotation.y=(1-pace)*Math.sin(time*.6+seed*2.3)*.28;
+  }
+  return {node,pose};
 }
 function wheel(p,x,z,r){
   const n=12,points=Array.from({length:n},(_,i)=>[x,r+.05+Math.sin(tau*i/n)*r,z+Math.cos(tau*i/n)*r]);
@@ -664,35 +832,97 @@ function wheel(p,x,z,r){
   for(let i=0;i<n;i+=2) p.line([x,r+.05,z],points[i],P.wood);
   p.oval(x,r+.05,z,.09,.11,.11,P.beam,6);
 }
-function caravan(p){
-  p.at(0,0,1.44,0,.79,()=>horse(p,'#9a7451','#50443b',P.green));
-  p.box(0,.59,-.62,.94,.21,1.79,P.wood,true);
-  for(const side of [-1,1]) {
-    p.box(side*.42,.58,.63,.07,.10,1.6,P.wood);
-    p.box(side*.47,.79,-.61,.09,.27,1.80,P.trim);
-    for(const z of [-1.20,-.02]) wheel(p,side*.55,z,.40);
-  }
-  // One arched sheet spans both hoops of the covered wagon.
-  const arc=Array.from({length:9},(_,i)=>{
-    const a=Math.PI*i/8;
-    return [Math.cos(a)*.56,1.04+Math.sin(a)*.69];
+function wagon(T,paints,covered){
+  const bed=part(T,paints,[0,.59,-.62],p=>{
+    p.box(0,.59,-.62,.94,.21,1.79,P.wood,true);
+    for(const side of [-1,1]) {
+      p.box(side*.42,.58,.63,.07,.10,1.6,P.wood);
+      p.box(side*.47,.79,-.61,.09,.27,1.80,P.trim);
+    }
+    p.box(0,.80,.20,.86,.20,.10,P.trim);
+    if(covered){
+      // One arched sheet spans both hoops of the covered wagon.
+      const arc=Array.from({length:9},(_,i)=>{
+        const a=Math.PI*i/8;
+        return [Math.cos(a)*.56,1.04+Math.sin(a)*.69];
+      });
+      for(let i=0;i<8;i++){
+        const [ax,ay]=arc[i],[bx,by]=arc[i+1];
+        p.face([[ax,ay,.27],[bx,by,.27],[bx,by,-1.35],[ax,ay,-1.35]],i%3?'#d6b67d':'#be985f');
+        for(const z of [-1.36,.24]) p.line([ax,ay,z],[bx,by,z],P.wood);
+      }
+      p.box(-.24,.80,-1.50,.30,.28,.26,'#8a6a48',true);
+      p.oval(.22,.92,-1.50,.15,.17,.15,'#9c7b52',6);
+      p.oval(.56,1.0,-.2,.05,.09,.05,'#c98d3c',6);
+    }else{
+      for(const side of [-1,1])for(const z of [-1.4,-.62,.16]){
+        p.line([side*.47,.8,z],[side*.47,1.36,z],P.wood);
+      }
+      for(const side of [-1,1])p.line([side*.47,1.34,-1.4],[side*.47,1.34,.16],P.wood);
+      p.oval(0,1.12,-.98,.40,.36,.48,'#c9a650',7);
+      p.oval(-.06,1.30,-.90,.25,.20,.30,'#d8ba68',6);
+      for(const [x,z,turn] of [[-.20,-.24,0],[.22,-.14,.3],[0,-.44,.1]]){
+        p.oval(x,1.0+turn*.3,z,.19,.23,.17,turn?'#cdb890':'#bda77c',6);
+        p.oval(x,1.25+turn*.3,z,.06,.05,.06,'#8a6f4a',6);
+      }
+    }
   });
-  for(let i=0;i<8;i++){
-    const [ax,ay]=arc[i],[bx,by]=arc[i+1];
-    p.face([[ax,ay,.27],[bx,by,.27],[bx,by,-1.35],[ax,ay,-1.35]],i%3?'#d6b67d':'#be985f');
-    for(const z of [-1.36,.24]) p.line([ax,ay,z],[bx,by,z],P.wood);
+  const wheels=[];
+  for(const side of [-1,1])for(const z of [-1.20,-.02])wheels.push(part(T,paints,[side*.55,.45,z],p=>wheel(p,side*.55,z,.40)));
+  const node=new T.Group();node.add(bed,...wheels);
+  function pose(time,pace,phase){
+    for(const w of wheels)w.rotation.x=phase*1.15;
+    bed.position.y=.59+Math.sin(phase*3.1)*.016*pace;
+    bed.rotation.z=Math.sin(phase*1.7)*.02*pace;
+    bed.rotation.x=Math.sin(phase*2.3+1)*.008*pace;
   }
-  banner(p,-.48,.82,-1.25,.77,P.green);
+  return {node,pose};
 }
 
-export function createParty(THREE,kind,theme) {
-  const p=new Painter(THREE,theme?{
+export function createParty(THREE,kind,theme,job) {
+  const T=THREE,paints=theme?{
     [P.red]:theme.primary,[P.gold]:theme.metal,[P.green]:theme.primary,
     '#557363':theme.primary,'#536975':theme.primary,'#be985f':theme.primary
-  }:{});
-  if(kind==='caravan') caravan(p);
-  else rider(p,kind);
-  const group=p.finish(kind);
-  shadow(THREE,group,kind==='caravan'?.89:.62,kind==='caravan'?2.19:1.27,0);
+  }:{};
+  const group=new T.Group(),poses=[];
+  group.name=kind;
+  function add(piece,x=0,z=0,scale=1,lag=0){
+    const slot=new T.Group();
+    slot.position.set(x,0,z);slot.scale.setScalar(scale);slot.add(piece.node);group.add(slot);
+    poses.push((time,pace,phase)=>piece.pose(time,pace,phase+lag));
+  }
+  let reach=[.62,1.27];
+  if(kind==='caravan'){
+    const harvest=job==='steward';
+    add(horse(T,paints,{coat:harvest?'#7b6650':'#9a7451',mane:'#50443b',cloth:P.green,seed:1}),0,1.44,.79);
+    add(wagon(T,paints,!harvest));
+    const mast=flag(T,paints[P.green]||P.green,paints[P.gold]||P.gold,.62),pole=part(T,paints,[-.48,.82,-1.25],p=>{
+      p.drum(-.48,.82,-1.25,.037,.031,1.23,6,P.gold);p.oval(-.48,2.07,-1.25,.07,.09,.07,P.gold,6);
+    });
+    mast.position.set(0,1.14,.02);pole.add(mast);group.add(pole);
+    poses.push((time,pace)=>mast.userData.wave(time,pace));
+    add(footman(T,paints,{tunic:harvest?'#8a7a4e':'#7c5a46',helm:null,weapon:harvest?'fork':'staff',seed:2}),.98,.55,.86,1.4);
+    reach=[1.05,2.25];
+  }else if(kind==='player'){
+    add(mounted(T,paints,{coat:'#925c3c',cloak:P.red,armor:'#b99b60',helm:'plume',pole:1.25,shield:true}));
+    add(footman(T,paints,{tunic:P.red,shield:true,seed:1}),-.74,-1.02,.80,1.3);
+    add(footman(T,paints,{tunic:P.red,shield:true,seed:2}),.72,-1.30,.80,2.7);
+    reach=[1.0,1.75];
+  }else if(job==='raider'){
+    add(mounted(T,paints,{coat:'#3d3633',mane:'#201c1b',cloak:'#7d2f2b',armor:'#5f5b58',helm:'iron',crest:'#b8402f',pennon:.5,flag:'#b8402f',shield:true}));
+    add(mounted(T,paints,{coat:'#6e5646',mane:'#2b2523',cloak:'#5b3a33',armor:'#6b635c',helm:'iron',pennon:.42,flag:'#8f3a2c',seed:2}),-.86,-1.42,.86,1.9);
+    reach=[1.05,1.9];
+  }else if(kind==='envoy'){
+    add(mounted(T,paints,{coat:'#c2ab8c',mane:'#6b5a4a',cloak:'#557363',armor:'#a59c86',helm:'hood',pennon:.55,satchel:true}));
+    reach=[.62,1.3];
+  }else{
+    add(mounted(T,paints,{coat:'#605950',cloak:'#536975',armor:'#899393',helm:'iron',crest:'#536975',pole:.88,shield:true}));
+    add(footman(T,paints,{tunic:'#536975',shield:true,seed:1}),-.72,-1.05,.80,1.3);
+    add(footman(T,paints,{tunic:'#536975',shield:true,seed:2}),.70,-1.36,.80,2.7);
+    reach=[1.0,1.75];
+  }
+  shadow(THREE,group,reach[0],reach[1],0);
+  group.userData.animate=(time,pace,phase)=>{for(const pose of poses)pose(time,pace,phase);};
+  group.userData.animate(0,0,0);
   return group;
 }

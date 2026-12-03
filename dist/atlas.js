@@ -2,7 +2,7 @@ import {RESIDENTS,residentsAt,MAIN_SPEAKERS} from './residents.js';
 import {objective} from './personal-quests.js';
 import {createResidentModel} from './resident-art.js';
 import { createTerrain, heightAt } from './terrain.js';
-import { updateSettlementModel, createParty } from './models.js';
+import { updateSettlementModel, createParty, shadow } from './models.js';
 import { SITES, ROADS } from './simulation.js';
 import { icon } from './art.js';
 import { PORTS, fleetFaction } from './maritime.js';
@@ -66,6 +66,8 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
       const model=createResidentModel(T,RESIDENTS[id]),side=i?1:-1;
       const x=site.x+side*(site.type==='capital'?5.1:3.6),z=site.z+(site.type==='capital'?4.0:2.7);
       model.position.set(x,heightAt(x,z),z);model.rotation.y=side*-.48;model.scale.setScalar(1.08);
+      shadow(T,model,.46,.40,0);
+      Object.assign(model.userData,{yaw:side*-.48,turn:side*-.48,beat:residents.size*1.9,body:model.children[0],greet:0});
       model.userData.partyId='resident-'+id;residents.set(id,model);scene.add(model);
     });
   }
@@ -212,12 +214,37 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
     }
   }
   function center(x,z) {view.center(x,z);lastFollowX=x;lastFollowZ=z;}
-  function placeParty(person,id){
+  // Dust rises behind marching hooves and wheels. The pool is shared by every party on the map.
+  const puffShape=new T.SphereGeometry(1,7,5),puffs=[];
+  for(let i=0;i<40;i++){
+    const puff=new T.Mesh(puffShape,new T.MeshBasicMaterial({color:0xd9c7a0,transparent:true,opacity:0,depthWrite:false}));
+    puff.visible=false;puff.userData.age=9;scene.add(puff);puffs.push(puff);
+  }
+  let nextPuff=0;
+  function raiseDust(x,z,size){
+    const puff=puffs[nextPuff++%puffs.length],spread=(Math.sin(nextPuff*12.9898)*.5)*size*.7;
+    puff.position.set(x+spread,heightAt(x,z)+.16,z-spread*.6);
+    Object.assign(puff.userData,{age:0,size:size*(.8+.4*Math.abs(Math.sin(nextPuff*7.1)))});
+    puff.visible=true;
+  }
+  function driftDust(dt,weather){
+    const damp=/雨|雪|雷/.test(weather);
+    for(const puff of puffs){
+      if(!puff.visible)continue;
+      const age=puff.userData.age+=dt,life=damp?.5:1.05,k=age/life;
+      if(k>=1){puff.visible=false;continue;}
+      const r=puff.userData.size*(.22+.55*k);
+      puff.scale.set(r,r*.62,r);puff.position.y+=dt*.42;
+      puff.material.opacity=(damp?.2:.42)*(1-k)*Math.min(1,k*8);
+    }
+  }
+  const turnTo=(from,to,share)=>from+(((to-from+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI)*share;
+  function placeParty(person,id,dt=0){
     const obj=units.get(id),theme=factionThemes[person.faction]||(id==='player'?independentTheme:null);
     if(!obj.children.length||obj.userData.tint!==theme?.primary){
       const previous=obj.children[0];
       if(previous){obj.remove(previous);previous.traverse(part=>{part.geometry?.dispose();part.material?.dispose();});}
-      obj.add(createParty(T,id==='player'?'player':person.kind,theme));
+      obj.add(createParty(T,id==='player'?'player':person.kind,theme,person.job));
       obj.userData.tint=theme?.primary;
     }
     let x=person.x,z=person.z;
@@ -226,8 +253,20 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
       const s=SITES.find(v=>v.id===person.at);
       if(Math.hypot(x-s.x,z-s.z)<2){x-=1;z+=s.type==='capital'?6:3.7;}
     }
+    // Gait follows the distance actually covered, so hooves keep pace at any campaign speed.
+    const m=obj.userData,size=obj.scale.x,step=m.seen?Math.hypot(x-obj.position.x,z-obj.position.z):0;
+    const marching=dt>0&&step>1e-4&&step<4;
+    m.pace=(m.pace||0)+((marching?1:0)-(m.pace||0))*Math.min(1,dt*6);
+    if(marching)m.stride=(m.stride||0)+Math.min(step/size*2.7,dt*15);
     obj.position.set(x,heightAt(x,z),z);
-    obj.rotation.y=person.heading||0;
+    obj.rotation.y=m.seen&&dt>0&&step<4?turnTo(obj.rotation.y,person.heading||0,Math.min(1,dt*9)):person.heading||0;
+    m.seen=true;
+    obj.children[0].userData.animate(elapsed+id.length*1.37+id.charCodeAt(0),m.pace,m.stride||0);
+    if(marching&&m.pace>.55&&elapsed>=(m.dustAt||0)&&obj.visible){
+      m.dustAt=elapsed+.2;
+      const back=(person.kind==='caravan'?1.5:.8)*size;
+      raiseDust(x-Math.sin(obj.rotation.y)*back,z-Math.cos(obj.rotation.y)*back,size);
+    }
     if(id==='player'){
       playerRing.position.set(x,obj.position.y+.18,z);
       const front=view.facing(0,2.3);
@@ -330,7 +369,18 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
       const key=task?objective(task[0],task[1]).person:here.includes(MAIN_SPEAKERS[state.stage])?MAIN_SPEAKERS[state.stage]:here[0];
       if(call.dataset.person!==key){call.dataset.person=key;call.querySelector('span').textContent='会见'+RESIDENTS[key].name;call.ariaLabel='与'+RESIDENTS[key].name+'交谈';}
       const model=residents.get(key),pos=model.position;project(call,pos.x,pos.y+3.6,pos.z,-5);
-      for(const id of here)residents.get(id).userData.head.rotation.y=Math.sin(elapsed*.68+id.length)*.16;
+    }
+    // Residents breathe and glance about. They turn to greet a lord who has just ridden in.
+    for(const [id,model] of residents){
+      const m=model.userData,pos=model.position,meeting=here&&here.includes(id);
+      const aim=meeting?Math.atan2(playerLand.position.x-pos.x,playerLand.position.z-pos.z):m.yaw;
+      m.turn=turnTo(m.turn,aim,Math.min(1,dt*3.5));
+      m.greet+=((meeting?1:0)-m.greet)*Math.min(1,dt*3);
+      const breath=1+Math.sin(elapsed*1.55+m.beat)*.011;
+      m.body.scale.y=breath;m.head.position.y=1.737*breath;
+      model.rotation.set(Math.sin(elapsed*.5+m.beat)*.012+m.greet*.05*Math.max(0,Math.sin(elapsed*1.1+m.beat)),m.turn,Math.sin(elapsed*.74+m.beat)*.022);
+      m.head.rotation.y=Math.sin(elapsed*.68+m.beat)*(.34-.2*m.greet);
+      m.head.rotation.x=Math.sin(elapsed*.41+m.beat*2)*.05+m.greet*.06*Math.sin(elapsed*1.1+m.beat);
     }
 
     // Reuse the marker if a later army contests the same settlement.
@@ -340,7 +390,7 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
     for(const npc of state.npcs){
       if(!units.has(npc.id)){selectable.push(addPartyModel(npc));addEnemyLabel(npc);}
       units.get(npc.id).visible=true;
-      placeParty(npc,npc.id);
+      placeParty(npc,npc.id,dt);
       const tag=enemyLabels.get(npc.id);
       if(tag){
         tag.hidden=!game.isHostile(npc.id);
@@ -363,7 +413,8 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
       playerRing.position.set(p.x,y+.19,p.z);
       const offset=view.facing(2.8,-2.5);
       project(playerTag,p.x+offset.x,y+1.8,p.z+offset.z,-5);playerTag.textContent='你的船队';
-    }else{placeParty(p,'player');playerTag.textContent='你的队伍';}
+    }else{placeParty(p,'player',dt);playerTag.textContent='你的队伍';}
+    driftDust(dt,state.weather);
     const npc=hovered&&state.npcs.find(n=>n.id===hovered);
     npcTag.hidden=!npc;
     if(npc){
