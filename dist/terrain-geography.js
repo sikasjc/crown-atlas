@@ -1,4 +1,6 @@
 // Map-space distances are shared by the illustration, the travel simulation and picking.
+import {riverX,riverWidth,inRiver} from './river.js';
+export {riverX,riverWidth} from './river.js';
 export const extent = { west: -150, east: 150, north: -118, south: 118 };
 
 export const ridges = [
@@ -52,27 +54,6 @@ export function plateauAt(x,z) {
     return {level, elevation:p.rise*level, rock, cliff:r>=.68&&r<=.909&&pass<.53};
   }
   return null;
-}
-
-const riverKnots = [
-  [-58, -8], [-49,-10], [-40,-8], [-32,-13], [-24,-10], [-18,-13], [-11,-10],
-  [-4,-13], [3,-11], [9,-16], [15,-20], [22,-18], [28,-21], [34,-25],
-  [40,-21], [47,-26], [53,-22], [60,-25], [70,-28], [90,-33]
-];
-
-export function riverX(z) {
-  let i = 1;
-  while (i < riverKnots.length - 1 && riverKnots[i][0] < z) i++;
-  const [za, xa] = riverKnots[i-1], [zb, xb] = riverKnots[i];
-  const t = Math.max(0, Math.min(1, (z-za)/(zb-za)));
-  const prev = riverKnots[Math.max(0,i-2)], next = riverKnots[Math.min(riverKnots.length-1,i+1)];
-  const tangentA = (xb-prev[1])/(zb-prev[0])*(zb-za);
-  const tangentB = (next[1]-xa)/(next[0]-za)*(zb-za);
-  return xa + (xb-xa)*(3*t*t-2*t*t*t) + tangentA*t*(1-t)*(1-t) - tangentB*t*t*(1-t);
-}
-
-export function riverWidth(z) {
-  return .38 + Math.max(0, Math.min(1, (z + 55) / 113)) * 2.56;
 }
 
 function coastRipple(z) {
@@ -134,7 +115,7 @@ export function forestAt(x,z) {
 export function biomeAt(x,z) {
   if (coastDepth(x,z) < 0) return '海域';
   if (lakeDepth(x,z) < 0) return '湖泊';
-  if (z > -58 && Math.abs(x-riverX(z)) < riverWidth(z)*.55) return '河流';
+  if (inRiver(x,z)) return '河流';
   const p=plateauAt(x,z),ridge=ridgeAt(x,z);
   if (p?.cliff || ridge>.57) return '山脉';
   if (p && p.level>.84) return '高原';

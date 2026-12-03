@@ -690,7 +690,10 @@ export function createGame(saved) {
       }
     }
     if (p.route.length) {
-      moveAlongRoute(navigation,p,dt,state.weather);
+      if (!moveAlongRoute(navigation,p,dt,state.weather)) {
+        stopPlayer();
+        record(state,'前方地形无法通行，队伍已停在安全位置，可以重新选择目的地。','travel');
+      }
       refreshLocation();
     } else if (p.at) p.morale = Math.min(100,p.morale + dt * .46);
   }
@@ -762,12 +765,13 @@ export function createGame(saved) {
   function travelTo(x,z) {
     if (state.sea.aboard) return sea.sailPoint(x,z);
     if (pendingBattle) return {ok:false,message:'请先结束当前战斗。'};
-    const target = {x,z};
-    if (!navigation.terrainAt(target)) return {ok:false,message:'此处无法驻足，请选择陆地或桥面。'};
+    const picked={x,z},target=navigation.groundTarget(picked);
+    if (!target) return {ok:false,message:'此处无法驻足，请选择陆地或桥面。'};
     const route = navigation.plan(p,target,p);
     if (!route.length) return {ok:false,message:'找不到前往此地的陆路。'};
     stopPlayer(); p.route = route; p.waypoint = target;
-    return {ok:true,message:'已向选定地点行军。'};
+    const snapped=target!==picked;
+    return {ok:true,snapped,message:snapped?'已将行军目标设在点选位置附近的河岸。':'已向选定地点行军。'};
   }
   function intercept(id) {
     const target = npcById(id), reason = engageable(target);
@@ -788,13 +792,13 @@ export function createGame(saved) {
       const profile = marchStatus();
       if (!profile.speed) break;
       const dt = Math.min(remaining,.45 / profile.speed);
-      const next = {x:p.x + dx / length * profile.speed * dt,z:p.z + dz / length * profile.speed * dt};
-      if (!navigation.canWalk(p,next)) break;
+      const stride=profile.speed*dt/length,next=navigation.manualStep(p,dx*stride,dz*stride);
+      if(!next)break;
+      p.heading=Math.atan2(next.x-p.x,next.z-p.z);
       p.x = next.x; p.z = next.z;
       p.morale = clamp(p.morale + profile.moraleRate * dt,20,100);
       remaining -= dt; moved = true;
     }
-    if (moved) p.heading = Math.atan2(dx,dz);
     refreshLocation();
     return moved;
   }

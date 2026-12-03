@@ -1,4 +1,5 @@
-import { biomeAt, roadPoint, riverX } from './terrain-geography.js';
+import { biomeAt, roadPoint } from './terrain-geography.js';
+import { riverX,riverWidth,riverBank,inRiver,alongBank,riverPassage } from './river.js';
 
 const IMPASSABLE = new Set(['海域', '湖泊', '河流', '山脉']);
 const SPECS = {
@@ -10,6 +11,7 @@ const SPECS = {
 const WEATHER = { 晴天: [1, 1, 0], 阴天: [.98, .99, 0], 细雨: [.9, .95, -.05],
   暴雨: [.76, .87, -.14], 雷电: [.69, .82, -.2] };
 const BASE_SPEED = { trader: 3.6, steward: 3.3, marshal: 4.1, courier: 4.8, raider: 3.8 };
+const ROAD_RADIUS2=.86**2;
 const cell = (x, z, width) => Math.floor(x / width) * 512 + Math.floor(z / width);
 const cart = party => party?.job === 'trader' || party?.job === 'steward';
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -68,14 +70,26 @@ export function createNavigation(sites, roads) {
         addToBucket(roadBuckets, ix * 512 + iz, segment);
     }
   }
-  function onRoad(x, z) {
-    const segments = roadBuckets.get(cell(x, z, 4));
-    if (!segments) return false;
-    return segments.some(({ start, dx, dz, length2 }) => {
-      const px = x - start.x, pz = z - start.z;
-      const t = clamp((px * dx + pz * dz) / length2, 0, 1);
-      return (px - dx * t) ** 2 + (pz - dz * t) ** 2 <= .86 ** 2;
-    });
+  function roadDistance2({start,dx,dz,length2},x,z){
+    const px=x-start.x,pz=z-start.z,t=clamp((px*dx+pz*dz)/length2,0,1);
+    return (px-dx*t)**2+(pz-dz*t)**2;
+  }
+  function onRoad(x,z){
+    return roadBuckets.get(cell(x,z,4))?.some(s=>roadDistance2(s,x,z)<=ROAD_RADIUS2)??false;
+  }
+  function bridgeCovers(ax,az,bx,bz){
+    const segments=roadBuckets.get(cell(ax,az,4));
+    if(!segments)return false;
+    let startCovered=false;
+    for(const s of segments){
+      if(roadDistance2(s,ax,az)>ROAD_RADIUS2)continue;
+      startCovered=true;
+      // A road segment with rounded ends is convex. Overlapping segments can meet in mid-step.
+      if(roadDistance2(s,bx,bz)<=ROAD_RADIUS2)return true;
+    }
+    if(!startCovered||!onRoad(bx,bz)||Math.hypot(bx-ax,bz-az)<1e-6)return false;
+    const mx=(ax+bx)/2,mz=(az+bz)/2;
+    return bridgeCovers(ax,az,mx,mz)&&bridgeCovers(mx,mz,bx,bz);
   }
   function terrainAt(point) {
     if (!within(point)) return null;
@@ -98,21 +112,16 @@ export function createNavigation(sites, roads) {
       combat, powerFactor, power: Math.round(troops * powerFactor) };
   }
 
-  // Price both wagon and mounted movement on the same segments. Fine samples prevent a long
-  // diagonal from skipping a narrow river. A sign change also catches the thin headwater.
   function costs(a, b) {
+    if(!within(a)||!within(b)||!riverPassage(a,b,bridgeCovers))return null;
     const length = distance(a, b), steps = Math.max(1, Math.ceil(length / .35));
-    let foot = 0, wagon = 0, prevX = a.x, prevZ = a.z;
+    let foot = 0, wagon = 0;
     for (let i = 0; i <= steps; i++) {
-      const x = a.x + (b.x - a.x) * i / steps, z = a.z + (b.z - a.z) * i / steps;
+      const x = i===steps?b.x:a.x+(b.x-a.x)*i/steps, z = i===steps?b.z:a.z+(b.z-a.z)*i/steps;
       const terrain = terrainAt({ x, z });
       if (!terrain) return null;
-      if (i && ((x < -3 && x > -38) || (prevX < -3 && prevX > -38)) && z > -59) {
-        if (crossesUnbridgedRiver(prevX, prevZ, x, z, onRoad)) return null;
-      }
       const spec = SPECS[terrain], weight = (i === 0 || i === steps) ? .5 : 1;
       foot += weight / spec[0]; wagon += weight / spec[1];
-      prevX = x; prevZ = z;
     }
     return [foot * length / steps, wagon * length / steps];
   }
@@ -190,7 +199,7 @@ export function createNavigation(sites, roads) {
 
   function plan(start, target, party = start) {
     if (!terrainAt(start) || !terrainAt(target)) return [];
-    if (distance(start, target) < .01) return [coordinates(target)];
+    if (distance(start, target) < .01&&costs(start,target)) return [coordinates(target)];
     initialize();
     const channel = cart(party) ? 1 : 0;
     const direct = costs(start, target);
@@ -233,10 +242,19 @@ export function createNavigation(sites, roads) {
         const shortcut = costs(a, path[k]);
         if (shortcut && shortcut[channel] <= via * 1.025 + .001) j = k;
       }
-      if (distance(a, path[j]) > .01) route.push(coordinates(path[j]));
+      if (a.x!==path[j].x||a.z!==path[j].z) route.push(coordinates(path[j]));
       a = path[j]; i = j + 1;
     }
     return route.length ? route : [coordinates(target)];
+  }
+  function groundTarget(point) {
+    if (terrainAt(point)) return point;
+    if (!within(point) || biomeAt(point.x,point.z) !== '河流') return null;
+    const side = Math.sign(point.x - riverX(point.z)) || 1;
+    const bank = riverBank(point.z,side), depth = Math.abs(bank - point.x);
+    if (depth > Math.min(.32,riverWidth(point.z)*.18)) return null;
+    const shore = {x:bank + side*.22,z:point.z};
+    return terrainAt(shore) ? shore : null;
   }
   function recoveryPoint(point) {
     if (terrainAt(point)) return coordinates(point);
@@ -244,30 +262,50 @@ export function createNavigation(sites, roads) {
     const nearest = near(point, 12).find(id => terrainAt(nodes[id]));
     return nearest === undefined ? null : coordinates(nodes[nearest]);
   }
-  return { terrainAt, status, plan, onRoad, recoveryPoint, canWalk(a, b) { return costs(a, b) !== null; } };
-}
+  function manualStep(from,dx,dz) {
+    const next={x:from.x+dx,z:from.z+dz};
+    if (costs(from,next)) return next;
+    if (riverPassage(from,next,bridgeCovers)) return null;
 
-function crossesUnbridgedRiver(ax, az, bx, bz, onRoad) {
-  if (az < -58 || bz < -58) return false;
-  const a = ax - riverX(az), b = bx - riverX(bz);
-  if (a * b >= 0) return false;
-  const t = a / (a - b);
-  return !onRoad(ax + (bx - ax) * t, az + (bz - az) * t);
+    let slide;
+    if (inRiver(from.x,from.z)) {
+      // A land party over water is on a bridge. Slide along its deck instead of its bank.
+      let deck, nearest=Infinity;
+      for (const segment of roadBuckets.get(cell(from.x,from.z,4)) || []) {
+        const d=roadDistance2(segment,from.x,from.z);
+        if (d<nearest) { nearest=d; deck=segment; }
+      }
+      if (deck && nearest<=ROAD_RADIUS2) {
+        const along=(dx*deck.dx+dz*deck.dz)/deck.length2;
+        slide={x:from.x+deck.dx*along,z:from.z+deck.dz*along};
+      }
+    } else {
+      slide=alongBank(from,dx,dz);
+    }
+    if (slide && distance(from,slide)>0 && costs(from,slide)) return slide;
+    const alternatives=[{x:next.x,z:from.z},{x:from.x,z:next.z}];
+    if (Math.abs(dz)>Math.abs(dx)) alternatives.reverse();
+    return alternatives.find(q=>(q.x!==from.x||q.z!==from.z)&&costs(from,q)) || null;
+  }
+  return { terrainAt, status, plan, onRoad, recoveryPoint, groundTarget, manualStep, canWalk(a, b) { return costs(a, b) !== null; } };
 }
 
 export function moveAlongRoute(navigation, party, seconds, weather) {
   while (seconds > 1e-7 && party.route.length) {
     const target = party.route[0], length = distance(party, target);
-    if (length < .001) { party.route.shift(); continue; }
+    if (!length) { party.route.shift(); continue; }
     const profile = navigation.status(party, weather);
-    if (profile.speed <= 0) break;
+    if (profile.speed <= 0) return false;
     const step = Math.min(length, seconds * profile.speed, .8);
     const dt = step / profile.speed, ratio = step / length;
     const dx = target.x - party.x, dz = target.z - party.z;
+    const next=step===length?target:{x:party.x+dx*ratio,z:party.z+dz*ratio};
+    if(!navigation.canWalk(party,next))return false;
     party.heading = Math.atan2(dx, dz);
-    party.x += dx * ratio; party.z += dz * ratio;
+    party.x=next.x;party.z=next.z;
     party.morale = clamp(party.morale + profile.moraleRate * dt, 20, 100);
     seconds -= dt;
     if (step === length) party.route.shift();
   }
+  return true;
 }

@@ -241,7 +241,8 @@ function walkTo(x,z){
   requestedHarbor=null;closeSite();atlas?.setFollow(false);
   if(!s.speed)s.speed=pauseSpeed;
   const result=game.travelTo(x,z);
-  if(result.ok){save();}else notify(result.message);
+  if(result.ok)save();
+  if(!result.ok||result.snapped)notify(result.message);
 }
 function closeSite(){
   selected=null;siteTab=null;lastPanelKey='';$('#site-panel').hidden=true;atlas?.select(null);
