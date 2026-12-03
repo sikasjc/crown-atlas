@@ -43,14 +43,14 @@ export function estateReport(site,market,day,latin){
   const info=settlementInfo(site,market),t=factionThemes[market.faction];
   const factors=prosperityFactors(site,market);
   const reasons=[['基础分',8,8],['人口 · '+n(info.population)+' 人',factors.population,43],['七日成交 · '+n(info.tradeVolume)+' 件',factors.trade,34],['粮食库存 · '+n(market.stock)+' 份',factors.grain,15]];
-  const up=info.nextThreshold!=null?'繁荣度达到 <b>'+info.nextThreshold+'</b> 可晋升为'+info.track[info.level]+'。':'';
-  const down=info.lowerThreshold!=null?'繁荣度低于 <b>'+info.lowerThreshold+'</b> 会降为'+info.track[info.level-2]+'。':'';
+  const up=info.nextThreshold!=null?'繁荣度达 <b>'+info.nextThreshold+'</b> 晋升为'+info.track[info.level]+'。':'';
+  const down=info.lowerThreshold!=null?'繁荣度低于 <b>'+info.lowerThreshold+'</b> 将降为'+info.track[info.level-2]+'。':'';
   return '<section class="estate-report" style="--house:'+t.primary+'">'+siteMasthead(site,market,latin)+
     gradeTrack(info)+'<div class="estate-totals"><span><small>繁荣度</small><strong>'+n(info.prosperity)+'<em> / 100</em></strong></span><span><small>居民人口</small><strong>'+n(info.population)+'</strong></span><span><small>今日人口变化</small><strong>'+change(info.populationChange)+'</strong></span></div>'+
     '<div class="estate-thresholds"><div class="prosper-bar" role="meter" aria-label="繁荣度" aria-valuenow="'+info.prosperity+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+info.prosperity+'%"></i></div><p>'+up+down+'</p></div>'+
-    '<details class="estate-gazette prosperity-factors"><summary>繁荣度构成 · 当前估值 '+factors.target+'</summary>'+reasons.map(([label,value,maximum])=>'<div><span>'+label+'</span><b>'+n(Math.round(value*10)/10)+' / '+maximum+'</b></div>').join('')+'<p>每日结算时重新计算估值，繁荣度向当日估值变化。</p></details>'+
+    '<details class="estate-gazette prosperity-factors"><summary>繁荣度构成 · 当前估值 '+factors.target+'</summary>'+reasons.map(([label,value,maximum])=>'<div><span>'+label+'</span><b>'+n(Math.round(value*10)/10)+' / '+maximum+'</b></div>').join('')+'<p>每日结算时重新评估，繁荣度将逐步向当日估值靠拢。</p></details>'+
     '<div class="trade-heading"><h4>集市成交量</h4><span>近七日 <b>'+n(info.tradeVolume)+'</b> 件</span></div>'+tradeChart(market,day)+
-    '<p class="estate-note">集市买入和卖出的货物按件记录。商队和商船在此完成的买卖也会计入。每日结算时，人口、贸易与粮食供给共同影响繁荣度。</p>'+
+    '<p class="estate-note">市集每笔买卖（含往来商队与商船的交易）均按件计入近七日成交量。每日结算时，人口、贸易与粮食存量共同影响繁荣度。</p>'+
     '<details class="estate-gazette"><summary>地方志</summary><p>'+escape(site.description)+'</p></details><button class="row-button" data-command="site:'+site.id+'"><span>返回'+site.name+'</span>'+icon('right',14)+'</button></section>';
 }
 
@@ -69,7 +69,7 @@ export function realmRegister(sites,state,filter){
 }
 
 export function heraldryPage(selection){
-  return '<p>为各势力选择地图配色。旗帜、建筑和地名标记会随之改变。各家的纹章在任何配色下都可以辨认。</p>'+
+  return '<p>可自定义各势力的地图旗色，建筑屋顶、城头旗帜与地名标记将随之变更；各家纹章图案在任意配色下均清晰可辨。</p>'+
     Object.entries(selection).map(([house,active])=>{
       const choices=Object.entries(themePalettes).map(([id,t])=>{
         const owner=Object.keys(selection).find(h=>selection[h]===id&&h!==house);

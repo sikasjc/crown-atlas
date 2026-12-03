@@ -1,5 +1,5 @@
 import {icon} from './art.js';
-import {MAIN_SPEAKERS,RESIDENTS,residentsAt} from './residents.js';
+import {MAIN_SPEAKERS,RESIDENTS,postalClerk,residentsAt} from './residents.js';
 import {STORIES,storiesFor,objective,deadlineText,agreementTerms,storyItem} from './personal-quests.js';
 import {createPortraitScene} from './portrait-scene.js';
 
@@ -9,10 +9,31 @@ function roleIcon(p){
 }
 export function peopleList(s,site,local){
   return '<div class="residents-list">'+residentsAt(site).map(id=>{
-    const p=RESIDENTS[id],story=storiesFor(s,id).find(k=>s.stories[k]?.phase!=='closed');
-    const topic=!s.won&&MAIN_SPEAKERS[s.stage]===id?'主线 · 等待会面':story?STORIES[story].title:p.place;
+    const p=RESIDENTS[id],related=storiesFor(s,id);
+    const activeTurnIn=related.find(k=>s.stories[k]&&s.stories[k].phase!=='closed'&&objective(k,s.stories[k]).person===id);
+    const available=related.find(k=>!s.stories[k]&&STORIES[k].giver===id);
+    const ongoing=related.find(k=>s.stories[k]&&s.stories[k].phase!=='closed');
+    const postDue=s.contract?.target===site&&postalClerk(site)===id;
+    const topic=!s.won&&MAIN_SPEAKERS[s.stage]===id?'主线 · 等待会面':
+      activeTurnIn?'委托待交 · 「'+STORIES[activeTurnIn].title+'」':
+      postDue?'驿站公文待交付':
+      available?'可打听委托 · 「'+STORIES[available].title+'」':
+      ongoing?'委托进行中 · 「'+STORIES[ongoing].title+'」':p.place;
     return '<button class="resident-row" data-talk-person="'+id+'" '+(local?'':'disabled')+'><i style="--coat:'+p.coat+'">'+icon(roleIcon(p),20)+'</i><span><strong>'+p.name+'</strong><small>'+p.role+' · '+esc(topic)+'</small></span>'+icon('right',15)+'</button>';
-  }).join('')+(local?'':'<p class="resident-distance">率队抵达后可与当地人面谈。</p>')+'</div>';
+  }).join('')+(local?'':'<p class="resident-distance">'+(s.sea.aboard?'请先在港口下船，再与岸上居民面谈。':'率队抵达后可与当地居民面谈。')+'</p>')+'</div>';
+}
+function storyProgress(s,id,r){
+  if(id==='seed'){
+    const ready=s.player.food>=12||s.player.silver>=24;
+    return '当前筹备：粮草 '+s.player.food+' / 12 · 银币 '+s.player.silver+' / 24'+(ready?'（已可交付）':'（任选一项即可交付）');
+  }
+  if(id==='riders'){
+    if(r.phase==='return')return '进展：关防哨兵已见证胜绩，可回西风关领赏。';
+    const foe=s.npcs.find(n=>n.id==='redlance');
+    return foe?'目标行踪：赤枪游骑距你 '+Math.round(Math.hypot(s.player.x-foe.x,s.player.z-foe.z)*4)+' 里 · 兵力 '+foe.strength:'';
+  }
+  if(id==='accounts')return r.phase==='return'?'进展：第 2 / 2 步 · 携盖印账页返回潮汐港交予塞拉':'进展：第 1 / 2 步 · 赴西风关核对关税底册';
+  return '';
 }
 export function personalJournal(s,sites){
   const active=[],history=[],offers=[];
@@ -23,16 +44,18 @@ export function personalJournal(s,sites){
     }
     const local=who&&s.player.at===who.site&&!s.sea.aboard;
     const command=goal.party?'npc:'+goal.party:local?'talk:'+goal.person+':'+id:'person:'+goal.person;
-    if(!r){offers.push('<button class="row-button" data-command="'+command+'"><span>'+q.title+'<small>'+where+' · '+who.name+'</small></span>'+icon('right',14)+'</button>');continue;}
-    const item=storyItem(id,r);
-    active.push('<article class="story-entry"><header>'+icon(q.icon,16)+'<strong>'+q.title+'</strong><small>'+esc(deadlineText(r,s.day))+'</small></header><p>'+esc(goal.text)+'</p>'+
+    if(!r){offers.push('<button class="row-button" data-command="'+command+'"><span>'+q.title+' · '+q.tag+'<small>'+where+' · '+who.role+who.name+' — '+esc(q.summary)+'</small></span>'+icon('right',14)+'</button>');continue;}
+    const item=storyItem(id,r),giver=RESIDENTS[q.giver],progress=storyProgress(s,id,r),urgent=r.due&&r.due===s.day;
+    active.push('<article class="story-entry"><header>'+icon(q.icon,16)+'<strong>'+q.title+'</strong><small'+(urgent?' class="urgent"':'')+'>'+esc(deadlineText(r,s.day))+'</small></header>'+
+      '<div class="story-meta">委托方：'+esc(giver.role+giver.name)+'（'+esc(r.patron)+'）</div><p>'+esc(goal.text)+'</p>'+
+      (progress?'<p class="story-progress">'+esc(progress)+'</p>':'')+
       (item?'<span class="held-item">'+icon('pouch',13)+' 随身携带 · '+item+'</span>':'')+
-      '<details class="story-notes"><summary>当时议定的条件</summary><p>'+esc(agreementTerms(id,r))+'</p></details>'+
-      '<button class="row-button" data-command="'+command+'"><span>'+(goal.party?'查看赤枪游骑':local?'与'+who.name+'交谈':'在地图上查看'+where)+'</span>'+icon('right',14)+'</button></article>');
+      '<details class="story-notes"><summary>约定的报酬与代价</summary><p>'+esc(agreementTerms(id,r))+'</p></details>'+
+      '<button class="row-button" data-command="'+command+'"><span>'+(goal.party?'追踪赤枪游骑':local?'与'+who.name+'交谈':'在地图上查看'+where)+'</span>'+icon('right',14)+'</button></article>');
   }
-  return '<h4>人物委托</h4>'+ (active.join('')||'<p>尚无待办的人物委托。可以向各地居民打听。</p>')+
-    (offers.length?'<details class="story-notes"'+(!active.length?' open':'')+'><summary>可打听的委托 · '+offers.length+'</summary>'+offers.join('')+'</details>':'')+
-    (history.length?'<details class="story-notes"><summary>已经写下的结局 · '+history.length+'</summary>'+history.join('')+'</details>':'');
+  return '<h4>人物委托</h4>'+ (active.join('')||'<p>尚无进行中的人物委托，可在下方查看各地可打听的传闻。</p>')+
+    (offers.length?'<details class="story-notes"'+(!active.length?' open':'')+'><summary>可打听的委托 · '+offers.length+' 项</summary>'+offers.join('')+'</details>':'')+
+    (history.length?'<details class="story-notes"><summary>已结案的委托 · '+history.length+' 项</summary>'+history.join('')+'</details>':'');
 }
 
 export function createDialogueWindow(game,getThree,{changed,closed,battle,notice}){
@@ -47,7 +70,7 @@ export function createDialogueWindow(game,getThree,{changed,closed,battle,notice
     q('.talk-location').textContent=v.location;q('.talk-date').textContent=v.season+' · 战役第 '+v.day+' 日';
     q('#speaker-name').textContent=p.name;q('.talk-role').textContent=p.role;q('.talk-place').textContent=p.place;
     q('.talk-topic').textContent=v.title;
-    const preceding=q('.talk-previous');preceding.hidden=!v.lastReply;preceding.textContent=v.lastReply?'你　“'+v.lastReply+'”':'';
+    const preceding=q('.talk-previous');preceding.hidden=!v.lastReply;preceding.textContent=v.lastReply?'你：“'+v.lastReply.replace(/。$/,'')+'”':'';
     q('.talk-line').textContent=v.line;
     const receipt=q('.talk-receipt');receipt.hidden=!v.notice;receipt.textContent=v.notice||'';
     choices.replaceChildren();

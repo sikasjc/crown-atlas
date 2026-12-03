@@ -59,9 +59,13 @@ export function startSiege(T,config,{previewResult,onResult}={}){
         const detail=element('small','sg-units',Object.entries(side.byType).filter(([,v])=>v.deployed).map(([id,v])=>ARMS[id].formation+' '+v.survived+'/'+v.deployed).join('　'));body.append(detail);
       }
       const lost=report.siege.enginesLost;
-      body.append(element('p','sg-kit','攻方器械损失　冲车 '+lost.ram+' 台 · 云梯 '+lost.ladder+' 部'));
+      body.append(element('p','sg-kit','攻方器械损失：冲车 '+lost.ram+' 架 · 云梯 '+lost.ladder+' 架'));
       const delta=actual?.delta||preview;
-      if(delta)body.append(element('p','sg-kit','银币 '+(delta.silver>0?'+':'')+(delta.silver||0)+'　威望 '+(delta.renown>0?'+':'')+(delta.renown||0)));
+      if(delta){
+        const names={troops:'兵力',silver:'银币',renown:'威望',food:'粮草',morale:'士气'};
+        const changes=Object.keys(names).filter(k=>Number.isFinite(delta[k])&&delta[k]!==0).map(k=>names[k]+' '+(delta[k]>0?'+':'')+Math.round(delta[k]*10)/10);
+        if(changes.length)body.append(element('p','sg-kit',changes.join('　')));
+      }
       if(actual?.training?.trained){const t=actual.training;body.append(element('p','sg-kit',t.trained+' 名生还者共获得 '+t.totalXp+' 点经验。'));btn('training').hidden=false;}
       q('.sg-report-wrap').hidden=false;btn('return').focus({preventScroll:true});
     }
@@ -78,7 +82,7 @@ export function startSiege(T,config,{previewResult,onResult}={}){
         const id=b.dataset.siege;b.setAttribute('aria-pressed',String(id===order));b.disabled=false;
         if(id==='ram'||id==='ladder'){
           const e=s.engines[id],done=id==='ram'?s.gateBroken:s.wallTaken;
-          b.disabled=!e.count||done;b.querySelector('small').textContent=done?'已打开通道':e.count+' '+(id==='ram'?'台':'部')+(e.count?' · 完好 '+Math.ceil(e.hp/(e.count*(id==='ram'?85:47))*100)+'%':'');
+          b.disabled=!e.count||done;b.querySelector('small').textContent=done?'已打开通道':e.count+' 架'+(e.count?' · 完好 '+Math.ceil(e.hp/(e.count*(id==='ram'?85:47))*100)+'%':'');
         }
         if(id==='storm')b.disabled=!s.gateBroken&&!s.wallTaken;
         if(id==='volley'){const hasBows=army.some(u=>u.type==='archer'&&u.hp>0);b.disabled=!hasBows||s.volleyWait>0;b.querySelector('small').textContent=!hasBows?'无在阵弓兵':s.volleyWait>0?Math.ceil(s.volleyWait)+' 秒后就绪':'准备就绪';}
@@ -86,11 +90,11 @@ export function startSiege(T,config,{previewResult,onResult}={}){
       field('stage').textContent=deployed?'战前部署':paused?'战术暂停':(buttons[order]?.[0]||'等待军令')+' · '+fmt(s.elapsed);
       let hint;
       if(deployed){
-        const supply='攻方携冲车 '+ram.count+' 台、云梯 '+ladder.count+' 部。';
+        const supply='攻方携冲车 '+ram.count+' 架、云梯 '+ladder.count+' 架。';
         hint=supply+(def?'选择守门、守墙或回防内堡，击退围城军。':!ram.count&&!ladder.count?'当前没有破门或登墙途径，可取消部署返回筹备。':'先打通城门或墙头，再下令突入内堡夺旗。');
       }else if(def)hint=s.gateBroken||s.wallTaken?'敌军已突破，调回守军保护内堡。':'观察冲车和云梯，调兵守住敌军的突破点。';
       else if(s.gateBroken||s.wallTaken)hint=s.attackOrder==='storm'?'部队已开始入城。守军仍在抵抗，齐射可支援夺旗。':'通道已打开。下令“突入内堡”争夺军旗。';
-      else hint=order==='ram'?'冲车抵近城门后会持续撞击，弓手齐射可掩护车组。':order==='ladder'?'云梯正在靠墙，攻城部队需要夺取墙头。':ram.count||ladder.count?'下令推进冲车或架设云梯，步兵无法直接越墙。':'器械已经用尽，可以下令撤围。';
+      else hint=order==='ram'?'冲车抵近城门后会持续撞击，弓手齐射可掩护车组。':order==='ladder'?'云梯正在靠墙，攻城部队需要夺取墙头。':ram.count||ladder.count?'下令推进冲车或架设云梯，步兵无法直接越墙。':'攻城器械已耗尽，可下令撤围重整。';
       if(field('hint').textContent!==hint)field('hint').textContent=hint;
     }
     function act(id){

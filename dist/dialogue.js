@@ -50,15 +50,22 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
         const r=game.interactNpc(id);return {...r,changed:r.ok,notice:r.message,line:n.job==='trader'?'袋口我给你绑紧了。一路上别让雨淋着。':n.job==='steward'?'拿着吧，路上能吃一顿热乎的，比赶快半天都有用。':'你说的这段路我记下了。下次碰见斥候，我会让他也留意。'};
       }});
     }else{
-      if(!s.won&&MAIN_SPEAKERS[s.stage]===id)options.push(link('main','谈谈'+game.quest().title+'。','main','主线 · '+game.quest().objective));
+      if(!s.won&&MAIN_SPEAKERS[s.stage]===id)options.push(link('main','商议主线「'+game.quest().title+'」','main','主线 · '+game.quest().objective));
       const priority=story=>{const entry=s.stories[story];return entry?(entry.phase==='closed'?2:0):1;};
       const stories=storiesFor(s,id).sort((a,b)=>priority(a)-priority(b));
       for(const story of stories){
         const q=STORIES[story],r=s.stories[story];
-        options.push(link('story-'+story,(r?'关于':'打听')+'「'+q.title+'」。','story-'+story,r?objective(story,r).text:'人物委托'));
+        const label=!r?'打听「'+q.title+'」':r.phase==='closed'?'回访「'+q.title+'」':'关于「'+q.title+'」';
+        const note=!r?'人物委托 · '+q.tag:r.phase==='closed'?'已结案 · '+objective(story,r).text:'进行中 · '+objective(story,r).text;
+        options.push(link('story-'+story,label,'story-'+story,note));
       }
-      if(postalClerk(person.site)===id&&game.actions(person.site).some(a=>a.group==='委托'))
-        options.push(link('post','驿站有我的信件吗？','post','驿站委托'));
+      if(postalClerk(person.site)===id){
+        const postAct=game.actions(person.site).find(a=>a.group==='委托');
+        if(postAct){
+          const delivering=postAct.id==='deliver';
+          options.push(link('post',delivering?'交付来自'+sites[s.contract.from].name+'的密封公文':'打听驿站待送公文','post','驿站委托 · '+postAct.detail));
+        }
+      }
       options.push(link('lore',person.question,'lore'));
     }
     return options;
@@ -91,15 +98,21 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
     if(page==='main'||page==='main-lore'){
       const script=chapterTalk[s.stage];
       title=game.quest().title;
-      if(page==='main'){line=script[0];options.push(link('ask',script[1],'main-lore'),...originalActions('主线'));}
+      const sameBanner=(s.stage===3||s.stage===5)&&s.sites[person.site]?.faction===s.player.faction;
+      if(page==='main'){
+        line=sameBanner?(s.stage===5?'霜峭堡既已与你同旗，先王王冠不必再以金银相赎，亦无须动兵。请依盟约签押领受。':'关头飘的已是你的旗帜。旧关约无须再费银币或刀兵，依誓签押，关防盟印即刻奉上。'):script[0];
+        options.push(link('ask',script[1],'main-lore'),...originalActions('主线'));
+      }
       else{line=s.stage===0&&s.player.faction?'你既已向'+s.player.faction+'宣誓，就更明白粮车有多难走。这趟路上，我需要一个肯亲自把粮过秤的人。':script[2];options.push(link('continue','我们接着谈正事。','main'));}
     }else if(page==='post'){
-      title='驿站文书';line=s.contract?'你带的是从'+sites[s.contract.from].name+'发出的文书。封口完整的话，我就在驿册上签收。':'今天的信要送出去。报酬写在递送单上，等收信人验过火漆，一次结清。';
+      title='驿站文书';line=s.contract?'你带的是从'+sites[s.contract.from].name+'发出的密封公文。蜡封完整的话，我这就在驿册上签收结算。':'今日正有一封公文待送邻镇。报酬写在递送单上，收信人验过火漆便当面结清。';
       options.push(...originalActions('委托'));
     }else if(page==='lore')line=person.answer;
     else if(page==='road'){
       title='行路见闻';
-      line='我们正去'+sites[n.target].name+'，这趟是为了'+n.task+'。'+
+      const targetName=sites[n.target].name;
+      const errand=n.task.includes(targetName)?'我们正奉命'+n.task+'。':'我们正赶往'+targetName+'，此行是为了'+n.task+'。';
+      line=errand+
         (['细雨','暴雨','雷电'].includes(s.weather)?'今天有雨，土路慢得多。你若也去那边，带足路粮。':n.job==='trader'?'到了先问集市的价钱，货有去处，车才不必空着回来。':n.job==='marshal'?'碰见孤身赶路的人，我们会把他送到下一块路碑。':'等到了下一个驿站，我还得回头看看有没有人落在后面。');
     }else{
       const detail=page.startsWith('ask-'),story=page.slice(detail?4:6),q=STORIES[story];

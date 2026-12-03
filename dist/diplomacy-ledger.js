@@ -15,5 +15,5 @@ export function diplomacyLedger(state,sites){
     const claim=state.sites[site.id].counterclaim,army=state.npcs.find(n=>n.reclaim&&n.target===site.id);
     return '<button class="row-button" data-command="'+(army?'npc:'+army.id:'site:'+site.id)+'"><span>'+site.name+' · '+claim.faction+'要求收复<small>'+(army?army.name+' '+army.strength+' 人 · '+(army.atWalls?'已抵达':'行军中'):'正在调集兵员')+'</small></span>'+icon('right',14)+'</button>';
   }).join('');
-  return '<section class="diplo-list"><h3>诸侯关系</h3><p>当前效忠 '+(state.player.faction||'无势力')+'。赠礼、委托和赈济可改善好感。武力夺地使原主好感降低 45 点，并可能招来收复军。</p>'+houses+'</section>'+(claims?'<h4>失地与收复军</h4>'+claims:'');
+  return '<section class="diplo-list"><h3>诸侯关系</h3><p>当前效忠：'+(state.player.faction||'尚未宣誓（自由骑手）')+'。送信、劳作、赠礼、安置流民与赈济均可增进好感，达 30 即可请求结盟；武力夺地将使原主好感骤降 45 点，并可能招来收复军反攻。</p>'+houses+'</section>'+(claims?'<h4>失地与收复军</h4>'+claims:'');
 }

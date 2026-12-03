@@ -5,20 +5,20 @@ function unit(name,arm,tier,price,next,role,stats={}) {
     hp:1,damage:1,speed:1,reach:1,reload:1,...stats};
 }
 export const TROOP_TREE={
-  levy:unit('乡勇','infantry',1,0,['swordsman','spearman','bowman','knight'],'可改习四种军械，擅长就近补员。',{hp:.85,damage:.84}),
-  shaft:unit('持矛民兵','spear',1,0,['spearman','swordsman'],'持矛守阵，可转入剑盾队。',{hp:.87,damage:.85,reach:.93}),
-  forest:unit('乡野猎手','archer',1,0,['bowman'],'使用猎弓，在后排积累射术。',{hp:.87,damage:.87,reach:.90}),
-  rider:unit('见习骑兵','knight',1,0,['knight'],'使用轻装坐骑，承担侧翼突击。',{hp:.85,damage:.85,speed:.96}),
-  swordsman:unit('剑盾步兵','infantry',2,10,['houseguard'],'持盾抵御正面攻击。'),
-  spearman:unit('长枪兵','spear',2,12,['pikeguard'],'以长枪迎击骑兵。'),
-  bowman:unit('弓箭手','archer',2,13,['longbow','crossbow'],'可选择长弓射程或重弩的单发威力。'),
-  knight:unit('重装骑士','knight',2,22,['banneret','lancer'],'可选择装甲防护或高速突击。'),
-  houseguard:unit('王庭近卫','infantry',3,22,[],'重甲盾卫，耐久与近战伤害更高。',{hp:1.42,damage:1.24,speed:.96}),
-  pikeguard:unit('方阵枪卫','spear',3,23,[],'加长枪杆，使敌方骑兵更难穿过阵线。',{hp:1.24,damage:1.25,reach:1.18}),
-  longbow:unit('长弓神射手','archer',3,24,[],'长射程，射击间隔较短。',{hp:1.10,damage:1.15,reach:1.27,reload:.84}),
-  crossbow:unit('重弩手','archer',3,24,[],'单发伤害更高，装填较慢。',{hp:1.22,damage:1.63,reach:1.08,reload:1.23}),
-  banneret:unit('掌旗骑士','knight',3,32,[],'重甲护身，适合深入敌阵。',{hp:1.48,damage:1.21,speed:.95}),
-  lancer:unit('枪骑队长','knight',3,30,[],'骑枪与快马提高伤害、速度和攻击距离。',{hp:1.14,damage:1.35,reach:1.16,speed:1.12})
+  levy:unit('乡勇','infantry',1,0,['swordsman','spearman','bowman','knight'],'征自乡野的新兵，可改习步、枪、弓、骑四路军械，胜在易于就近补员。',{hp:.85,damage:.84}),
+  shaft:unit('持矛民兵','spear',1,0,['spearman','swordsman'],'手执长矛的民兵，擅守正面阵线，亦可转入剑盾步兵。',{hp:.87,damage:.85,reach:.93}),
+  forest:unit('乡野猎手','archer',1,0,['bowman'],'惯用猎弓的山林猎户，在后排齐射中磨砺箭术。',{hp:.87,damage:.87,reach:.90}),
+  rider:unit('见习骑兵','knight',1,0,['knight'],'驾驭轻马的初阶骑手，适合绕击敌阵侧翼。',{hp:.85,damage:.85,speed:.96}),
+  swordsman:unit('剑盾步兵','infantry',2,10,['houseguard'],'持盾列阵的中坚步卒，能稳固正面战线并掩护后排弓手。'),
+  spearman:unit('长枪兵','spear',2,12,['pikeguard'],'长枪如林的步阵中坚，专克敌军骑兵突击。'),
+  bowman:unit('弓箭手','archer',2,13,['longbow','crossbow'],'训练有素的战弓手，晋升时可择远射长弓或高伤重弩。'),
+  knight:unit('重装骑士','knight',2,22,['banneret','lancer'],'披甲冲阵的精锐骑兵，晋升时可择厚甲掌旗或疾速枪骑。'),
+  houseguard:unit('王庭近卫','infantry',3,22,[],'身披重甲的盾卫精锐，耐久与近战杀伤俱佳，阵线的中流砥柱。',{hp:1.42,damage:1.24,speed:.96}),
+  pikeguard:unit('方阵枪卫','spear',3,23,[],'加长枪杆的精锐长矛手，极大延展刺距，令敌骑难以近身。',{hp:1.24,damage:1.25,reach:1.18}),
+  longbow:unit('长弓神射手','archer',3,24,[],'射程最远且连射迅捷，可在敌军接阵前持续倾泻箭雨。',{hp:1.10,damage:1.15,reach:1.27,reload:.84}),
+  crossbow:unit('重弩手','archer',3,24,[],'装填虽缓，但弩矢穿透力极强，单发杀伤冠绝全军。',{hp:1.22,damage:1.63,reach:1.08,reload:1.23}),
+  banneret:unit('掌旗骑士','knight',3,32,[],'披挂最厚重板甲的骑士，擅长硬撼敌阵核心并长久周旋。',{hp:1.48,damage:1.21,speed:.95}),
+  lancer:unit('枪骑队长','knight',3,30,[],'手持长骑枪、胯下骏马疾驰，兼具高移速、长刺距与凌厉爆发。',{hp:1.14,damage:1.35,reach:1.16,speed:1.12})
 };
 export const RECRUITS={infantry:'levy',spear:'shaft',archer:'forest',knight:'rider'};
 const veterans={infantry:'swordsman',spear:'spearman',archer:'bowman',knight:'knight'};

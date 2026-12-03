@@ -18,14 +18,14 @@ const garrisonBase = {capital:96,fort:76,pass:60,port:54,abbey:40,manor:32,villa
 const garrisonCapacity = (site,market) => garrisonBase[site.type]+8*market.level;
 
 export const SITES = [
-  { id: 'ravenhold', name: '鸦冠城', type: 'capital', x: 4, z: -3, faction: CROWN, product: '织布', description: '王廷所在。两条驿道在城门外相会，各领的誓约都在鸦冠厅内存档。' },
-  { id: 'ashford', name: '白桦村', type: 'village', x: -37, z: 14, faction: CROWN, product: '谷物', description: '桦林中的农户以谷物换取织布，也常为经过的领主募集乡勇。' },
-  { id: 'goldfield', name: '金穗庄园', type: 'manor', x: 32, z: 24, faction: CROWN, product: '谷物', description: '河谷最肥沃的麦田属于庄园佃户。领主出资修缮谷仓后，可按日分得田租。' },
-  { id: 'westgate', name: '西风关', type: 'pass', x: -34, z: -32, faction: NORTH, product: '守备', description: '石垒扼守西部山口。谁掌管关防，谁就掌管北境与河谷之间的商路。' },
+  { id: 'ravenhold', name: '鸦冠城', type: 'capital', x: 4, z: -3, faction: CROWN, product: '织布', description: '鸦境王廷所在，诸领驿道在此交汇。历代领主的盟书与誓约，尽数收存于鸦冠厅的石匣之中。' },
+  { id: 'ashford', name: '白桦村', type: 'village', x: -37, z: 14, faction: CROWN, product: '谷物', description: '隐于白桦林间的河谷村落。农户常以新麦换取细布，战时也为路过的领主凑出乡勇。' },
+  { id: 'goldfield', name: '金穗庄园', type: 'manor', x: 32, z: 24, faction: CROWN, product: '谷物', description: '艾尔河谷最丰饶的麦田坐落于此，由庄园佃户代代耕作。领主出资修缮谷仓后，既能提升产粮，亦可按日收取田租。' },
+  { id: 'westgate', name: '西风关', type: 'pass', x: -34, z: -32, faction: NORTH, product: '守备', description: '灰脊群山间的石垒隘口，扼守北境与河谷之间的商道。无执印文书者，不得越关一步。' },
   PORTS[0],
-  { id: 'frostwatch', name: '霜峭堡', type: 'fort', x: 21, z: -44, faction: NORTH, product: '守备', description: '北境诸侯倚仗这座山堡控制王道，先王失落的王冠也藏在这里。' },
-  { id: 'reedmoor', name: '芦泽村', type: 'village', x: -8, z: 45, faction: LEAGUE, product: '谷物', description: '芦苇荡旁的木屋供应鱼干与谷物。村民会把需要送往邻镇的公文交给来客。' },
-  { id: 'dawnabbey', name: '晨钟修院', type: 'abbey', x: 61, z: 43, faction: CHURCH, product: '织布', description: '修士编织细布，照料旅人。捐资举办集会可以改善家族与教团的关系。' },
+  { id: 'frostwatch', name: '霜峭堡', type: 'fort', x: 21, z: -44, faction: NORTH, product: '守备', description: '筑于北境峭壁之上的石堡，俯瞰通往王城的北道。先王失落的王冠，至今仍秘藏于堡中印玺室。' },
+  { id: 'reedmoor', name: '芦泽村', type: 'village', x: -8, z: 45, faction: LEAGUE, product: '谷物', description: '毗邻艾尔河畔芦苇荡的水磨村落，盛产谷物与河鲜。往来旅人常在此歇脚，顺道捎带寄往邻镇的驿信。' },
+  { id: 'dawnabbey', name: '晨钟修院', type: 'abbey', x: 61, z: 43, faction: CHURCH, product: '织布', description: '南境山麓的修院。修士们织造细布、抄录往来名册并照料旅人，赠礼与护助可赢得教团敬重。' },
   ...PORTS.slice(1)
 ];
 
@@ -124,7 +124,7 @@ function newGame() {
     player: { name: '埃德里克·瓦伦', house: CROWN, faction:null, x: -3.3, z: 1.9, heading: -.8, at: 'ravenhold',
       destination: null, waypoint:null, pursuit:null, repathAt:0, morale:88, route: [], silver: 160, food: 60, troops: 6, troopBands:startingTroops(6), renown: 12, cloth: 0 },
     sites, npcs, estate: false, contract: null, contractCount: 0, lastWork: {}, relations: {},
-    logs: [{ id: 1, day: 1, kind: 'quest', text: '你带着六名随从抵达鸦冠城，尚未向任何势力宣誓。摄政议会正在招募递送敕令的骑手。' }],
+    logs: [{ id: 1, day: 1, kind: 'quest', text: '你携六名随从抵近鸦冠城南门，尚未向诸领任何一家宣誓。城中摄政官伊索尔德正寻可托付征粮敕令的骑手。' }],
     nextLog: 2
   };
 }
@@ -169,16 +169,19 @@ function dailyTurn(s) {
   const upkeep = Math.max(1, Math.ceil(s.player.troops / 10));
   if (s.player.food < upkeep && s.player.troops > 6) {
     s.player.troops--;playerRoster(s);
-    record(s, '军粮不足，一名随从离队。村庄和庄园可以补充粮草。', 'army');
+    record(s, '军粮告罄，一名随从因缺粮离队。请尽快前往村庄、庄园或市集补给粮草。', 'army');
   }
   s.player.food = Math.max(0, s.player.food - upkeep);
   if (s.estate) {
     const rent = Math.max(2, Math.round(5 * yieldFactor * weatherFactor));
     s.player.food += rent;
     s.player.silver += 5;
-    record(s, '金穗庄园交付田租，得到 ' + rent + ' 粮草和 5 银币。', 'trade');
+    record(s, '金穗庄园送来本日田租：粮草 +' + rent + '、银币 +5。', 'trade');
   }
-  if ((s.day - 1) % 7 === 0) record(s, s.season + '开始，各领地按新季节安排生产。');
+  if ((s.day - 1) % 7 === 0) {
+    const seasonNote = { 春季: '春季伊始，各领地农产恢复常平。', 夏季: '夏季来临，日照丰沛，各领地谷物收成提高。', 秋季: '秋季将至，麦浪连绵，各领地迎来一年最丰盛的收成。', 冬季: '寒冬降临，农作减产，行军与补给须格外谨慎。' }[s.season];
+    record(s, seasonNote);
+  }
 }
 
 const otherSite = (current, ids, score) => ids.filter(id => id !== current).sort((a, b) => score(b) - score(a))[0];
@@ -284,15 +287,15 @@ function fulfillVisit(s, npc) {
   npc.wait = 3 + (npc.trips % 3) * 1.3;
 }
 
-const CHAPTERS = [
-  { title: '鸦冠之誓', description: '你带着六名随从抵达鸦冠城。可在军务中雇用独立佣兵，或在领地向当地势力宣誓。觐见议会、递送粮草可赚取威望和第一枚盟印。',
-    steps: [['ravenhold', '在鸦冠城会见摄政官伊索尔德'], ['goldfield', '把 15 粮草交给金穗庄园的玛尔塔']] },
-  { title: '西风关的誓旗', description: '西部山口的驻军只听从执印者。带着庄园盟印，与守备官会面，重新订立关防誓约。',
-    steps: [['westgate', '与西风关的奥斯温商议关防'], ['westgate', '选择战术或议和，取得关防盟印']] },
-  { title: '霜堡寻冠', description: '两枚盟印足以号召诸侯。前往霜峭堡，在北境领主转移先王的王冠之前收回它。',
-    steps: [['frostwatch', '在霜峭堡请鲁娜召集诸侯'], ['frostwatch', '攻取霜峭堡或谈判交还王冠']] },
-  { title: '诸领加冕', description: '带着先王的王冠返回鸦冠城。等待已久的议会将见证新君与各领的盟约。',
-    steps: [['ravenhold', '在鸦冠厅举行加冕典礼']] }
+export const CHAPTERS = [
+  { title: '鸦冠之誓', description: '先王辞世后，鸦境诸领各自为政。你携六名随从来到鸦冠城南门，尚无主君——可先觐见摄政官伊索尔德领受敕令，赴金穗庄园送粮换取第一枚盟印；途中也可在城镇雇用独立佣兵，或积蓄威望择主宣誓。',
+    steps: [['ravenhold', '在鸦冠城会见摄政官伊索尔德'], ['goldfield', '携 15 粮草交予金穗庄园的玛尔塔']] },
+  { title: '西风关的誓旗', description: '灰杉家族据守西部山口，非执印者不得过关。携麦穗盟印赴西风关会见关防官奥斯温，商议重续旧关约——或以银币议和通行，或整备器械强攻夺关。',
+    steps: [['westgate', '赴西风关与关防官奥斯温商议关约'], ['westgate', '攻取西风关或议和，取得关防盟印']] },
+  { title: '霜堡寻冠', description: '麦穗与关防两枚盟印在手，已足以号召诸领。北上霜峭堡会见王印保管人鲁娜，召集诸侯入帐，在先王王冠另落他手之前将其收回。',
+    steps: [['frostwatch', '赴霜峭堡会见鲁娜，召集诸侯'], ['frostwatch', '攻取霜峭堡或谈判赎还先王王冠']] },
+  { title: '诸领加冕', description: '先王的王冠已重归掌中。携冠南返鸦冠城，赴鸦冠厅会见摄政官伊索尔德，在诸领代表见证下举行加冕典礼。',
+    steps: [['ravenhold', '携王冠返鸦冠厅，举行加冕典礼']] }
 ];
 const allSteps = CHAPTERS.flatMap(chapter => chapter.steps);
 
@@ -301,7 +304,8 @@ function currentQuest(s) {
   const chapter = CHAPTERS[index];
   const steps = chapter.steps.map(([target, text], i) => ({ text, target, done: s.stage > index * 2 + i }));
   return { title: chapter.title, description: chapter.description, steps, target: allSteps[s.stage]?.[0] ?? 'ravenhold',
-    chapter: index + 1, progress: s.stage / allSteps.length, objective: allSteps[s.stage]?.[1] ?? '诸领已经加冕' };
+    chapter: index + 1, totalChapters: CHAPTERS.length, stage: s.stage, totalSteps: allSteps.length,
+    progress: s.stage / allSteps.length, objective: allSteps[s.stage]?.[1] ?? '诸领已经加冕' };
 }
 
 function advance(s, message, rewards = {}) {
@@ -326,66 +330,69 @@ function options(s, siteId) {
     const addQuest = (id, label, detail, reason, run) => add(id, '主线', label, detail, reason, run);
     switch (s.stage) {
       case 0:
-        addQuest('audience', '觐见摄政议会', '领取征粮敕令，威望 +3', '', () =>
-          advance(s, '摄政官递上征粮敕令。请前往金穗庄园交付 15 粮草。你也已获得宣誓所需的威望，可在领地选择效忠。', { renown: 3 }));
+        addQuest('audience', '觐见摄政官伊索尔德', '领受征粮敕令 · 威望 +3（达 15 威望即可宣誓效忠）', '', () =>
+          advance(s, '伊索尔德递来蜡封敕令：请携 15 粮草送往金穗庄园交予玛尔塔。你的威望已增至宣誓门槛，此后可在各领“领地”择主效忠。', { renown: 3 }));
         break;
       case 1:
-        addQuest('provision', '交付赈济粮草', '粮草 −15，取得庄园盟印', p.food < 15 && '需要 15 粮草', () =>
-          advance(s, '谷仓重新开门。庄园长交出麦穗盟印，并为你的军队捐助 35 银币。', { food: -15, silver: 35, renown: 5 }));
+        addQuest('provision', '交付赈济粮草', '粮草 −15 · 得麦穗盟印、银币 +35、威望 +5', p.food < 15 && '尚缺 ' + (15 - p.food) + ' 粮草（需 15 粮草）', () =>
+          advance(s, '粮秤校验无误，金穗谷仓重新启封。谷仓管事玛尔塔交出麦穗盟印，并由公账拨付 35 银币作军资（威望 +5）。', { food: -15, silver: 35, renown: 5 }));
         break;
       case 2:
-        addQuest('council', '会见关隘守备官', '查明关防，召开军议', '', () =>
-          advance(s, '守备官愿意重订关防。你可以用冲车或云梯攻关，也可以付通行费换取盟印。'));
+        addQuest('council', '商议西风关旧约', '查验麦穗盟印，商定通行或动兵之策', '', () =>
+          advance(s, '关防官奥斯温验过麦穗盟印，摊开旧关约。你可以付 65 银币议和取印，也可备齐冲车或云梯强攻夺关。'));
         break;
       case 4:
-        addQuest('muster', '召集城下诸侯', '展示两枚盟印，接应 4 名瓦伦骑士', '', () => {
+        addQuest('muster', '展示盟印、召集诸侯', '出示两枚盟印 · 4 名瓦伦重装骑士入队', '', () => {
           enlistTroops(s,'knight',4);
-          return advance(s, '盟旗在霜峭堡城下聚齐。从鸦冠城赶来的四名瓦伦骑士加入军营，诸侯等待你的决断。');
+          return advance(s, '两枚盟印在霜峭堡下传阅，四名自鸦冠城驰援的重装骑士纳入麾下。诸侯与守臣正静候你的决断。');
         });
         break;
       case 3:
       case 5: {
         const siege = s.stage === 5;
         const tribute = siege ? 95 : 65;
+        const engines = (p.siegeEngines?.ram || 0) + (p.siegeEngines?.ladder || 0);
         function resolve(costs, method) {
-          return advance(s, method + '。' + (siege ? '守臣交还了先王的王冠，返回鸦冠城即可加冕。' : '关隘重开，你取得关防盟印。两枚盟印已齐，可以召集诸侯进军霜峭堡。'),
+          return advance(s, method + '。' + (siege ? '守臣交还了先王的王冠，携冠返回鸦冠城即可举行加冕典礼。' : '关隘重开，你取得关防盟印。两枚盟印已齐，可北上霜峭堡召集诸侯。'),
             { ...costs, renown: siege ? 9 : 6 });
         }
-        if (market.faction===p.faction) addQuest('ratify','接收守臣效忠',siege?'领受守臣呈交的王冠':'由本方守臣呈交关防盟印','',
-          ()=>resolve({},'守臣依誓在印册上签名'));
-        else if (!s.relations[market.faction]) addQuest('ride', '亲率部队攻城', '面对当地守备军。城门与城墙需要使用攻城器械突破。至少 6 名随从。',
-          p.troops < 6 && '需要至少 6 名随从', () => '你带领亲卫驰入战场。');
-        addQuest('pact', siege ? '谈判交还王冠' : '谈判通行权', '支付 ' + tribute + ' 银币，取得'+(siege?'王冠':'关防盟印')+'，当地领主保留领地',
-          p.silver < tribute && '银币不足', () => {
+        if (market.faction===p.faction) addQuest('ratify',siege?'依誓接收王冠':'依誓接收关防盟印',siege?'本方守臣呈交先王王冠 · 威望 +9':'本方守臣呈交关防盟印 · 威望 +6','',
+          ()=>resolve({},'守臣依誓在印册上签押'));
+        else if (!s.relations[market.faction]) addQuest('ride', siege?'亲率部队围攻霜峭堡':'亲率部队围攻西风关',
+          '城中守军 '+market.garrison+' 人 · 破防须备冲车或云梯 · 至少 6 名随从'+(engines?'':'（当前未携攻城器械）'),
+          p.troops < 6 && '至少需要 6 名随从（当前 '+p.troops+' 人）', () => '你带领亲卫驰入战场。');
+        addQuest('pact', siege ? '谈判赎还王冠' : '议和换取通行盟印',
+          '银币 −' + tribute + ' · 取得'+(siege?'先王王冠 · 威望 +9'+(market.faction!==p.faction?' · 与'+market.faction+'结盟':''):'关防盟印 · 威望 +6')+'，当地领主保留领地',
+          p.silver < tribute && '尚缺 '+(tribute-p.silver)+' 银币（需 '+tribute+' 银币）', () => {
             if (siege && market.faction!==p.faction) makeAlliance(s,market.faction);
             return resolve({ silver: -tribute }, '双方签订条约，当地领主保留领地');
           });
         break;
       }
       case 6:
-        addQuest('crown', '举行加冕典礼', '完成战役，继续治理鸦境诸领', '', () =>
-          advance(s, '晨钟响彻鸦冠城，埃德里克·瓦伦获封鸦境之王。诸领归于盟约，王国仍在你的治下。', { renown: 20 }));
+        addQuest('crown', '举行加冕典礼', '威望 +20 · 完成主线战役（加冕后可继续治理诸领）', '', () =>
+          advance(s, '晨钟回荡在鸦冠城上空，埃德里克·瓦伦接过先王王冠，获封鸦境之王。诸领归于盟约，王国仍在你的治下继续前行。', { renown: 20 }));
         break;
     }
   }
 
   if (s.contract) {
-    if (s.contract.target === siteId) add('deliver', '委托', '交付密封公文', '报酬 ' + s.contract.reward + ' 银币，威望 +2', '', () => {
+    if (s.contract.target === siteId) add('deliver', '委托', '交付密封公文', '银币 +' + s.contract.reward + ' · 威望 +2 · ' + market.faction + '好感 +4', '', () => {
       const reward = s.contract.reward;
       p.silver += reward;
       p.renown += 2;
       s.contract = null;
       s.contractCount++;
       changeFavor(s,market.faction,4);
-      return '收信人在蜡封上按下印记。你获得 ' + reward + ' 银币与 2 威望，'+market.faction+'好感 +4。';
+      return '收信人在蜡封上按下印记。获得 ' + reward + ' 银币、2 威望，'+market.faction+'好感 +4。';
     });
   } else {
     const neighbors = ROADS.filter(road => road.includes(siteId)).map(road => road.find(id => id !== siteId));
     const target = neighbors[(s.day + s.contractCount) % neighbors.length];
     const reward = Math.round(18 + dist(site, byId[target]) * .55);
-    add('contract', '委托', '承接驿站委托', '将公文送到' + byId[target].name + '，报酬 ' + reward + ' 银币', '', () => {
+    add('contract', '委托', '承接驿站委托', '送往' + byId[target].name + ' · 报酬 ' + reward + ' 银币、威望 +2、当地势力好感 +4', '', () => {
       s.contract = { title: '驿站送信', from: siteId, target, reward };
-      return '你收下密封的文书。请到' + byId[target].name + '当面交付。';
+      return '你收下密封的公文。请前往' + byId[target].name + '当面交付。';
     });
   }
 
@@ -417,67 +424,67 @@ function options(s, siteId) {
   const house = market.faction;
   const allies = house === p.faction || s.relations[house];
   if (!p.faction) {
-    add('swear','领地','宣誓效忠'+house,'加入该势力，可在其领地募兵，日后攻占的土地归其所有。',
-      p.renown<15?'需要 15 威望，可先觐见鸦冠城议会':standing(s,house)<0?'当地领主要求好感达到 0':'',()=>{
+    add('swear','领地','宣誓效忠'+house,'加入'+house+'，可在其领地征兵；日后攻占的土地亦归其所有。',
+      p.renown<15?'需 15 威望（可先在鸦冠城领受敕令）':standing(s,house)<0?'当地领主要求好感达到 0':'',()=>{
         p.faction=house;
-        return '你向'+house+'宣誓效忠，获得在其领地征兵的资格。';
+        return '你向'+house+'宣誓效忠，获得在其领地征募正规兵的资格。';
       });
-    add('found','领地','自立'+FREE_BANNER,'建立独立势力，日后攻占的土地由你统治。需 18 威望和 70 银币。',
-      p.renown<18?'需要 18 威望，可通过主线或委托积累':p.silver<70?'需要 70 银币':'',()=>{
+    add('found','领地','自立'+FREE_BANNER,'建立独立势力，日后攻占的土地归你统治 · 需 18 威望、70 银币',
+      p.renown<18?'需 18 威望（可通过主线或委托积累）':p.silver<70?'尚缺 '+(70-p.silver)+' 银币（需 70 银币）':'',()=>{
         p.silver-=70;p.faction=FREE_BANNER;
-        return '你以自己的名义升起鸦旗。'+FREE_BANNER+'已经成立，第一块领地仍需亲自争取。';
+        return '你以自己的名义升起鸦旗。'+FREE_BANNER+'正式成立，第一块领地仍需亲自争取。';
       });
   }
   const movers=resettlementSize(site,market);
-  add('resettle','领地','安置流民','人口 +'+movers+' · 15 银币、10 粮草 · 每地每日一次',
-    !allies?'需由本家或盟友治理':market.lastResettled===s.day?'今日已安置流民':!movers?'领地住户已满':
-      p.silver<15||p.food<10?'需要 15 银币和 10 粮草':'',()=>{changeFavor(s,house,4);return resettle(s,site);});
-  if (!allies) add('conquer','军务',fortificationLevel(site,market)?'围攻城池':'攻占领地','守军 '+market.garrison+' 人。'+(fortificationLevel(site,market)?'突破城门或城墙需要冲车或云梯。':'部队将在聚落外与守军交战。')+'胜利后领地归'+(p.faction||'你新建的'+FREE_BANNER)+'，原领主会视你为敌。',
-    p.troops<6 && '需要至少 6 名随从');
+  add('resettle','领地','安置流民','人口 +'+movers+' · '+house+'好感 +4 · 耗 15 银币、10 粮草（每地每日一次）',
+    !allies?'须由本家或盟友治理':market.lastResettled===s.day?'今日已安置流民':!movers?'领地住户已满':
+      p.silver<15||p.food<10?'需 15 银币与 10 粮草':'',()=>{changeFavor(s,house,4);return resettle(s,site);});
+  if (!allies) add('conquer','军务',fortificationLevel(site,market)?'围攻城池':'攻占领地','守军 '+market.garrison+' 人 · '+(fortificationLevel(site,market)?'破防须备冲车或云梯':'将在聚落外与守军交战')+'。得胜后归属'+(p.faction||'新建的'+FREE_BANNER)+'，原主好感 −45 并可能发兵收复。',
+    p.troops<6 && '至少需要 6 名随从（当前 '+p.troops+' 人）');
   const recruitCost = 36;
-  add('recruit', '军务', '招募当地随从', '兵力 +6 · ' + recruitCost + ' 银币',
-    recruitmentReason(s,siteId) || (p.silver < recruitCost ? '银币不足' : market.garrison < 6 && '本日可供招募的兵员不足'), () => {
+  add('recruit', '军务', '招募当地随从', '新募 6 名一阶乡勇 · 耗 ' + recruitCost + ' 银币（从本方驻军调拨）',
+    recruitmentReason(s,siteId) || (p.silver < recruitCost ? '尚缺 '+(recruitCost-p.silver)+' 银币（需 '+recruitCost+' 银币）' : market.garrison < 6 && '当地可供招募的驻军不足 6 人'), () => {
       p.silver -= recruitCost;
       enlistTroops(s,'levy',6);
       market.garrison -= 6;
-      return '六名随从响应号召，从'+house+'的驻军加入你的队伍。';
+      return '六名乡勇响应号召，从'+house+'的驻军编入你的队伍。';
     });
   if (site.type==='capital'||site.type==='port'||(site.type==='village'&&market.level>=2)) {
     const landless=p.faction===null||(p.faction===FREE_BANNER&&!Object.values(s.sites).some(m=>m.faction===FREE_BANNER));
     const hiringBar=p.faction!==house&&!landless?'已效忠势力的队伍须在本方市镇补员':standing(s,house)<=-25?'当地营地拒绝接待敌军':'';
-    add('hire','军务','雇用独立佣兵','3 名剑盾步兵 · 39 银币。佣兵独立受雇，每座市镇每日一队。',
-      hiringBar||(market.lastHired===s.day?'今日的佣兵已经受雇':p.silver<39?'需要 39 银币':''),()=>{
+    add('hire','军务','雇用独立佣兵','3 名二阶剑盾步兵 · 耗 39 银币（独立受雇，每镇每日一队）',
+      hiringBar||(market.lastHired===s.day?'今日佣兵已被雇走':p.silver<39?'尚缺 '+(39-p.silver)+' 银币（需 39 银币）':''),()=>{
         market.lastHired=s.day;p.silver-=39;enlistTroops(s,'swordsman',3);
-        return '三名游历到此的独立剑盾步兵接受雇佣，加入了你的队伍。';
+        return '三名游历至此的独立剑盾步兵接受雇佣，编入你的队伍。';
       });
   }
   siegeWorkshop(s,site,add);
   if (site.type === 'manor' && !s.estate) {
-    add('estate', '领地', '修缮庄园谷仓', '投入 70 银币，每日领取粮草与 5 银币', p.silver < 70 && '需要 70 银币', () => {
+    add('estate', '领地', '修缮庄园谷仓', '耗 70 银币 · 提升庄园产粮，次日起每日收取 5 银币与粮租', p.silver < 70 && '尚缺 '+(70-p.silver)+' 银币（需 70 银币）', () => {
       p.silver -= 70;
       s.estate = true;
       market.productionFactor = Math.min(2,market.productionFactor+.5);
-      return '庄园长将谷仓钥匙交给你。下一日起，田租将随收成按日发放。';
+      return '谷仓管事玛尔塔将谷仓钥匙交给你。次日起，庄园田租将随收成按日发放。';
     });
   }
   add('work', '领地', site.product === '谷物' ? '协助农事' : '协助整备物资',
-    '粮草 +5，银币 +11 · 每地每日一次', s.lastWork[siteId] === s.day && '今日劳作已经完成', () => {
+    '粮草 +5 · 银币 +11 · '+house+'好感 +2 · 本地存粮 +4（每地每日一次）', s.lastWork[siteId] === s.day && '今日劳作已完成', () => {
       s.lastWork[siteId] = s.day;
       market.stock += 4;
       p.food += 5;
       p.silver += 11;
       changeFavor(s,house,2);
-      return '你和随从完成劳作，获得 5 粮草和 11 银币，'+house+'好感 +2。';
+      return '你与随从完成劳作，获 5 粮草、11 银币，'+house+'好感 +2。';
     });
   if (house!==p.faction) {
-    add('envoy', '领地', '拜访并赠送礼物', house+'好感 +18 · 30 银币，每地每日一次',
-      market.lastGift===s.day?'今日已向当地领主赠礼':p.silver<30?'需要 30 银币':'', () => {
+    add('envoy', '领地', '拜访并赠送礼物', house+'好感 +18 · 耗 30 银币（每地每日一次）',
+      market.lastGift===s.day?'今日已向当地领主赠礼':p.silver<30?'尚缺 '+(30-p.silver)+' 银币（需 30 银币）':'', () => {
         p.silver-=30;market.lastGift=s.day;changeFavor(s,house,18);
-        return house+'收下礼物，当前好感为 '+standing(s,house)+'。';
+        return house+'收下礼物，当前好感升至 '+standing(s,house)+'。';
       });
-    if (!s.relations[house]) add('alliance','领地','与'+house+'缔结盟约','需要 30 好感。盟友开放安置流民和议会往来。',
-      standing(s,house)<30?'当前好感 '+standing(s,house)+'，需要 30 好感':'',()=>{
-        makeAlliance(s,house);return '你与'+house+'签订盟约。';
+    if (!s.relations[house]) add('alliance','领地','与'+house+'缔结盟约','需 '+house+'好感达 30 · 结盟后互不敌对，可安置流民并参与家族议政',
+      standing(s,house)<30?'当前好感 '+standing(s,house)+'，需达 30 才可结盟':'',()=>{
+        makeAlliance(s,house);return '你与'+house+'正式缔结盟约。';
     });
   }
   for (const npc of s.npcs) {
@@ -760,7 +767,7 @@ export function createGame(saved) {
     const route = navigation.plan(p,byId[id],p);
     if (!route.length) return {ok:false,message:'找不到可通行的路线。'};
     stopPlayer(); p.route = route; p.destination = id;
-    return {ok:true,message:'已选择驿道和可通行地形之间用时较短的路线，前往' + byId[id].name + '。'};
+    return {ok:true,message:'部队已规划最佳路线，正前往' + byId[id].name + '。'};
   }
   function travelTo(x,z) {
     if (state.sea.aboard) return sea.sailPoint(x,z);
@@ -771,7 +778,7 @@ export function createGame(saved) {
     if (!route.length) return {ok:false,message:'找不到前往此地的陆路。'};
     stopPlayer(); p.route = route; p.waypoint = target;
     const snapped=target!==picked;
-    return {ok:true,snapped,message:snapped?'已将行军目标设在点选位置附近的河岸。':'已向选定地点行军。'};
+    return {ok:true,snapped,message:snapped?'目标已自动调整至附近河岸，部队正在前往。':'部队正朝选定地点行军。'};
   }
   function intercept(id) {
     const target = npcById(id), reason = engageable(target);
@@ -780,7 +787,7 @@ export function createGame(saved) {
     if (!route.length) return {ok:false,message:'当前无法抵达这支队伍。'};
     stopPlayer();p.route = route;p.pursuit = id;p.repathAt = now(state) + 1.3;
     offer(target,'intercept');
-    return {ok:true,message:'正在根据' + target.name + '的位置调整拦截路线。'};
+    return {ok:true,message:'斥候已锁定' + target.name + '，部队正沿途追截。'};
   }
   function move(dx,dz,seconds) {
     if (state.sea.aboard) return sea.move(dx,dz,seconds);

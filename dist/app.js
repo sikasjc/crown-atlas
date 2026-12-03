@@ -1,4 +1,5 @@
 import {RESIDENTS,MAIN_SPEAKERS,postalClerk} from './residents.js';
+import {STORIES} from './personal-quests.js';
 import {LESSONS,getLesson,lessonKey,lastLessonKey,newLesson,lessonStateValid,recordLesson,currentTask} from './academy.js';
 import {readCourseBook,resumeLesson,courseHandbook,courseNote,stranded} from './academy-ui.js';
 import {readSlot,writeSlot,campaignKey,writeCampaign,screenRoute,screenHash,visitScreen,setting,setSetting} from './campaign-files.js';
@@ -6,7 +7,7 @@ import {createDialogueWindow,peopleList,personalJournal} from './dialogue-ui.js'
 import { diplomacyLedger } from './diplomacy-ledger.js';
 import { fortificationLevel } from './siege-campaign.js';
 import { standing } from './diplomacy.js';
-import { SITES,createGame } from './simulation.js';
+import { SITES,CHAPTERS,createGame } from './simulation.js';
 import { createAtlas } from './atlas.js';
 import { icon,crest,compass,knight } from './art.js';
 import { createCourt } from './court.js';
@@ -137,6 +138,7 @@ function renderLessonHud(){
   $('#mission-kind').textContent='当前练习';$('#chapter-small').textContent=count+' / '+course.steps.length;
   $('#quest-title').textContent=blocked?'本课可以重试':step?course.title:'本课已完成';
   $('#quest-step').textContent=blocked?'打开目录，重新演练':step?step.title:'打开目录，继续修习';
+  $('#quest-extra').hidden=true;
   $('#mission').ariaLabel=step?'指引当前操作 · '+step.title:'打开新手教程目录';
   $('#quest-step').setAttribute('aria-live','polite');
   const focus=step&&!blocked?[...step.focus.split(', ').map(selector=>selector+':not(:disabled)'),...(site?['#site-panel[data-site="'+site+'"] [data-act="travel"]:not(:disabled)']:[])].join(', '):'';
@@ -192,7 +194,47 @@ function initializeHud(){
   sound=setting('sound',false);showLabels(setting('labels',true));
   renderSound();
 }
-let lastWeather='',lastQuest=-1;
+let lastWeather='',lastQuest='';
+function questExtraSummary(){
+  const active=Object.entries(s.stories).filter(([,r])=>r.phase!=='closed');
+  const urgent=active.find(([,r])=>r.due&&r.due===s.day);
+  if(urgent)return {text:'今日截止 · '+STORIES[urgent[0]].title,urgent:true};
+  const total=active.length+(s.contract?1:0);
+  if(!total)return null;
+  if(active.length===1&&!s.contract){
+    const [id,r]=active[0];
+    return {text:'委托 · '+STORIES[id].title+(r.due?'（余 '+Math.max(0,r.due-s.day)+' 日）':''),urgent:false};
+  }
+  if(!active.length&&s.contract)return {text:'驿站公文 · 送往'+sites[s.contract.target].name,urgent:false};
+  return {text:'另有 '+total+' 项委托进行中',urgent:false};
+}
+function mainQuestGuide(q){
+  const engines='当前冲车 '+(p.siegeEngines?.ram||0)+' 架、云梯 '+(p.siegeEngines?.ladder||0)+' 架';
+  switch(s.stage){
+    case 0:return '前往鸦冠城与摄政官伊索尔德会面，即可领受征粮敕令（威望 +3，达 15 威望后可在领地宣誓效忠）。';
+    case 1:return '向金穗庄园谷仓管事玛尔塔交付 15 粮草（当前持有 '+p.food+' 粮草'+(p.food>=15?'，已备齐':'，尚缺 '+(15-p.food)+' 粮草')+'），可得麦穗盟印、35 银币与 5 威望。';
+    case 2:return '携麦穗盟印赴西风关会见关防官奥斯温，商议重续旧关约。';
+    case 3:
+      if(s.sites.westgate.faction===p.faction)return '西风关已归属'+p.faction+'，可直接向关防官奥斯温依誓接收关防盟印（威望 +6）。';
+      return '两条路径可选：① 议和通行需 65 银币（当前 '+p.silver+' 银币'+(p.silver>=65?'，已足够':'，尚缺 '+(65-p.silver))+'）；② 强攻夺关需至少 6 名随从（当前 '+p.troops+' 人）并携带攻城器械（'+engines+'）。';
+    case 4:return '携两枚盟印赴霜峭堡会见王印保管人鲁娜，召集诸侯入帐，4 名瓦伦重装骑士将加入麾下。';
+    case 5:
+      if(s.sites.frostwatch.faction===p.faction)return '霜峭堡已归属'+p.faction+'，可直接向王印保管人鲁娜依誓接收先王王冠（威望 +9）。';
+      return '两条路径可选：① 谈判赎冠需 95 银币（当前 '+p.silver+' 银币'+(p.silver>=95?'，已足够':'，尚缺 '+(95-p.silver))+'，并可结盟）；② 强攻夺堡需至少 6 名随从（当前 '+p.troops+' 人）并携带攻城器械（'+engines+'）。';
+    case 6:return '携先王王冠南返鸦冠城，在鸦冠厅会见摄政官伊索尔德举行加冕典礼（威望 +20）。';
+    default:return q.description;
+  }
+}
+function questOverview(){
+  let index=0;
+  return '<div class="chapter-overview">'+CHAPTERS.map((chapter,ci)=>{
+    const items=chapter.steps.map(([,text])=>{
+      const stage=index++,done=s.stage>stage,current=!s.won&&s.stage===stage;
+      return '<li class="'+(done?'done':current?'current':'')+'"><i></i><span>'+safe(text)+'</span></li>';
+    }).join('');
+    return '<div class="chapter-block"><strong>第'+numbers[ci+1]+'章 · '+chapter.title+'</strong><ul>'+items+'</ul></div>';
+  }).join('')+'</div>';
+}
 function renderHud(){
   const allegiance=p.faction||'无势力 · 自由骑手';
   if($('#allegiance').textContent!==allegiance)$('#allegiance').textContent=allegiance;
@@ -204,12 +246,19 @@ function renderHud(){
     $('#weather-overlay').className=({'雷电':'storm lightning','暴雨':'storm','细雨':'drizzle','阴天':'overcast'})[s.weather]||'';
   }
   if(course)renderLessonHud();
-  else if(lastQuest!==s.stage){
-    lastQuest=s.stage;
-    const q=game.quest();
-    $('#quest-title').textContent=s.won?'诸领加冕':q.title;
-    $('#quest-step').textContent=s.won?'查看加冕纪事':q.objective;
-    $('#chapter-small').textContent=s.won?'已完成':'第'+numbers[q.chapter]+'章';
+  else{
+    const extra=questExtraSummary();
+    const questKey=[s.stage,s.won,extra?.text||'',extra?.urgent||false].join('|');
+    if(lastQuest!==questKey){
+      lastQuest=questKey;
+      const q=game.quest();
+      $('#quest-title').textContent=s.won?'诸领加冕':q.title;
+      $('#quest-step').textContent=s.won?'查看加冕纪事':q.objective;
+      $('#chapter-small').textContent=s.won?'已完成':'第'+numbers[q.chapter]+'章';
+      const el=$('#quest-extra');
+      el.hidden=!extra;
+      if(extra){el.textContent=extra.text;el.classList.toggle('urgent',extra.urgent);}
+    }
   }
   const aboard=s.sea.aboard,march=game.marchStatus();
   const strip=[[ '#march-terrain','route',march.terrain ],['#march-morale',aboard?'port':'banner',aboard?s.sea.ships.length+' 艘船':'士气 '+Math.round(march.morale)],['#march-power','swords','战力 '+Math.round(march.power)]];
@@ -265,7 +314,7 @@ function renderSite(force=false){
   const actions=atSea?[]:game.actions(selected);
   const groups=['人物',...new Set(actions.map(a=>a.group))];
   if(!groups.includes(siteTab))siteTab=groups[0];
-  const stateKey=[selected,siteTab,course&&Object.keys(s.tutorial.marks).length,...Object.entries(s.stories).map(([id,r])=>id+r.phase),local,going,atSea,s.stage,market.faction,market.level,market.population,market.prosperity,market.tradeHistory.join(','),standing(s,market.faction),market.stock,market.garrison,...actions.map(a=>a.id+a.detail+a.reason)].join('|');
+  const stateKey=[selected,siteTab,course&&Object.keys(s.tutorial.marks).length,s.contract?.target||'',...Object.entries(s.stories).map(([id,r])=>id+r.phase),local,going,atSea,s.stage,market.faction,market.level,market.population,market.prosperity,market.tradeHistory.join(','),standing(s,market.faction),market.stock,market.garrison,...actions.map(a=>a.id+a.detail+a.reason)].join('|');
   if(!force&&stateKey===lastPanelKey)return;
   lastPanelKey=stateKey;
   $('#site-panel').dataset.site=selected;
@@ -324,13 +373,24 @@ function renderLedger(){
       if(enemy)body.innerHTML=contactContent(game,enemy,true);
       break;
     }
-    case 'quest':
-      body.innerHTML='<div class="eyebrow">第'+numbers[q.chapter]+'章</div><h3>'+q.title+'</h3><p>'+q.description+'</p><ul class="quest-list">'+q.steps.map(step=>'<li class="'+(step.done?'done':'')+'"><i></i>'+safe(step.text)+(step.done?'（已完成）':'')+'</li>').join('')+'</ul>'+
-        (s.won?row('victory','查看加冕纪事','','crown'):row('site:'+q.target,'查看'+sites[q.target].name,'当前目标所在地','locate'))+
-        '<h4>地方委托</h4>'+(s.contract?row('site:'+s.contract.target,'送信至'+sites[s.contract.target].name,'交付文书可得 '+s.contract.reward+' 银币','scroll'):'<p>各地驿站均可承接送信委托。已完成 '+s.contractCount+' 件。</p>');
+    case 'quest': {
+      const speakerId=!s.won&&MAIN_SPEAKERS[s.stage],speaker=speakerId&&RESIDENTS[speakerId];
+      const atMain=!s.won&&!s.sea.aboard&&p.at===q.target&&speaker;
+      const postTarget=s.contract&&sites[s.contract.target],postClerkId=s.contract&&postalClerk(s.contract.target),postClerk=postClerkId&&RESIDENTS[postClerkId];
+      const atPost=s.contract&&!s.sea.aboard&&p.at===s.contract.target&&postClerk;
+      body.innerHTML='<div class="eyebrow">第'+numbers[q.chapter]+'章 / 共四章 · 总进度 '+q.stage+' / '+q.totalSteps+'</div><h3>'+q.title+'</h3><p>'+q.description+'</p>'+
+        (s.won?'':'<div class="quest-brief"><strong>当前目标与准备</strong><p>'+safe(mainQuestGuide(q))+'</p></div>')+
+        '<ul class="quest-list">'+q.steps.map(step=>'<li class="'+(step.done?'done':'')+'"><i></i>'+safe(step.text)+(step.done?'（已完成）':'')+'</li>').join('')+'</ul>'+
+        (s.won?row('victory','查看加冕纪事','回顾鸦境加冕与战役战绩','crown'):
+          atMain?row('talk:'+speakerId+':main','与'+speaker.name+'商议主线',speaker.role+' · 正在'+sites[q.target].name+'等候会面','crown'):
+          row('site:'+q.target,'查看'+sites[q.target].name,'当前目标所在地 · 会见'+(speaker?speaker.role+speaker.name:'当地领主'),'locate'))+
+        '<details class="story-notes"><summary>战役全章总览 · 已完成 '+q.stage+' / '+q.totalSteps+' 步</summary>'+questOverview()+'</details>'+
+        '<h4>驿站公文</h4>'+(s.contract?row(atPost?'talk:'+postClerkId+':post':'site:'+s.contract.target,atPost?'向'+postClerk.name+'交付密封公文':'送信至'+postTarget.name,'从'+sites[s.contract.from].name+'发往'+postTarget.name+'（收件：'+postClerk.role+postClerk.name+'）· 银币 +'+s.contract.reward+' · 威望 +2 · '+s.sites[s.contract.target].faction+'好感 +4','scroll'):
+          '<p>当前未承接驿站公文。前往各地驿站可接单送信，赢取银币、威望与当地势力好感（累计已完成 '+s.contractCount+' 件）。</p>');
       body.innerHTML+=personalJournal(s,sites);
-      if(!course)body.innerHTML+=row('academy','新手教程','在独立练习中学习行军、军务、航海和领地治理','book');
+      if(!course)body.innerHTML+=row('academy','新手教程','在独立练习中演练行军、军务、航海与领地治理','book');
       break;
+    }
     case 'estate':
       body.innerHTML=estateReport(sites[estateId],s.sites[estateId],s.day,romanNames[estateId]);
       break;
@@ -344,12 +404,12 @@ function renderLedger(){
         '<h4>行军队伍</h4>'+s.npcs.map(n=>row('npc:'+n.id,n.name,n.task+(sites[n.target]?' · '+sites[n.target].name:''),'horse')).join('');
       break;
     case 'lord':
-      body.innerHTML='<div class="lord-profile">'+knight()+'<div><h3>埃德里克·瓦伦</h3><p>'+safe(p.faction||'无势力')+' · '+(s.won?'鸦境之王':p.faction?'领主':'自由骑手')+'</p></div></div><div class="roster">'+[['随从',p.troops],['威望',p.renown],['粮草',p.food],['织布',p.cloth]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div><h4>行军与补给</h4><p>'+ (s.sea.aboard?'领主正在指挥船队':p.pursuit?'正在截击'+(s.npcs.find(n=>n.id===p.pursuit)?.name||'敌军'):p.destination?'正在前往'+sites[p.destination].name:p.waypoint?'正在向选定地点行军':p.at?'队伍驻扎在'+sites[p.at].name:'队伍驻扎在野外')+'。每天消耗 '+Math.max(1,Math.ceil(p.troops/10))+' 粮草，粮草可在各地市集补给。正规士兵来自效忠势力的领地，自由骑手可在城镇雇佣自由佣兵。</p>'+row('diplomacy','查看势力外交','查看好感与领地争夺','banner')+'<h4>领地与盟友</h4><p>'+ (s.estate?'金穗谷仓已修缮，每日收取地租。':'可在金穗庄园修缮谷仓，按日收取田租。')+'<br>友好势力：'+(Object.keys(s.relations).filter(k=>s.relations[k]).map(safe).join('、')||'尚未缔结盟约')+'。</p>'+row('milarmy','查看部队编制','查看兵种路线、晋升老兵或招募新兵','swords')+row('court','召集家族议会',s.court.spouse?'现任配偶 · '+s.court.spouse:'处理领地政令与家族婚约','shield')+row('locate','在地图上定位队伍','','locate');
+      body.innerHTML='<div class="lord-profile">'+knight()+'<div><h3>埃德里克·瓦伦</h3><p>'+safe(p.faction||'无势力')+' · '+(s.won?'鸦境之王':p.faction?'领主':'自由骑手')+'</p></div></div><div class="roster">'+[['随从',p.troops],['威望',p.renown],['粮草',p.food],['织布',p.cloth]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div><h4>行军与补给</h4><p>'+ (s.sea.aboard?'领主正率船队航行于东境海':p.pursuit?'正在追截'+(s.npcs.find(n=>n.id===p.pursuit)?.name||'敌军'):p.destination?'正在前往'+sites[p.destination].name:p.waypoint?'正在向选定地点行军':p.at?'队伍驻扎在'+sites[p.at].name:'队伍驻扎在野外')+'。每日消耗 '+Math.max(1,Math.ceil(p.troops/10))+' 粮草，可在各地市集或村庄补给。正规新兵须于本方势力领地招募，自由骑手可在市镇雇用独立佣兵。</p>'+row('diplomacy','查看势力外交','查看诸侯好感、盟约与收复军动向','banner')+'<h4>领地与盟友</h4><p>'+ (s.estate?'金穗庄园谷仓已修缮，每日按收成收取田租。':'可在金穗庄园出资修缮谷仓，次日起按日收取田租。')+'<br>缔盟势力：'+(Object.keys(s.relations).filter(k=>s.relations[k]).map(safe).join('、')||'尚未缔结盟约')+'。</p>'+row('milarmy','查看部队编制','查看兵种路线、晋升老兵或招募新兵','swords')+row('court','召集家族议会',s.court.spouse?'现任配偶 · '+s.court.spouse:'颁布季节政令与缔结家族婚约','shield')+row('locate','在地图上定位队伍','','locate');
       break;
     case 'court': {
       const options=court.decisions();
       const choices=group=>options.filter(d=>d.id.startsWith('marry')===group).map(d=>'<button class="game-action" data-command="courtact:'+d.id+'" '+(d.reason?'disabled':'')+'><span><strong>'+safe(d.title)+'</strong><small>'+safe(d.detail)+'</small>'+(d.reason?'<small>'+safe(d.reason)+'</small>':'')+'</span>'+icon('shield',15)+'</button>').join('');
-      body.innerHTML='<h4>领地政令</h4><p>每季可颁布一项政令。征召须在本家领地下令，兵员从本家各地驻军中调拨。赈济也可在盟友领地办理。</p>'+choices(false)+'<h4>家族婚约</h4>'+(s.court.spouse?'<p>现任配偶 · '+safe(s.court.spouse)+'。家族与姻亲领地结盟，可向盟友农庄拨粮赈济。</p>':'<p>联姻可建立长久的家族同盟。议会要求领主至少拥有 15 威望。</p>'+choices(true));
+      body.innerHTML='<h4>领地政令</h4><p>每季可颁布一项政令。征召守军须在本家领地下令，兵员从本家各处驻军调拨；拨粮赈济亦可在盟友领地办理，并增进对应势力好感。</p>'+choices(false)+'<h4>家族婚约</h4>'+(s.court.spouse?'<p>现任配偶 · '+safe(s.court.spouse)+'。家族已与姻亲势力结盟，可在盟友领地安置流民与拨粮赈济。</p>':'<p>联姻可建立稳固的家族同盟并提升威望，议会要求领主至少拥有 15 威望。</p>'+choices(true));
       if(settingsMessage)body.innerHTML+='<div class="modal-status" role="status">'+safe(settingsMessage)+'</div>';
       break;
     }
@@ -536,7 +596,7 @@ $('#ledger-body').addEventListener('click',async e=>{
   if(cmd==='evade'){
     const result=game.evade();$('#ledger').close();return respond(result);
   }
-  if(cmd==='talk')return speak(id,choice?'story-'+choice:undefined,button);
+  if(cmd==='talk')return speak(id,choice?(['main','post'].includes(choice)?choice:'story-'+choice):undefined,button);
   if(cmd==='person')return findPerson(id,button);
   if(cmd==='site')return showSite(id,true);
   if(cmd==='npc')return inspectNpc(id);
@@ -694,7 +754,7 @@ async function start(){
       }
       if(landArrival){
         if(requestedHarbor===p.at){requestedHarbor=null;showSite(p.at);}
-        notify('队伍已抵达'+sites[p.at].name+'，可以与当地居民交互。');chime();renderSite(true);
+        notify('队伍已抵达'+sites[p.at].name+'，按 E 或点击聚落即可与当地交互。');chime();renderSite(true);
       }
       if(portArrival){
         if(requestedHarbor===oldVoyage){requestedHarbor=null;showSite(oldVoyage);}

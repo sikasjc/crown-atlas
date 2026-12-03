@@ -6,9 +6,9 @@ import { SHIP_TYPES } from './naval-ships.js';
 export { SHIP_TYPES };
 export { REEFS } from './terrain-geography.js';
 export const PORTS = [
-  {id:'saltport', name:'潮汐港', x:55, z:-19, berth:{x:60,z:-19}, product:'织布', faction:'潮汐商盟', description:'商盟的帆船在此卸货。河口船坞为领主留有一艘沿岸商船。'},
-  {id:'northhaven', name:'北灯港', x:79, z:-48, berth:{x:86,z:-48}, product:'守备', faction:'灰杉家族', description:'石灯塔俯瞰北海航道。沿岸水师从船坞出发，巡查通往南方的商路。'},
-  {id:'southbay', name:'南湾港', x:70, z:42, berth:{x:77,z:42}, product:'谷物', faction:'潮汐商盟', description:'粮船沿南湾停泊，农庄的谷物从这里装船，运往北方诸港。'}
+  {id:'saltport', name:'潮汐港', x:55, z:-19, berth:{x:60,z:-19}, product:'织布', faction:'潮汐商盟', description:'潮汐商盟的母港与织布集散地。河口船坞为领主留有一艘圆帆商船“晨潮号”，可由此开启东境海航路。'},
+  {id:'northhaven', name:'北灯港', x:79, z:-48, berth:{x:86,z:-48}, product:'守备', faction:'灰杉家族', description:'高耸的石灯塔俯瞰东境北海航道。灰杉家族的沿岸水师常驻于此，巡防南来北往的商船。'},
+  {id:'southbay', name:'南湾港', x:70, z:42, berth:{x:77,z:42}, product:'谷物', faction:'潮汐商盟', description:'温暖平缓的南岸良港。周边农庄的谷物汇聚于此装船，顺风北运至北方诸港。'}
 ].map(port => ({...port,type:'port'}));
 const ports = Object.fromEntries(PORTS.map(port => [port.id,port]));
 // Fleets keep their original allegiance when a harbour changes hands.
@@ -383,7 +383,7 @@ export function createMaritime(state,record,unitPrice,landBattle) {
     sea.ships=allies;f.ships=enemies;sea.encounter=null;battle=null;sea.grace=18;f.grace=24;f.chasing=false;f.route=[];
     f.wait=enemies.length?4:70;
     const rewards={gold:0,food:0,renown:0};
-    let msg='家族舰船沉没 '+lost+' 艘，存留 '+allies.length+' 艘。';
+    let msg=lost?'家族舰船沉没 '+lost+' 艘，存留 '+allies.length+' 艘。':'我方 '+allies.length+' 艘舰船悉数生还。';
     if (result.outcome==='victory') {
       rewards.gold=Math.min(f.silver,31);rewards.renown=4;
       f.silver-=rewards.gold;p.silver+=rewards.gold;p.renown+=rewards.renown;

@@ -13,7 +13,7 @@ function slotDetails(file){
   if(file.status==='empty')return '<strong>空存档</strong>';
   if(file.status==='damaged')return '<strong>暂时无法读取</strong><small>可以导出原文件，或选择这个位置开始新战役。</small>';
   const s=file.game.state;
-  return '<strong>'+esc(file.mission)+'</strong><small>'+esc(s.season)+' · 战役第 '+s.day+' 天 · '+esc(file.place)+'</small><small>'+esc(s.player.faction||'自由骑手')+' · '+s.player.troops+' 名随从 · '+s.player.silver+' 银币</small>';
+  return '<strong>'+esc(file.mission)+'</strong><small>'+esc(s.season)+' · 第 '+s.day+' 日 · '+esc(file.place)+'</small><small>'+esc(s.player.faction||'自由骑手')+' · '+s.player.troops+' 名随从 · '+s.player.silver+' 银币</small>';
 }
 function menuAction(id,label,glyph){
   return '<button type="button" class="menu-action" data-choice="'+id+'">'+icon(glyph,16)+'<span>'+label+'</span></button>';
@@ -23,7 +23,7 @@ function filesPanel(page,files,imported,overwrite){
     return '<section class="file-confirm"><h3>替换存档 '+overwrite.slot+'？</h3><p>这个位置的进度将被'+(page==='import'?'导入的战役':'新战役')+'替换。其他存档和教程进度会保留。</p><div class="file-card"><i>'+icon('scroll',24)+'</i><span>'+slotDetails(overwrite)+'</span></div><div class="file-tools">'+menuAction('cancel','保留原存档','close')+menuAction('confirm','确认替换','check')+'</div></section>';
   }
   const loading=page==='load';
-  let description=loading?'选择要继续的战役。':page==='new'?'选择存档位置，从鸦冠城开始新的旅程。':'请选择导入位置。'+imported.place+' · 战役第 '+imported.game.state.day+' 天。';
+  let description=loading?'选择要继续的战役。':page==='new'?'选择存档位置，从鸦冠城开启新的征程。':'请选择导入位置：'+imported.place+' · 第 '+imported.game.state.day+' 日。';
   if(loading&&files.every(f=>f.status==='empty'))description='这里还没有战役存档。可以开始新游戏，也可以导入已有的存档文件。';
   const rows=files.map(file=>{
     const disabled=loading&&file.status!=='ready',verb=loading?'读取':file.status==='empty'?'选择':'替换';
@@ -38,7 +38,7 @@ function settingsPanel(){
   return '<section class="menu-settings">'+options.map(([key,label,detail,initial])=>{
     const on=setting(key,initial);
     return '<button type="button" class="menu-switch" data-pref="'+key+'" role="switch" aria-checked="'+on+'" aria-label="'+label+'"><span><strong>'+label+'</strong><small>'+detail+'</small></span><b>'+ (on?'开启':'关闭')+'</b><i aria-hidden="true"></i></button>';
-  }).join('')+'<details class="menu-help"><summary>地图操作指南</summary><p>点击聚落可查看详情和率队前往。拖动平移地图，用滚轮或双指缩放。按空格暂停或继续，按 E 与所在地交互。</p></details></section>';
+  }).join('')+'<details class="menu-help"><summary>地图操作指南</summary><p>点击聚落可查看详情并率队前往，点击空地可自由行军。拖动平移地图，用滚轮或双指缩放，右键拖动可旋转视角。按空格暂停或继续，按 E 与所在地交互，按 Esc 打开设置。</p></details></section>';
 }
 
 export function openMainMenu(firstPage){

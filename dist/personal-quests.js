@@ -2,23 +2,23 @@ import {changeFavor,standing} from './diplomacy.js';
 import {RESIDENTS} from './residents.js';
 
 export const STORIES={
-  medicine:{title:'蜡封的药匣',giver:'perrin',receiver:'brida',item:'铜扣药匣',icon:'horse',
+  medicine:{title:'蜡封的药匣',tag:'限时递送',summary:'驿马伤腿，替佩林将铜扣药匣亲手送往白桦村',giver:'perrin',receiver:'brida',item:'铜扣药匣',icon:'horse',
     opening:'白桦村的布芮达托我取一匣药。我答应亲自跑一趟，谁知驿马伤了腿。你能亲手交给她吗？袋子里的钱，是村里几户人家凑的脚费。',
     question:'她怎么知道是你托我去的？',answer:'匣底有个歪歪扭扭的“佩”字，是我小时候刻的。布芮达是我姐姐，一看就认得。',
-    offers:{steady:{label:'我走大路，四天之内送到。',days:4},express:{label:'我今晚赶路，明天收工前送到。',days:2}},
+    offers:{steady:{label:'我走大路，四日之内送到。',days:4},express:{label:'我今晚赶路，明日收工前送到。',days:2}},
     outcomes:['paid','gift'],failure:{renown:-2,favor:-6},
     failed:{giver:'姐姐等急了，又托车夫捎了一匣。我替她垫了第二趟脚费。那匹马的腿倒是好了。',receiver:'药是过路的车夫捎来的。下回若是赶不及，托人给我递句话，我好早点想办法。'}},
-  seed:{title:'水磨的种粮',giver:'marta',receiver:'toma',icon:'wheat',
+  seed:{title:'水磨的种粮',tag:'限时筹粮',summary:'水磨断轴，为芦泽村筹措 12 份粮草以保谷种',giver:'marta',receiver:'toma',icon:'wheat',
     opening:'芦泽村的磨轴裂了。托马打算修好就把谷种磨来充饥。你若能替他找来十二份粮，明年春天还有种子可播。我托他留好了你的脚钱。',
     question:'一定得从这里带粮去吗？',answer:'哪里的粮都一样。如果你到了才发现口袋空了，村里也有粮贩。替托马付了钱，他一样认这份情。',
     offers:{supply:{label:'我去凑这十二份粮。',days:5}},outcomes:['grain','funded'],failure:{renown:-1,favor:-5},
     failed:{giver:'托马叫人捎话，说水磨能转了，种袋也拆了。等开春，我得替他找别的种子。',receiver:'那天等面粉的人排到了河边。我只好把种袋拆了。等春天来了，再想春天的办法吧。'}},
-  accounts:{title:'盐册上的空名',giver:'sela',receiver:'oswin',icon:'book',
+  accounts:{title:'盐册上的空名',tag:'查账调查',summary:'船工遭欠薪，赴西风关查证关税底册签名',giver:'sela',receiver:'oswin',icon:'book',
     opening:'船坞十二个人，只有十一份工钱。柜上说第十二个人没来过。我亲自把他从水里拉上来过。去西风关找奥斯温，关税底册里有那天的签名。',
     question:'你为什么不能亲自去？',answer:'我在港里作保，船下水以前不能走。你把账页带回来，我只要那人拿到他应得的一份。',
     offers:{audit:{label:'我去西风关查底册。',days:0}},outcomes:['returned','bribe'],failure:{renown:-1,favor:-4},
     failed:{giver:'那一页终究没从关上拿回来。大伙儿各让出几枚银币，好歹让他能带点钱回家。',receiver:'港里来的人说，这份工钱最后是船工们自己凑的。那天的签名还在我册子里。'}},
-  riders:{title:'驿道上的赤枪',giver:'oswin',receiver:'oswin',icon:'swords',
+  riders:{title:'驿道上的赤枪',tag:'限时悬赏',summary:'粮车被劫，率队在野战中击退驿道赤枪游骑',giver:'oswin',receiver:'oswin',icon:'swords',
     opening:'两辆空车回来了，载着粮的那辆没有。车辙尽头捡到了赤枪游骑的断旗。把他们从驿道上赶走，我给你七天。胜了，回值房领赏。',
     question:'怎样让你相信他们真的退了？',answer:'关外有我的哨兵。他会看着交锋。只要是你带队击退赤枪游骑，回报会比你先到。',
     offers:{patrol:{label:'我接下这道悬赏。',days:7}},outcomes:['bounty'],failure:{renown:-2,favor:-4},
@@ -48,7 +48,7 @@ function effects(id,ending,path){
 }
 const initialEnding={medicine:'paid',seed:'grain',accounts:'returned',riders:'bounty'};
 export function agreementTerms(id,{path,patron,due}){
-  return '按约结算　'+termText(effects(id,initialEnding[id],path),patron)+'。'+(due?'失约或逾期':'失约')+'　'+termText(STORIES[id].failure,patron)+'。';
+  return '履约报酬：'+termText(effects(id,initialEnding[id],path),patron)+'；'+(due?'逾期或解约':'主动解约')+'代价：'+termText(STORIES[id].failure,patron)+'。';
 }
 const lastWords={
   paid:'这个歪字……佩林把我的旧匣子找回来了。麻烦你把脚费带走。我得先把这几包药分下去。',gift:'那我把这袋钱还给凑钱的人。等我弟弟来了，我会说，是你让他守住了自己的诺言。',
@@ -71,8 +71,8 @@ export function restoreStories(state,factions){
   }
 }
 export function deadlineText(r,day){
-  if(!r?.due)return '不限时日';
-  return '战役第 '+r.due+' 日截止'+(r.phase==='closed'?'':r.due===day?' · 今日最后一天':' · 还余 '+Math.max(0,r.due-day)+' 天');
+  if(!r?.due)return '不限期限';
+  return '第 '+r.due+' 日截止'+(r.phase==='closed'?'':r.due===day?' · 今日截止':' · 余 '+Math.max(0,r.due-day)+' 日');
 }
 export function objective(id,r){
   const q=STORIES[id];
@@ -143,11 +143,11 @@ export function storyScene(s,id,person,record){
     for(const [path,offer] of Object.entries(q.offers)){
       const due=offer.days?s.day+offer.days-1:0;
       const terms=agreementTerms(id,{path,patron,due});
-      add('accept-'+path,offer.label,(due?'截至战役第 '+due+' 日':'无期限')+'。'+terms,()=>{
+      add('accept-'+path,offer.label,(due?'第 '+due+' 日前完成（含今日共 '+offer.days+' 日）':'不限期限')+' · '+terms,()=>{
         const entry={phase:'active',path,patron,since:s.day,due};s.stories[id]=entry;
         const next=objective(id,entry).text;
-        record(s,'答应'+RESIDENTS[q.giver].name+'办理「'+q.title+'」。'+next+'。','contract');
-        return {ok:true,changed:true,line:{medicine:'给，搭扣要朝上。你告诉她，小马已经肯吃草了，别惦记。',seed:'那我把最后一袋种粮扎好。到了水磨边，喊托马的名字就行。',accounts:'认准值房里的蓝线装订册。上面的印泥干得慢，别叠了。',riders:'路上小心。你可以从战场军情追踪他们。回来时，我会在这里。'}[id],notice:next+'。'+deadlineText(entry,s.day)};
+        record(s,'答应'+RESIDENTS[q.giver].name+'办理「'+q.title+'」：'+next+'。','contract');
+        return {ok:true,changed:true,line:{medicine:'给，搭扣要朝上。你告诉她，小马已经肯吃草了，别惦记。',seed:'那我把最后一袋种粮扎好。到了水磨边，喊托马的名字就行。',accounts:'认准值房里的蓝线装订册。上面的印泥干得慢，别叠了。',riders:'路上小心。你可以从战场军情追踪他们。回来时，我会在这里。'}[id],notice:next+'（'+deadlineText(entry,s.day)+'）'};
       });
     }
   }else if(r.phase==='closed')line=rememberedLine(s,id,person);
@@ -155,18 +155,18 @@ export function storyScene(s,id,person,record){
     const atGoal=objective(id,r).person===person;
     line=atGoal?{medicine:'这是我弟弟的字。你把药匣递给我，脚费就在门后的小袋里。',seed:'你看，种粮的封绳还在。带了粮就上秤。若想向村里的粮贩买，也还来得及。',accounts:r.phase==='return'?'找到了？你把那一页摊在这里，让干活的人自己认签名。':'册上有名字，钱却没有发。这一页你可以拿走。也可以把它留给我，桌上这只钱袋就是你的。',riders:'我接到了哨兵的捷报。赏银点过了，你数数看。'}[id]:
       ({medicine:'药匣带好了吗？白桦村的晒药棚就在村口，布芮达会等你。',seed:'粮草得交到托马手上。还有袋子要称的话，你可以在这里补给。',accounts:'账页在西风关值房。没有那页签名，到柜上也只是各说各话。',riders:'还没接到哨兵的捷报。赤枪游骑在外面活动，斥候能替你追踪。'}[id]);
-    if(atGoal&&id==='medicine'){end('paid','把药匣交给她，收下脚费。');end('gift','收下药吧。脚费还给大家。');}
+    if(atGoal&&id==='medicine'){end('paid','把药匣交给她，收下脚费');end('gift','把药匣交给她，脚费退还村民');}
     if(atGoal&&id==='seed'){
-      end('grain','把十二份粮草放上秤。',s.player.food<12?'尚缺 '+(12-s.player.food)+' 粮草':'');
-      end('funded','我付钱，请村里的粮贩当天交粮。',s.player.silver<24?'尚缺 '+(24-s.player.silver)+' 银币':'');
+      end('grain','把 12 份粮草放上秤',s.player.food<12?'尚缺 '+(12-s.player.food)+' 粮草（需 12 粮草）':'');
+      end('funded','我出资 24 银币，请村里粮贩当天交粮',s.player.silver<24?'尚缺 '+(24-s.player.silver)+' 银币（需 24 银币）':'');
     }
     if(atGoal&&id==='accounts'&&r.phase==='active'){
-      add('copy','取走盖印的账页。','带回潮汐港领赏',()=>{r.phase='return';const next=objective(id,r).text;record(s,'取得盖印的账页。'+next+'。','contract');return {ok:true,changed:true,line:'拿着吧。船坞里等钱的人，恐怕比等判词的人更多。',notice:next};});
-      end('bribe','留下账页，收下封口费。');
+      add('copy','取走盖印的账页','带回潮汐港交予塞拉 · 履约可得 '+termText(effects('accounts','returned',r.path),patron),()=>{r.phase='return';const next=objective(id,r).text;record(s,'取得盖印的账页。'+next+'。','contract');return {ok:true,changed:true,line:'拿着吧。船坞里等钱的人，恐怕比等判词的人更多。',notice:next};});
+      end('bribe','留下账页，收下封口费');
     }
-    if(atGoal&&id==='accounts'&&r.phase==='return')end('returned','当着船工的面，把账页交给塞拉。');
-    if(atGoal&&id==='riders')end('bounty','交还捷报，领取赏金。');
-    if(person===q.giver)end('abandoned','我不能履约，撤回承诺。');
+    if(atGoal&&id==='accounts'&&r.phase==='return')end('returned','当着船工的面，把账页交给塞拉');
+    if(atGoal&&id==='riders')end('bounty','交还捷报，领取赏金');
+    if(person===q.giver)end('abandoned','我无法履约，撤回承诺');
   }
   return {title:q.title,line,options};
 }

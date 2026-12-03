@@ -15,8 +15,9 @@ function metrics(items) {
 }
 export function marchDetails(status) {
   const moraleRate=Math.round(status.moraleRate*60*10)/10;
+  const moraleTrend=moraleRate>0?'缓慢回升（'+signed(moraleRate)+'/分）':moraleRate<0?'持续消耗（'+signed(moraleRate)+'/分）':'保持平稳';
   return metrics([['行军速度',status.speed.toFixed(1)],['士气',Math.round(status.morale)+' / 100'],['有效战力',Math.round(status.power)]])+
-    '<p>'+escape(status.terrain)+' · 速度为基准的 '+pct(status.speedFactor)+'，战力为基准的 '+pct(status.powerFactor)+'。行军每模拟分钟的士气变化为 '+signed(moraleRate)+'。</p>';
+    '<p>当前地形：'+escape(status.terrain)+' · 移速为基准 '+pct(status.speedFactor)+'，战力为基准 '+pct(status.powerFactor)+'；行军士气'+moraleTrend+'。</p>';
 }
 
 const fieldDistance=d=>Math.round(d*4)+' 里';
@@ -26,9 +27,9 @@ export function contactContent(game,npc,encounter=false) {
   const site=npc.reclaim?SITES.find(s=>s.id===npc.target):null;
   const walled=site&&fortificationLevel(site,state.sites[site.id])>0;
   const title=defend?'领地遭到反攻':encounter?(state.encounter.reason==='ambush'?'敌军逼近':'截获敌军'):'斥候回报';
-  const summary=defend?npc.faction+'的收复军抵达'+site.name+'。你可以'+(walled?'登墙守城':'带队出村迎敌')+'，也可以把防务交给当地 '+state.sites[site.id].garrison+' 名驻军。':
-    encounter?'两支队伍已进入交战距离。可以部署部队接战，也可以避开此次交锋。':
-    (info.canFight?'敌军在近处，可以就地展开队伍。':info.canIntercept?'可以率队截击，斥候将持续修正敌军的位置。':info.reason);
+  const summary=defend?npc.faction+'的收复军已抵近'+site.name+'。你可以'+(walled?'登墙守城':'带队出阵迎敌')+'，也可将防务交由当地 '+state.sites[site.id].garrison+' 名驻军自行迎战。':
+    encounter?'两军已进入交战距离。可以当即列阵迎战，也可以避开此次交锋。':
+    (info.canFight?'敌军就在近处，可就地展开阵势迎战。':info.canIntercept?'可以率队追截，斥候将持续回报敌军行踪。':info.reason);
   return '<div class="report-enemy"><i>'+icon('swords',20)+'</i><div><small>'+title+' · '+escape(npc.faction)+'</small><h3>'+escape(npc.name)+'</h3></div></div>'+
     '<p class="contact-brief">'+escape(summary)+'</p>'+
     metrics([['敌我距离',fieldDistance(info.distance)],['敌军兵力',enemy.troops],['敌军战力',Math.round(enemy.power)]])+

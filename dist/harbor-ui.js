@@ -4,11 +4,11 @@ import { coastDepth } from './terrain-geography.js';
 import { icon } from './art.js';
 
 const escape = value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const roles = {merchant:'商船队',navy:'海军',pirate:'海盗'};
+const roles = {merchant:'商船队',navy:'水师',pirate:'海盗'};
 const glyphs = {merchant:'coin',navy:'shield',pirate:'swords'};
 const portName = id=>PORTS.find(port=>port.id===id)?.name;
 const tabNames = [['chart','沿岸海图'],['fleet','船队与船坞'],['traffic','海上船讯']];
-const portNotes = {saltport:'潮汐商盟的母港，初次到此可领取商船。',northhaven:'北方灯塔引航，海军在这一带巡防。',southbay:'南岸转运港，往来商船在此装卸货物。'};
+const portNotes = {saltport:'潮汐商盟母港，盛产织布；初次到此可领取首艘商船“晨潮号”。',northhaven:'北方石灯塔引航，灰杉水师常在这一带巡防。',southbay:'南岸良港，周边农庄的谷物由此装船北运。'};
 
 function button(command,label,detail='',symbol='right',disabled=false){
   return '<button class="row-button" data-command="'+escape(command)+'" '+(disabled?'disabled':'')+'><span>'+escape(label)+(detail?'<small>'+escape(detail)+'</small>':'')+'</span>'+icon(symbol,16)+'</button>';
@@ -54,13 +54,13 @@ export function harborContent(game,page){
     local?'<p>家族船队目前停泊在'+familyPort+'。</p>':'';
   if(page==='fleet'){
     const cost=game.sea.repairCost();
-    const yards=atYard?'<h4>'+local+'船坞</h4>'+button('seaRepair','修理船体',cost+' 银币 · 修复全队船体','port',!cost||player.silver<cost)+Object.entries(SHIP_TYPES).map(([kind,t])=>button('seaBuy:'+kind,'购买'+t.name,t.price+' 银币 · 耐久 '+t.maxHp+' · 战力 '+t.power,'coin',player.silver<t.price||sea.ships.length>=6)).join(''):'<p>'+(sea.aboard?'进港下船后，可以在船坞购船和修理船体。':'抵达'+familyPort+'的船坞后可以购船和修理。')+'</p>';
-    return tabs+'<h3>你的船队</h3>'+(sea.ships.length?shipList(sea.ships):'<p>'+(sea.claimed?'舰队目前没有可用船只，请在船坞购船。':'你尚未拥有船只。率队前往潮汐港，领取首艘商船。')+'</p>')+mooring+yards+battleLog(sea.lastBattle);
+    const yards=atYard?'<h4>'+local+'船坞</h4>'+button('seaRepair','修理船体',cost?cost+' 银币 · 修复全队受损船体':'全队船体完好，无须整修','port',!cost||player.silver<cost)+Object.entries(SHIP_TYPES).map(([kind,t])=>button('seaBuy:'+kind,'购买'+t.name,t.price+' 银币 · 耐久 '+t.maxHp+' · 战力 '+t.power+' · '+t.role,'coin',player.silver<t.price||sea.ships.length>=6)).join(''):'<p>'+(sea.aboard?'进港下船后，即可在船坞购船或修理船体。':'抵达'+familyPort+'的船坞后即可购船或修理船体。')+'</p>';
+    return tabs+'<h3>你的船队</h3>'+(sea.ships.length?shipList(sea.ships):'<p>'+(sea.claimed?'舰队目前没有可用船只，请在船坞购船。':'尚未拥有船只。率队前往潮汐港，即可领取首艘圆帆商船“晨潮号”。')+'</p>')+mooring+yards+battleLog(sea.lastBattle);
   }
   if(page==='traffic'){
-    return tabs+'<p>点选船队可以查看航向、船只和距离。在海上可追踪船队，与商船交易或迎战海盗。</p>'+sea.fleets.filter(f=>f.ships.some(h=>h.hp>0)).map(f=>button('seaContact:'+f.id,f.name,roles[f.role]+' · '+f.task+' · '+f.ships.length+' 艘',glyphs[f.role])).join('');
+    return tabs+'<p>点选船队可查看航向、编制与距离；在海上航行时可追截海盗或靠近商船交易。</p>'+sea.fleets.filter(f=>f.ships.some(h=>h.hp>0)).map(f=>button('seaContact:'+f.id,f.name,roles[f.role]+' · '+f.task+' · '+f.ships.length+' 艘',glyphs[f.role])).join('');
   }
-  const status=sea.aboard?(local?'船队停泊在'+local:sea.destination&&portName(sea.destination)?'正在驶向'+portName(sea.destination):'船队正在东境海航行'):local?'部队驻扎在'+local:'从潮汐港开始你的第一次航行';
+  const status=sea.aboard?(local?'船队已泊于'+local:sea.destination&&portName(sea.destination)?'正在驶向'+portName(sea.destination):'船队正航行于东境海'):local?'部队驻扎在'+local:'率队前往潮汐港，即可领取商船启航';
   return tabs+chart(game)+'<div class="harbor-status">'+icon('port',16)+'<strong>'+escape(status)+'</strong></div>'+(mooring||'')+
     PORTS.filter(v=>v.id!==port).map(v=>button('seaGo:'+v.id,(sea.aboard?'驶向':'率队前往')+v.name,portNotes[v.id],sea.aboard?'port':'horse')).join('')+
     (local?button('seaMarket:'+port,'查看'+local+'市集','购买或出售粮草、织布','coin'):'');

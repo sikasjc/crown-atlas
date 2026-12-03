@@ -28,7 +28,7 @@ function markup(){
     '<div class="nv-helm"><label data-flagship></label><div><button data-manual>亲自掌舵</button><button data-volley>旗舰齐射</button></div></div>'+
     '<div class="nv-confirm"><button class="nv-gold" data-commit>升帆交战</button><button data-help>'+icon('help',13)+' 操作指南</button></div></footer>'+
     '<div class="nv-help" hidden><header><b>航海手册</b><button data-help aria-label="关闭操作指南">'+icon('close',15)+'</button></header><p>点选敌船可让全舰队集中攻击。选择“前往旗标”后点击水面，即可改变会合地点。调整交战中的阵形会召集僚舰护卫旗舰。</p><p>W、S 前进或后退，A、D 转舵，空格齐射。选择“交还船舵”即可恢复旗舰自动航行。触屏可在掌舵后使用屏幕船舵。</p><p>拖动水面平移，右键拖动旋转，滚轮缩放。触屏双指缩放、旋转或调整俯角。P 暂停，Esc 关闭当前面板或暂停交战。</p></div>'+
-    '<section class="nv-report" hidden aria-label="海战战报"><article><header><div>'+navIcon+'</div><small>海军司令部军报</small><h2></h2><p></p></header><div class="nv-report-body"></div><footer><button class="nv-gold" data-return>返回大地图</button></footer></article></section>';
+    '<section class="nv-report" hidden aria-label="海战战报"><article><header><div>'+navIcon+'</div><small>东境水师军报</small><h2></h2><p></p></header><div class="nv-report-body"></div><footer><button class="nv-gold" data-return>返回大地图</button></footer></article></section>';
 }
 const verdict={victory:'海战胜利',defeat:'海战失利',retreat:'舰队撤离'};
 function renderReport(root,result,actual,config){
@@ -48,7 +48,7 @@ function renderReport(root,result,actual,config){
     table.append(thead,tbody);section.append(head,table);body.append(section);
   }
   if(actual?.message){const note=$el('p',actual.message);note.className='nv-prize';body.append(note);}
-  else if(actual?.rewards){const r=actual.rewards;const note=$el('p','战利品 · 金币 '+(r.gold||0)+' · 粮食 '+(r.food||0)+' · 声望 '+(r.renown||0));note.className='nv-prize';body.append(note);}
+  else if(actual?.rewards){const r=actual.rewards;const note=$el('p','战利品：银币 '+(r.gold||0)+' · 粮草 '+(r.food||0)+' · 威望 '+(r.renown||0));note.className='nv-prize';body.append(note);}
   box.hidden=false;box.querySelector('[data-return]').focus({preventScroll:true});
 }
 function loadStyle(){

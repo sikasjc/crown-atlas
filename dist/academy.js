@@ -21,61 +21,61 @@ const crownActor='[data-talk-person="isolde"]';
 const redlance=command('pursue:redlance')+', '+command('fight:redlance');
 
 export const LESSONS=[
-  lesson('arrival','认路与领令','locate','ravenhold','摄政官伊索尔德','从鸦冠城南门起步。找到自己的队伍，翻开手记，再亲口接过第一道敕令。',[
-    task('locate','在地图上定位自己','点击地图工具中的“定位领主”。可以拖动地图，或用滚轮、双指缩放，再点定位回到队伍。','map','[data-map="locate"]'),
-    task('journal','查看当前主线','打开底栏的“任务手记”，找到当前目标和要会见的人。','journal','[data-section="quest"]'),
-    task('audience','从伊索尔德手中接令','在鸦冠城的“人物”中找伊索尔德，谈“鸦冠之誓”，选择接过敕令。','ravenhold/人物',crownActor+', '+reply('main')+', '+reply('act-audience'),s=>s.stage>0)
+  lesson('arrival','认路与领令','locate','ravenhold','摄政官伊索尔德','从鸦冠城南门起步。找到自己的队伍，翻开任务手记，再亲口接过第一道敕令。',[
+    task('locate','在地图上定位自己','点击地图右侧工具栏中的“定位领主”。可拖动地图或滚轮、双指缩放，再点定位回到队伍。','map','[data-map="locate"]'),
+    task('journal','查看当前主线','打开底栏的“任务手记”，查看当前主线目标、准备条件与要会见的人物。','journal','[data-section="quest"]'),
+    task('audience','从伊索尔德手中接令','在鸦冠城“人物”中找到摄政官伊索尔德，商议主线“鸦冠之誓”，亲口接过征粮敕令。','ravenhold/人物',crownActor+', '+reply('main')+', '+reply('act-audience'),s=>s.stage>0)
   ]),
-  lesson('courier','把药送到白桦村','horse','ravenhold','驿站管事佩林','佩林的驿马伤了腿。替他跑一趟，学会看期限、沿路行军和当面交付。',[
-    task('parcel','接下佩林的药匣','去鸦冠城找佩林，打听“蜡封的药匣”。第一次可选四天送达，脚费和失约代价写在答复下面。','ravenhold/人物','[data-talk-person="perrin"], '+reply('story-medicine')+', [data-reply^="accept-"]',s=>!!caravan(s)),
-    task('arrive','率队抵达白桦村','在白桦村的地点详情选择“率队前往”。队伍会寻找桥梁和山口。林地和雨天会减慢行军，途中可变速或打开手记查看药匣。','ashford/人物',button('travel'),s=>!!caravan(s)&&at(s,'ashford')),
-    task('deliver','亲手把药交给布芮达','与草药师布芮达谈药匣。收下脚费或将钱留给村民，都能完成这一课。','ashford/人物','[data-talk-person="brida"], '+reply('story-medicine')+', '+reply('paid')+', '+reply('gift'),s=>['paid','gift'].includes(caravan(s)?.ending))
+  lesson('courier','把药送到白桦村','horse','ravenhold','驿站管事佩林','佩林的驿马伤了腿。替他跑一趟白桦村，学会看期限、沿路行军与当面交付。',[
+    task('parcel','接下佩林的药匣','在鸦冠城“人物”中找佩林，打听“蜡封的药匣”。初次练习建议选四日送达，各选项下方标明了报酬、期限与失约代价。','ravenhold/人物','[data-talk-person="perrin"], '+reply('story-medicine')+', [data-reply^="accept-"]',s=>!!caravan(s)),
+    task('arrive','率队抵达白桦村','点选白桦村并点击“率队前往”。队伍会自动寻路过桥与绕行山口；林地和雨天会放慢脚程，途中可变速或打开手记查看药匣。','ashford/人物',button('travel'),s=>!!caravan(s)&&at(s,'ashford')),
+    task('deliver','亲手把药交给布芮达','在白桦村“人物”中与草药师布芮达谈药匣。收下脚费或把钱退还村民，均可完成这一课。','ashford/人物','[data-talk-person="brida"], '+reply('story-medicine')+', '+reply('paid')+', '+reply('gift'),s=>['paid','gift'].includes(caravan(s)?.ending))
   ]),
-  lesson('estate','经营一座庄园','wheat','goldfield','谷仓管事玛尔塔','春季将尽，收粮队停在金穗庄园。去市集补给、和佃户一起劳作，再看看修好的粮仓如何带来夏季的第一笔田租。',[
-    task('buy-stock','在市集买一批粮草','打开金穗庄园的“市集”，比较报价后购买 10 粮草。','goldfield/市集',button('buy-stock'),(s,e)=>e?.type==='act'&&e.id==='buy-stock'&&e.site==='goldfield'),
-    task('work','在庄园协助农事','到“领地”选择“协助农事”。随从获得工钱，当地粮仓也会增加存粮。','goldfield/领地',button('work'),s=>!!s.lastWork.goldfield),
-    task('steward','与路过的收粮人交谈','从领地名册找到收粮队，上前与布拉姆交谈，领两份行粮。也可以先问他下一站去哪儿。','steward',command('meet')+', '+reply('service'),s=>s.npcs.some(n=>n.id==='bram'&&n.greetedDay>0)),
-    task('repair','出资修缮庄园谷仓','从“领地”投入 70 银币修缮谷仓。今后每天都会收到银币和随收成变化的粮租。','goldfield/领地',button('estate'),s=>s.estate),
-    task('rent','收到次日田租','回到大地图，点击“继续战役”让日历翻到次日。每季七日，天气和季节会改变收成。田租和部队耗粮都在换日时结算。','clock','#pause, #speed',s=>held(s,'repair')&&s.day>s.tutorial.marks.repair),
-    task('survey','查看庄园发展','点击庄园详情里的繁荣度或人口，查看产粮、交易和领地升降级的条件。','goldfield/领地',button('estate-report'),(s,e)=>e?.type==='survey'&&e.site==='goldfield')
+  lesson('estate','经营一座庄园','wheat','goldfield','谷仓管事玛尔塔','春季将尽，收粮队正停在金穗庄园。去市集补给、协助农事，再看看修好的谷仓如何带来夏季的第一笔田租。',[
+    task('buy-stock','在市集买一批粮草','打开金穗庄园的“市集”，比较报价后购入 10 份粮草。','goldfield/市集',button('buy-stock'),(s,e)=>e?.type==='act'&&e.id==='buy-stock'&&e.site==='goldfield'),
+    task('work','在庄园协助农事','到“领地”选择“协助农事”。随从赚取工钱与行粮，当地存粮与好感也会一并提高。','goldfield/领地',button('work'),s=>!!s.lastWork.goldfield),
+    task('steward','与路过的收粮人交谈','从“领地名册”或大地图找到庄园收粮队，上前与收粮人布拉姆交谈并收下行粮（也可顺道打听他的去向）。','steward',command('meet')+', '+reply('service'),s=>s.npcs.some(n=>n.id==='bram'&&n.greetedDay>0)),
+    task('repair','出资修缮庄园谷仓','在“领地”投入 70 银币修缮谷仓。不仅提升庄园产粮，次日起每日还会收到银币与随收成浮动的粮租。','goldfield/领地',button('estate'),s=>s.estate),
+    task('rent','收到次日田租','回到大地图，点击右下角“继续战役”（或按空格）让日历翻至次日。每季七日，季节与天气会影响收成，田租与部队耗粮均在换日时结算。','clock','#pause, #speed',s=>held(s,'repair')&&s.day>s.tutorial.marks.repair),
+    task('survey','查看庄园发展','点击庄园详情里的繁荣度或人口面板，查看产粮、七日成交与领地升降级条件。','goldfield/领地',button('estate-report'),(s,e)=>e?.type==='survey'&&e.site==='goldfield')
   ]),
-  lesson('oath','效忠、征募与议政','banner','ravenhold','鸦冠城军需官','你带着六名随从，已经挣得宣誓所需的威望。试一次正式的征兵，再替领地作出自己的决定。',[
-    task('hire','雇用三名独立佣兵','在鸦冠城的“军务”支付 39 银币雇用佣兵。自由骑手可以通过这种方式扩充队伍。','ravenhold/军务',button('hire'),(s,e)=>e?.type==='act'&&e.id==='hire'),
-    task('oath','向当地势力宣誓','在鸦冠城的“领地”向瓦伦家族宣誓。正式战役也可以自立，练习中的誓约只在本课生效。','ravenhold/领地',button('swear'),(s,e)=>e?.type==='act'&&e.id==='swear'),
-    task('recruit','从本家驻地招募正规兵','在所属势力聚落的“军务”招募当地随从。新兵从驻军中扣除，盟友的村镇也有自己的兵源。','home/军务',button('recruit'),(s,e)=>e?.type==='recruit'||e?.type==='act'&&e.id==='recruit'),
-    task('decree','在家族议会颁布政令','打开领主头像中的“家族议会”。在本家领地选择赈济或征召，每季可以颁布一项政令。','court',command('courtact:relief')+', '+command('courtact:levy'),s=>(s.court?.lastCouncil??-1)>=0),
-    task('alliance','通过婚约或谈判结盟','可在家族议会选择一桩婚约，也可向外家领主赠礼并谈判结盟。盟约与征兵权是两回事。','court','[data-command^="courtact:marry"]',s=>Object.values(s.relations).some(Boolean))
+  lesson('oath','效忠、征募与议政','banner','ravenhold','鸦冠城军需官','你带着六名随从，已攒够宣誓所需的威望。试一次正式募兵，再替领地颁布自己的第一道政令。',[
+    task('hire','雇用三名独立佣兵','在鸦冠城“军务”支付 39 银币雇用三名独立佣兵。尚未效忠任何势力的自由骑手，可借此扩充战力。','ravenhold/军务',button('hire'),(s,e)=>e?.type==='act'&&e.id==='hire'),
+    task('oath','向当地势力宣誓','在鸦冠城“领地”向瓦伦家族宣誓。正式战役中你也可以择主他家或自立鸦旗领；练习中的誓约仅在本课生效。','ravenhold/领地',button('swear'),(s,e)=>e?.type==='act'&&e.id==='swear'),
+    task('recruit','从本家驻地招募正规兵','在本方势力聚落的“军务”招募当地随从。正规新兵从本家驻军中扣除；盟友领地保留独立兵源，不可直接征募。','home/军务',button('recruit'),(s,e)=>e?.type==='recruit'||e?.type==='act'&&e.id==='recruit'),
+    task('decree','在家族议会颁布政令','点击左下角领主头像进入“家族议会”，在本家领地颁布赈济或征召政令（每季限颁一项）。','court',command('courtact:relief')+', '+command('courtact:levy'),s=>(s.court?.lastCouncil??-1)>=0),
+    task('alliance','通过婚约或谈判结盟','可在家族议会缔结一桩婚约，或向外家赠礼至 30 好感后请求结盟。注意：盟约互不敌对并开放安置流民与赈济，但并不共享征兵权。','court','[data-command^="courtact:marry"]',s=>Object.values(s.relations).some(Boolean))
   ]),
-  lesson('field','指挥野战与晋升','swords','ravenhold','随军教习','赤枪游骑在驿道上活动。借给你的步兵和弓手已准备好，战后可用老兵的个人经验晋升。',[
-    task('scout','查探赤枪游骑','在“战场军情”找赤枪游骑，查看敌我距离和兵力，再选择追踪截击或迎战。','scouts',command('npc:redlance'),(s,e)=>e?.type==='scout'&&e.id==='redlance'||fieldResult(s,e)),
-    task('field','下达军令并打赢野战','接近赤枪游骑后迎战。选择全军，按“列阵推进”或“冲锋”，再按“开始交战”，直到战报显示胜利。','enemy',redlance+', .ride-field [data-order="advance"], .ride-field [data-accept]',(s,e)=>fieldResult(s,e)&&e.result.outcome==='victory'&&e.result.report.orders>0),
-    task('promotion','晋升一名参战老兵','在“战场军情 → 兵种晋升”选择有可晋升士兵的一阶兵种，再选分支。乡勇可以升为剑盾步兵或长枪兵。','training','[data-command^="promote:"]:not(:disabled)',(s,e)=>e?.type==='promote')
+  lesson('field','指挥野战与晋升','swords','ravenhold','随军教习','赤枪游骑正在驿道上出没。借给你的步兵和弓手已准备就绪，战后可用参战老兵的个人经验进行晋升。',[
+    task('scout','查探赤枪游骑','打开底栏“战场军情”找到赤枪游骑，查看敌我距离与战力，再选择追踪截击或就近迎战。','scouts',command('npc:redlance'),(s,e)=>e?.type==='scout'&&e.id==='redlance'||fieldResult(s,e)),
+    task('field','下达军令并打赢野战','接近赤枪游骑后布阵迎战。选中“全军”，点击“列阵推进”或“冲锋”下达军令，再按“开始交战”直至取胜。','enemy',redlance+', .ride-field [data-order="advance"], .ride-field [data-accept]',(s,e)=>fieldResult(s,e)&&e.result.outcome==='victory'&&e.result.report.orders>0),
+    task('promotion','晋升一名参战老兵','进入“战场军情 → 兵种晋升”，选中经验达标的一阶兵种并选择分支。乡勇可晋升为剑盾步兵、长枪兵、弓箭手或重装骑士。','training','[data-command^="promote:"]:not(:disabled)',(s,e)=>e?.type==='promote')
   ]),
-  lesson('siege','突破西风关','castle','ravenhold','围城教习','辎重队在鸦冠城等候。西风关起初驻有十四名练习守军，必须先为步兵打开城防。',[
-    task('engine','购置一架攻城器械','在鸦冠城的“军务”置办冲车或云梯。冲车破门，云梯上墙。','ravenhold/军务',button('build-ram')+', '+button('build-ladder'),(s,e)=>e?.type==='act'&&['build-ram','build-ladder'].includes(e.id)),
-    task('take','攻破城防并夺取内堡','前往西风关，在“军务”围攻城池。开战后推进冲车或架设云梯，打通后下令“突入内堡”。','westgate/军务',button('conquer')+', [data-siege="storm"]:not(:disabled)',(s,e)=>siegeResult(s,e,false)&&e.result.report?.siege?.keepTaken),
-    task('claim','查看失地一方的态度','在“领地名册 → 势力外交”查看灰杉家族的好感变化和收复令。','diplomacy',command('diplomacy'),(s,e)=>e?.type==='diplomacy'&&s.sites.westgate.faction===walen)
+  lesson('siege','突破西风关','castle','ravenhold','围城教习','辎重队已在鸦冠城等候。西风关驻有十四名守军，步兵无法徒手越墙，须先备齐器械打开城防。',[
+    task('engine','购置一架攻城器械','在鸦冠城“军务”置办一架冲车或云梯。冲车用于撞破城门，云梯用于夺取墙头。','ravenhold/军务',button('build-ram')+', '+button('build-ladder'),(s,e)=>e?.type==='act'&&['build-ram','build-ladder'].includes(e.id)),
+    task('take','攻破城防并夺取内堡','率队前往西风关，在“军务”选择“围攻城池”。开战后先推进冲车或架设云梯，通道打开后再下令“突入内堡”夺旗。','westgate/军务',button('conquer')+', [data-siege="storm"]:not(:disabled)',(s,e)=>siegeResult(s,e,false)&&e.result.report?.siege?.keepTaken),
+    task('claim','查看失地一方的态度','打开“领地名册 → 势力外交”，查看灰杉家族的好感骤降与收复军动向。','diplomacy',command('diplomacy'),(s,e)=>e?.type==='diplomacy'&&s.sites.westgate.faction===walen)
   ]),
-  lesson('defense','守住夺下的关隘','shield','westgate','西风关守备官','你已驻守西风关。灰杉家族正在邻境集兵，准备好守军，等他们来到城下。',[
-    task('reinforce','留下四名随从驻防','在西风关“军务”中选择“留下四人驻防”。这些士兵将加入守城军。','westgate/军务',button('reinforce'),(s,e)=>e?.type==='act'&&e.id==='reinforce'&&e.site==='westgate'),
-    task('column','等候收复军出动','关闭名册，在地图上继续时间。次日会发出收复令，来军可以在势力外交中追踪。本课留在西风关。','clock','#pause, #speed',s=>s.npcs.some(n=>n.reclaim&&n.target==='westgate')),
-    task('repulse','在西风关亲自击退反攻','留在关内并继续时间。收复军抵达后选择亲自迎战，守住城门或城墙，突破后回防内堡。','guard',command('fight:reclaim-westgate')+', [data-siege="gate"], [data-siege="keep"]',(s,e)=>siegeResult(s,e,true))
+  lesson('defense','守住夺下的关隘','shield','westgate','西风关关防教习','你已入主西风关。灰杉家族正在邻境集结收复军，先充实守军，再静待敌军兵临城下。',[
+    task('reinforce','留下四名随从驻防','在西风关“军务”选择“留下四人驻防”，将这些士兵编入城中守军。','westgate/军务',button('reinforce'),(s,e)=>e?.type==='act'&&e.id==='reinforce'&&e.site==='westgate'),
+    task('column','等候收复军出动','关闭名册并继续推进时间（按空格或右下角按钮）。次日灰杉家族将发出收复令，可在“势力外交”追踪敌军。本课请留在关内。','clock','#pause, #speed',s=>s.npcs.some(n=>n.reclaim&&n.target==='westgate')),
+    task('repulse','在西风关亲自击退反攻','留在关内继续推进时间。收复军抵达后选择亲自迎战，灵活调度守门、守墙，城防若破则回防内堡守住军旗。','guard',command('fight:reclaim-westgate')+', [data-siege="gate"], [data-siege="keep"]',(s,e)=>siegeResult(s,e,true))
   ]),
-  lesson('voyage','第一次跨港贸易','port','saltport','领航员埃尔莎','潮汐港的码头有一艘为你准备的商船。把一批织布运往北灯港，完成第一笔海贸。',[
-    task('cargo','在潮汐港买入织布','在潮汐港“市集”买入 5 份织布。在目的港出售前，这批货会随队携带。','saltport/市集',button('buy-cloth'),(s,e)=>e?.type==='act'&&e.id==='buy-cloth'&&e.site==='saltport'),
-    task('embark','领取商船并登船','在“东境航海”选择“领取首艘商船并登船”。海图上可以查看港口与礁群。','harbor',command('seaEmbark'),s=>s.sea.aboard&&s.sea.claimed),
-    task('land','驶到北灯港并下船','在沿岸海图选择“驶向北灯港”。到泊位后选择“下船进港”，船队会停在这里。','crossing',command('seaGo:northhaven')+', '+command('seaDock')+', '+button('dock'),s=>held(s,'embark')&&inPort(s,'northhaven')),
-    task('sell','在北灯港出售织布','从北灯港“市集”售出 5 份织布，收下当地市价的货款。','northhaven/市集',button('sell-cloth'),(s,e)=>e?.type==='act'&&e.id==='sell-cloth'&&e.site==='northhaven'&&inPort(s,'northhaven'))
+  lesson('voyage','第一次跨港贸易','port','saltport','领航员埃尔莎','潮汐港码头已为你备好首艘圆帆商船“晨潮号”。运一批织布北上北灯港，完成第一笔跨港海贸。',[
+    task('cargo','在潮汐港买入织布','在潮汐港“市集”买入 5 份织布。在目的港卖出前，货物会随队携带。','saltport/市集',button('buy-cloth'),(s,e)=>e?.type==='act'&&e.id==='buy-cloth'&&e.site==='saltport'),
+    task('embark','领取商船并登船','打开“东境航海”，选择“领取首艘商船并登船”。海图上标明了三座港口、岛屿与暗礁。','harbor',command('seaEmbark'),s=>s.sea.aboard&&s.sea.claimed),
+    task('land','驶到北灯港并下船','在“沿岸海图”选择“驶向北灯港”，抵近泊位后点选“下船进港”，船队会停泊于此。','crossing',command('seaGo:northhaven')+', '+command('seaDock')+', '+button('dock'),s=>held(s,'embark')&&inPort(s,'northhaven')),
+    task('sell','在北灯港出售织布','打开北灯港“市集”售出 5 份织布，赚取跨港差价。','northhaven/市集',button('sell-cloth'),(s,e)=>e?.type==='act'&&e.id==='sell-cloth'&&e.site==='northhaven'&&inPort(s,'northhaven'))
   ]),
-  lesson('naval','指挥护航舰队','port','saltport','潮汐港水师教习','黑鳍掠夺船团在港外游荡。用拨给船坞的银币购置战舰，指挥僚舰打一次海战。',[
-    task('warship','购置长桨战舰或重帆舰','在“东境航海 → 船队与船坞”购买长桨战舰或楼式重帆舰。晨潮号会随新舰一同编入船队。','shipyard',command('seaBuy:galley')+', '+command('seaBuy:carrack'),s=>s.sea.ships.some(h=>h.kind==='galley'||h.kind==='carrack')),
-    task('sail','率舰队出港','从船坞登船。可以通过海上船讯选择目标，追截附近的船队。','harbor',command('seaEmbark'),s=>s.sea.aboard),
-    task('naval','发出旗语并打赢海战','在船讯中追截黑鳍掠夺船团，接近后迎战。开战前向僚舰发出旗语，再“升帆交战”。旗舰也能亲自掌舵和齐射。','pirate',command('seaPursue:blackfin')+', '+command('seaFight:blackfin')+', .nv-battle [data-signal="advance"], .nv-battle [data-commit]',(s,e)=>atSeaBattle(e)&&e.result.orders>0)
+  lesson('naval','指挥护航舰队','port','saltport','潮汐港水师教习','黑鳍掠夺船团正在港外游弋。用拨给船坞的银币添置战舰，率护航船队打赢一场海战。',[
+    task('warship','购置长桨战舰或重帆舰','打开“东境航海 → 船队与船坞”，购买长桨战舰或楼式重帆舰，与“晨潮号”编成护航船队。','shipyard',command('seaBuy:galley')+', '+command('seaBuy:carrack'),s=>s.sea.ships.some(h=>h.kind==='galley'||h.kind==='carrack')),
+    task('sail','率舰队出港','在船坞点击登船出海。航行时可在“海上船讯”中查看各支船队动向并展开追截。','harbor',command('seaEmbark'),s=>s.sea.aboard),
+    task('naval','发出旗语并打赢海战','在“海上船讯”中追截黑鳍掠夺船团并迎战。开战前先选择“旗舰信号”向僚舰发令，再点“升帆交战”；交战中亦可亲自掌舵与齐射。','pirate',command('seaPursue:blackfin')+', '+command('seaFight:blackfin')+', .nv-battle [data-signal="advance"], .nv-battle [data-commit]',(s,e)=>atSeaBattle(e)&&e.result.orders>0)
   ]),
-  lesson('crown','带王冠回家','crown','frostwatch','王印保管人鲁娜','你带着两枚盟印抵达霜峭堡。北境领主愿意谈判，鸦冠城的诸侯正等着消息。',[
-    task('crown','在霜峭堡取得王冠','与鲁娜谈主线。花 95 银币赎回王冠即可保全守军，也可凭实力选择别的办法。','frostwatch/人物','[data-talk-person="runa"], '+reply('main')+', '+reply('act-pact'),s=>s.stage>=6),
-    task('return','将王冠带回鸦冠城','点选鸦冠城，率队返回。手记会标出最后一位要会见的人。','ravenhold/人物',button('travel'),s=>s.stage>=6&&at(s,'ravenhold')),
-    task('coronation','在鸦冠厅接受加冕','与伊索尔德谈主线，选择举行加冕典礼。典礼结束后可以回正式战役，亲自选择一条通往王冠的路。','ravenhold/人物',crownActor+', '+reply('main')+', '+reply('act-crown'),s=>s.won)
+  lesson('crown','带王冠回家','crown','frostwatch','王印保管人鲁娜','你携两枚盟印抵达霜峭堡。北境领主愿意坐下来谈判，鸦冠厅的诸侯正静候佳音。',[
+    task('crown','在霜峭堡取得王冠','在霜峭堡“人物”中找鲁娜商议主线。支付 95 银币即可赎还王冠并保全守军，也可凭实力强攻夺堡。','frostwatch/人物','[data-talk-person="runa"], '+reply('main')+', '+reply('act-pact'),s=>s.stage>=6),
+    task('return','将王冠带回鸦冠城','点选鸦冠城并率队南返。打开任务手记可随时确认最后一位要会见的人物。','ravenhold/人物',button('travel'),s=>s.stage>=6&&at(s,'ravenhold')),
+    task('coronation','在鸦冠厅接受加冕','抵达鸦冠城后与摄政官伊索尔德会面，举行加冕典礼。典礼结束后，即可回到正式战役，亲手走出自己的称王之路。','ravenhold/人物',crownActor+', '+reply('main')+', '+reply('act-crown'),s=>s.won)
   ])
 ];
 const byId=new Map(LESSONS.map(l=>[l.id,l]));

@@ -26,8 +26,8 @@ export function recruitDetail(state, kind) {
   if (!Object.hasOwn(ARMS,kind)) return '未知的兵种。';
   const unit = ARMS[kind], reason = recruitmentReason(state);
   if (reason) return reason;
-  if (state.sites[state.player.at].garrison < unit.batch) return '当地可供招募的兵员不足。';
-  if (state.player.silver < unit.price) return '银币不足。';
+  if (state.sites[state.player.at].garrison < unit.batch) return '当地可供招募的驻军不足 '+unit.batch+' 人。';
+  if (state.player.silver < unit.price) return '尚缺 '+(unit.price-state.player.silver)+' 银币（需 '+unit.price+' 银币）。';
   return '';
 }
 
