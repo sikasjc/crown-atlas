@@ -18,18 +18,31 @@ export function createTerrain(THREE,scene,sites,roads) {
   geometry.computeBoundingSphere();
   const material=new THREE.MeshBasicMaterial({map:texture});
   // The blue-green waterways retain their chart ink when snow covers the warmer land pigments.
-  const snow={value:0};
+  const snow={value:0},clock={value:0},gloom={value:0};
   material.onBeforeCompile=shader=>{
-    shader.uniforms.atlasSnow=snow;
+    shader.uniforms.atlasSnow=snow;shader.uniforms.atlasTime=clock;shader.uniforms.atlasGloom=gloom;
     shader.vertexShader='attribute float scarp;\nvarying vec2 atlasRock;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\natlasRock = vec2(position.y, scarp);');
-    shader.fragmentShader='uniform float atlasSnow;\nvarying vec2 atlasRock;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.fragmentShader='uniform float atlasSnow;\nuniform float atlasTime;\nuniform float atlasGloom;\nvarying vec2 atlasRock;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       float strata = .5 + .5*cos(atlasRock.x*6.9 + .52*sin(vMapUv.x*321.0 + vMapUv.y*217.0));
       diffuseColor.rgb *= mix(vec3(1.), vec3(.55,.49,.47), atlasRock.y*(.47 + .45*strata));
       float landInk = smoothstep(-0.015, 0.07, sampledDiffuseColor.r - sampledDiffuseColor.b);
       float wash = sin(vMapUv.x*213.0 + sin(vMapUv.y*88.0)) * sin(vMapUv.y*173.0);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.87,.87,.79), atlasSnow * landInk * (.57 + wash*.14));
+      // Chart-ink wavelets drift down the river and across the sea; they never touch the land pigments.
+      vec2 league = vMapUv * vec2(${(extent.east-extent.west).toFixed(1)}, ${(extent.south-extent.north).toFixed(1)});
+      float water = 1. - landInk;
+      float swell = sin(league.y*2.3 + sin(league.x*.62 + atlasTime*.42)*1.7 + atlasTime*1.05);
+      float broken = sin(league.x*1.37 - atlasTime*.31 + sin(league.y*.83)*2.1);
+      float crest = smoothstep(.9, 1., swell) * smoothstep(.15, .85, broken);
+      float trough = smoothstep(.9, 1., -swell) * smoothstep(.15, .85, -broken);
+      diffuseColor.rgb += water * (crest*.085 - trough*.05);
+      // Slow cloud shadows cross the whole chart and thicken under heavy weather.
+      vec2 sky = league*.021 + vec2(atlasTime*.011, atlasTime*.006);
+      float cloud = sin(sky.x*3.1 + sin(sky.y*2.3)*1.6) * sin(sky.y*2.7 + sin(sky.x*1.9 + 1.3)*1.4);
+      cloud += .5*sin(sky.x*6.3 + 2.1)*sin(sky.y*5.4 + sin(sky.x*4.)*.8);
+      diffuseColor.rgb *= 1. - smoothstep(.25, 1.1, cloud) * (.07 + .09*atlasGloom);
     `);
   };
   const ground=new THREE.Mesh(geometry,material);
@@ -39,14 +52,16 @@ export function createTerrain(THREE,scene,sites,roads) {
   scene.add(group);
   let lastSeason='春季',lastWeather='晴天';
   const shade=new THREE.Color(),light=new THREE.Color();
-  function update(season='春季',weather='晴天') {
+  function update(season='春季',weather='晴天',time=0) {
+    clock.value=time;
+    changeSeason.sway(time,weather==='雷电'||weather==='暴雨'?1:weather==='晴天'?.3:.55);
     if(season===lastSeason && weather===lastWeather)return;
     if(season!==lastSeason)changeSeason(season);
     const colors={'春季':'#ffffff','夏季':'#f7ffed','秋季':'#ffead2','冬季':'#ffffff'};
     shade.set(colors[season]||'#ffffff');
     light.set(weather==='晴天'?'#ffffff':weather==='雷电'?'#ccd4dd':weather==='暴雨'?'#d5dee1':'#e9e9e4');
     material.color.copy(shade).multiply(light);
-    snow.value=season==='冬季'?1:0;
+    snow.value=season==='冬季'?1:0;gloom.value=weather==='晴天'?0:weather==='阴天'||weather==='细雨'?.6:1;
     lastSeason=season;lastWeather=weather;
   }
   return {ground,update};

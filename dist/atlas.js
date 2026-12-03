@@ -1,6 +1,6 @@
 import {RESIDENTS,residentsAt,MAIN_SPEAKERS} from './residents.js';
 import {objective} from './personal-quests.js';
-import {createResidentModel} from './resident-art.js';
+import {createResidentModel,createResidentProp} from './resident-art.js';
 import { createTerrain, heightAt } from './terrain.js';
 import { updateSettlementModel, createParty, shadow } from './models.js';
 import { SITES, ROADS } from './simulation.js';
@@ -8,6 +8,7 @@ import { icon } from './art.js';
 import { PORTS, fleetFaction } from './maritime.js';
 import { createShip, animateShip, setShipTheme } from './naval-art.js';
 import { createMapView } from './map-view.js';
+import { createMapLife } from './map-life.js';
 import { settlementInfo } from './settlement-economy.js';
 import { factionThemes, independentTheme } from './faction-themes.js';
 export { factionColors } from './faction-themes.js';
@@ -36,6 +37,7 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
   scene.add(sun);
 
   const terrain = createTerrain(T,scene,SITES,ROADS);
+  const life=createMapLife(T,scene,SITES.filter(site=>site.type==='port'));
   const siteModels = new Map(), units = new Map(), labels = new Map(), towns=[];
   for (const site of SITES) {
     const model = new T.Group();
@@ -67,7 +69,9 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
       const x=site.x+side*(site.type==='capital'?5.1:3.6),z=site.z+(site.type==='capital'?4.0:2.7);
       model.position.set(x,heightAt(x,z),z);model.rotation.y=side*-.48;model.scale.setScalar(1.08);
       shadow(T,model,.46,.40,0);
-      Object.assign(model.userData,{yaw:side*-.48,turn:side*-.48,beat:residents.size*1.9,body:model.children[0],greet:0});
+      const prop=createResidentProp(T,RESIDENTS[id]),px=x+side*1.25,pz=z+.35;
+      prop.position.set(px,heightAt(px,pz),pz);prop.rotation.y=side*-.3;prop.scale.setScalar(1.08);scene.add(prop);
+      Object.assign(model.userData,{yaw:side*-.48,turn:side*-.48,beat:residents.size*1.9,body:model.children[0],greet:0,hail:0,met:false});
       model.userData.partyId='resident-'+id;residents.set(id,model);scene.add(model);
     });
   }
@@ -257,7 +261,7 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
     const m=obj.userData,size=obj.scale.x,step=m.seen?Math.hypot(x-obj.position.x,z-obj.position.z):0;
     const marching=dt>0&&step>1e-4&&step<4;
     m.pace=(m.pace||0)+((marching?1:0)-(m.pace||0))*Math.min(1,dt*6);
-    if(marching)m.stride=(m.stride||0)+Math.min(step/size*2.7,dt*15);
+    if(marching)m.stride=(m.stride||0)+Math.min(step/size*3.9,dt*13);
     obj.position.set(x,heightAt(x,z),z);
     obj.rotation.y=m.seen&&dt>0&&step<4?turnTo(obj.rotation.y,person.heading||0,Math.min(1,dt*9)):person.heading||0;
     m.seen=true;
@@ -344,7 +348,9 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
     }
     if(follow && (Math.abs(lastFollowX-p.x)>.07||Math.abs(lastFollowZ-p.z)>.07)) center(p.x,p.z);
     terrain.update?.(state.season,state.weather,elapsed);
+    life.update(elapsed,state.weather);
     let measure=false;
+    const wind={'晴天':.12,'阴天':.3,'细雨':.45,'暴雨':.85,'雷电':1}[state.weather]??.2;
     for(const town of towns){
       const {site,label,model}=town,market=state.sites[site.id];
       if(updateSettlementModel(T,model,site,market)){
@@ -356,6 +362,7 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
         label.querySelector('.settlement-rank').textContent=info.title+' '+['','Ⅰ','Ⅱ','Ⅲ'][info.level];
         label.title=label.ariaLabel=site.name+'，'+market.faction+'，'+info.title+'，'+info.level+' 级';
       }
+      model.children[0].userData.animate?.(elapsed+site.x,wind);
       const offset=site.type==='capital'?5.4:site.type==='village'&&market.level===3?4.8:site.type==='fort'?4.1:3.25;
       const front=view.facing(0,offset);
       location.set(site.x+front.x,heightAt(site.x,site.z),site.z+front.z).project(camera);
@@ -376,6 +383,12 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
       const aim=meeting?Math.atan2(playerLand.position.x-pos.x,playerLand.position.z-pos.z):m.yaw;
       m.turn=turnTo(m.turn,aim,Math.min(1,dt*3.5));
       m.greet+=((meeting?1:0)-m.greet)*Math.min(1,dt*3);
+      // A hand goes up for a few seconds when the lord rides in, then settles into small gestures.
+      if(meeting&&!m.met)m.hail=3.4;
+      m.met=!!meeting;m.hail=Math.max(0,m.hail-dt);
+      const raise=Math.min(1,m.hail*1.6)*Math.min(1,(3.4-m.hail)*3);
+      m.arm.rotation.x=-1.75*raise+Math.sin(elapsed*.9+m.beat)*.05*(1-raise)-m.greet*.12*(1-raise)*Math.max(0,Math.sin(elapsed*.8+m.beat));
+      m.arm.rotation.z=raise*(.35+Math.sin(elapsed*9)*.28);
       const breath=1+Math.sin(elapsed*1.55+m.beat)*.011;
       m.body.scale.y=breath;m.head.position.y=1.737*breath;
       model.rotation.set(Math.sin(elapsed*.5+m.beat)*.012+m.greet*.05*Math.max(0,Math.sin(elapsed*1.1+m.beat)),m.turn,Math.sin(elapsed*.74+m.beat)*.022);

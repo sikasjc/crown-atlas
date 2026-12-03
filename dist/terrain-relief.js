@@ -188,18 +188,25 @@ function addForests(THREE,group,sites,nearRoad,peaks,castShadow) {
   const mat=new THREE.MeshBasicMaterial({map:sheets.get('春季'),side:THREE.DoubleSide,alphaTest:.37,vertexColors:true});
   geom.setAttribute('treeOrigin',new THREE.Float32BufferAttribute(origins,3));
   // Turn the illustrated canopies toward the camera without moving their roots on the map.
+  const breeze={value:new THREE.Vector2()};
   mat.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute vec3 treeOrigin;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
+    shader.uniforms.atlasBreeze=breeze;
+    shader.vertexShader='attribute vec3 treeOrigin;\nuniform vec2 atlasBreeze;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
       vec3 right = vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
       vec3 up = vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]);
-      vec3 transformed = treeOrigin + right * (position.x-treeOrigin.x) + up * (position.y-treeOrigin.y) / 0.75;
+      float crown = (position.y-treeOrigin.y) / 0.75;
+      // Gusts travel across the woods, so neighbouring crowns lean a moment apart.
+      float gust = sin(atlasBreeze.x*1.3 + treeOrigin.x*.31 + treeOrigin.z*.23) + .45*sin(atlasBreeze.x*2.9 + treeOrigin.x*1.7 - treeOrigin.z*1.3);
+      vec3 transformed = treeOrigin + right * (position.x-treeOrigin.x + gust*crown*atlasBreeze.y) + up * crown;
     `);
   };
   group.add(new THREE.Mesh(geom,mat));
-  return season=>{
+  const changeSeason=season=>{
     if(!sheets.has(season))sheets.set(season,foliageSheet(THREE,season));
     mat.map=sheets.get(season);
   };
+  changeSeason.sway=(time,wind)=>breeze.value.set(time,.018+.05*wind);
+  return changeSeason;
 }
 
 export function addRelief(THREE,group,sites,routes,texture) {

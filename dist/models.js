@@ -23,6 +23,8 @@ class Painter {
     this.inks = [];
     this.swatches = new Map();
     this.pose = {x:0,y:0,z:0,r:0,s:1};
+    // Moving details are noted while painting and attached after the still parts are baked.
+    this.flags = [];this.sails = [];this.chimneys = [];
   }
   point([x,y,z]) {
     const p = this.pose, c = Math.cos(p.r), s = Math.sin(p.r);
@@ -148,14 +150,7 @@ function arch(p,x,y,z,w,h,color,trim=false){
 function banner(p,x,y,z,size,cloth=P.red) {
   p.drum(x,y,z,.048*size,.04*size,1.6*size,6,P.gold);
   p.oval(x,y+1.62*size,z,.09*size,.12*size,.09*size,P.gold,6);
-  p.at(x,y+1.48*size,z,-.12,size,()=>{
-    const a=[0,0,0],b=[.54,.06,.08],c=[1.17,-.02,.02],d=[.8,-.19,.025],e=[1.1,-.36,.015],f=[.53,-.31,.08],g=[0,-.39,0];
-    p.face([a,b,f,g],cloth,.98);
-    p.face([b,c,d,f],cloth,.84);
-    p.face([d,e,f],cloth,.88);
-    p.line(a,b,P.gold);p.line(b,c,P.gold);
-    p.face([[.2,-.15,.035],[.30,-.05,.052],[.40,-.15,.065],[.30,-.25,.051]],P.gold,1.1);
-  });
+  p.flags.push({at:p.point([x,y+1.48*size,z]),turn:p.pose.r-.12,size:size*p.pose.s,cloth:p.color(cloth),trim:p.color(P.gold)});
 }
 function gable(p,w,d,wallHeight,pitch,color) {
   const e=.16,a=-w/2-e,b=w/2+e,n=-d/2-e,s=d/2+e,t=wallHeight+pitch;
@@ -180,6 +175,8 @@ function cottage(p,x,z,angle,scale,color=P.clay,long=false) {
     p.box(0,.23,0,w,h-.23,d,P.plaster);
     gable(p,w,d,h,.83,color);
     p.box(-.4,h+.20,-.40,.19,.69,.22,P.trim,true);
+    p.box(-.4,h+.87,-.40,.25,.06,.28,P.beam);
+    if(long||scale>.85)p.chimneys.push({at:p.point([-.4,h+.95,-.40]),size:scale*p.pose.s});
     for(const xx of [-.64,0,.64]) p.box(xx,.22,d/2+.015,.09,.95,.04,P.wood);
     p.box(.34,.21,d/2+.038,.32,.65,.025,P.wood);
     p.box(-.32,.55,d/2+.039,.23,.33,.03,P.dark);
@@ -321,17 +318,51 @@ function mill(p,x,z){
     p.drum(0,0,0,.98,.77,2.78,8,P.plaster,{ring:true});
     p.drum(0,2.68,0,1.0,.03,1.32,8,P.clay,{ring:true});
     arch(p,0,.08,.87,.51,1.02,P.wood,true);
-    const cy=2.60,cz=.93;
-    for(let i=0;i<4;i++){
-      const a=Math.PI/5+Math.PI*i/2, c=Math.cos(a),s=Math.sin(a);
-      const pt=(r,w)=>[c*r-s*w,cy+s*r+c*w,cz+.015*w];
-      p.face([pt(.46,.01),pt(1.91,.01),pt(1.91,.37),pt(.46,.21)],'#eed6a5');
-      for(const r of [.48,.88,1.31,1.74]) p.line(pt(r,.0),pt(r,.27),P.wood);
-      p.line(pt(.03,0),pt(2.01,0),P.beam);
-      p.line(pt(.46,.21),pt(1.91,.37),P.wood);
-    }
-    p.oval(0,cy,cz+.03,.17,.17,.14,P.beam);
+    p.oval(0,2.60,.96,.17,.17,.14,P.beam);
+    p.sails.push({at:p.point([0,2.60,.93]),turn:p.pose.r,size:p.pose.s});
   });
+}
+function millSails(T,paints){
+  const p=new Painter(T,paints);
+  for(let i=0;i<4;i++){
+    const a=Math.PI/5+Math.PI*i/2, c=Math.cos(a),s=Math.sin(a);
+    const pt=(r,w)=>[c*r-s*w,s*r+c*w,.015*w];
+    p.face([pt(.46,.01),pt(1.91,.01),pt(1.91,.37),pt(.46,.21)],'#eed6a5');
+    for(const r of [.48,.88,1.31,1.74]) p.line(pt(r,.0),pt(r,.27),P.wood);
+    p.line(pt(.03,0),pt(2.01,0),P.beam);
+    p.line(pt(.46,.21),pt(1.91,.37),P.wood);
+  }
+  return p.finish('');
+}
+// Flags, mill sails and hearth smoke give a settlement its own weather.
+function enliven(T,group,p){
+  const moves=[];
+  for(const {at,turn,size,cloth,trim} of p.flags){
+    const mesh=flag(T,cloth,trim,size*.92),lag=at[0]*1.7+at[2];
+    mesh.position.set(...at);mesh.rotation.y=turn-Math.PI/2;group.add(mesh);
+    moves.push((time,wind)=>mesh.userData.wave(time+lag,.42+.5*wind));
+  }
+  for(const {at,turn,size} of p.sails){
+    const hub=new T.Group(),rotor=millSails(T,p.paints);
+    hub.position.set(...at);hub.rotation.y=turn;hub.scale.setScalar(size);hub.add(rotor);group.add(hub);
+    moves.push((time,wind)=>{rotor.rotation.z=-time*(.5+.9*wind);});
+  }
+  if(p.chimneys.length){
+    const shape=new T.SphereGeometry(1,6,4),ash=new T.MeshBasicMaterial({color:0xe9e2d0,transparent:true,opacity:.6,depthWrite:false});
+    p.chimneys.slice(0,4).forEach(({at,size},n)=>{
+      for(let i=0;i<4;i++){
+        const puff=new T.Mesh(shape,ash);
+        puff.scale.setScalar(0);group.add(puff);
+        moves.push((time,wind)=>{
+          const k=(time*.19+i/4+n*.37)%1,r=size*(.10+.30*k)*Math.min(1,k*7)*Math.min(1,(1-k)*2.6);
+          puff.scale.setScalar(r);
+          puff.position.set(at[0]+k*k*(1.1+2.6*wind)+Math.sin(time*.8+i*2.1)*.07,at[1]+k*(1.9-.8*wind)*size,at[2]+k*.3);
+        });
+      }
+    });
+  }
+  group.userData.animate=(time,wind=0)=>{for(const move of moves)move(time,wind);};
+  group.userData.animate(0,0);
 }
 function manor(p){
   courtyard(p,4.95,3.35);
@@ -589,6 +620,7 @@ export function createSettlement(THREE,site,market=site) {
   const group=p.finish(site.name || site.id);
   const w=site.type==='capital'?8.4:level===3?6.4:5.0;
   shadow(THREE,group,w,w*.70,.46);
+  enliven(THREE,group,p);
   return group;
 }
 
@@ -636,7 +668,7 @@ function flag(T,cloth,trim,size){
   geometry.setIndex(index);
   const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
   mesh.frustumCulled=false;
-  const base=new T.Color(cloth),hoist=new T.Color(trim),length=1.18*size,height=.44*size;
+  const base=new T.Color(cloth).clone(),hoist=new T.Color(trim).clone(),length=1.18*size,height=.44*size;
   mesh.userData.wave=(time,pace)=>{
     const speed=3.6+pace*4.4,reach=1-.14*(1-pace);
     for(let i=0;i<=n;i++){
@@ -687,28 +719,60 @@ function horse(T,paints,{coat,mane,cloth,seed=0}){
   const tail=part(T,paints,[0,1.24,-.76],p=>{
     p.oval(0,.90,-.74,.095,.40,.16,mane);p.oval(0,.60,-.80,.07,.22,.11,mane,6);
   });
+  // Each leg is a shoulder or hip, a knee or hock, and a fetlock, so the hoof can fold up as it swings.
   const legs=[];
-  for(const side of [-1,1])for(const z of [-.50,.43]){
-    const x=side*.185,knee=z+.12*side;
-    const leg=part(T,paints,[x,.90,knee],p=>{
-      p.drum(x,.42,knee,.069,.09,.48,6,coat);
-      p.oval(x,.27,knee,.061,.25,.061,coat,6);
-      p.oval(x,.085,knee+.02,.085,.08,.115,mane,6);
+  for(const side of [-1,1])for(const fore of [false,true]){
+    const x=side*.185,z=(fore?.45:-.44)+.05*side,bend=fore?0:-.10,hip=fore?.92:.96,joint=fore?.50:.54;
+    const upper=part(T,paints,[x,hip,z],p=>{
+      if(fore){
+        p.oval(x,.80,z,.088,.19,.105,coat,6);
+        p.drum(x,joint,z,.058,.074,.26,6,coat);
+        p.oval(x,joint,z+.012,.066,.072,.07,coat,6);
+      }else{
+        p.oval(x,.86,z-.01,.115,.20,.16,coat,6);
+        p.oval(x,.68,z-.06,.078,.17,.10,coat,6);
+        p.oval(x,joint,z+bend,.064,.075,.075,coat,6);
+      }
     });
-    legs.push(leg);
+    const lower=part(T,paints,[x,joint,z+bend],p=>{
+      p.drum(x,.17,z+bend,.046,.055,joint-.17,6,coat);
+      p.oval(x,.17,z+bend+.005,.054,.058,.062,coat,6);
+    });
+    const hoof=part(T,paints,[x,.16,z+bend],p=>{
+      p.drum(x,0,z+bend+.03,.082,.058,.13,6,mane);
+      p.oval(x,.135,z+bend-.035,.045,.04,.05,mane,5);
+    });
+    join(lower,hoof);join(upper,lower);
+    legs.push({upper,lower,hoof,fore,lag:fore===(side>0)?0:Math.PI});
   }
-  join(trunk,neck,tail,...legs);
-  const rest=legs.map(leg=>leg.position.y);
+  join(trunk,neck,tail,...legs.map(leg=>leg.upper));
+  const swing=.46,reach=.9;
   function pose(time,pace,phase){
-    legs.forEach((leg,i)=>{
-      const a=phase+(i===0||i===3?0:Math.PI);
-      leg.rotation.x=Math.sin(a)*.66*pace;
-      leg.position.y=rest[i]+Math.max(0,Math.cos(a))*.07*pace;
-    });
     // A standing horse shifts its weight, lowers its head now and then and flicks its tail.
     const calm=1-pace,graze=Math.pow(.5+.5*Math.sin(time*.37+seed*2.1),10);
-    trunk.position.y=1.03+Math.abs(Math.sin(phase))*.055*pace+Math.sin(time*1.7+seed)*.007*calm;
-    trunk.rotation.x=Math.sin(phase*2)*.028*pace;
+    const paw=calm*Math.pow(.5+.5*Math.sin(time*.29+seed*4.3),16)*(.5+.5*Math.sin(time*5.2));
+    legs.forEach(({upper,lower,hoof,fore,lag},i)=>{
+      // Stance carries the hoof back under the body. In the swing half it lifts, folds and reaches forward.
+      const a=phase+lag,lift=Math.pow(Math.max(0,-Math.sin(a)),.8)*pace,stride=-swing*Math.cos(a)*pace;
+      if(fore){
+        const scrape=i===3?paw:0;
+        upper.rotation.x=stride-.30*lift-.42*scrape;
+        lower.rotation.x=1.25*lift+.95*scrape;
+        hoof.rotation.x=.75*lift+.5*scrape;
+      }else{
+        const cocked=i===0?calm*.5*(.5+.5*Math.sin(time*.21+seed)):0;
+        upper.rotation.x=stride+.52*lift+.16*cocked;
+        lower.rotation.x=-.62*lift-.34*cocked;
+        hoof.rotation.x=.85*lift+.55*cocked;
+      }
+      // A planted hoof lies flat on the ground whatever the angle of the leg above it.
+      const planted=1-Math.min(1,lift*3);
+      hoof.rotation.x-=(upper.rotation.x+lower.rotation.x)*planted;
+    });
+    // The body sinks as the supporting pair spreads and rises again over the vertical leg.
+    trunk.position.y=1.03-reach*(1-Math.cos(swing*Math.cos(phase)))*pace+Math.sin(time*1.7+seed)*.007*calm;
+    trunk.rotation.x=Math.sin(phase*2)*.022*pace;
+    trunk.rotation.z=Math.sin(phase)*.018*pace;
     neck.rotation.x=Math.sin(phase*2+.7)*.07*pace+calm*(graze*.42+Math.sin(time*.9+seed)*.03);
     neck.rotation.y=calm*Math.sin(time*.53+seed*3)*.10;
     tail.rotation.x=.42*pace+Math.sin(phase*2)*.06*pace;
@@ -776,7 +840,7 @@ function mounted(T,paints,style){
   function pose(time,pace,phase){
     steed.pose(time,pace,phase);
     body.rotation.x=.09*pace+Math.sin(phase*2+1.1)*.035*pace;
-    body.position.y=.42+Math.abs(Math.sin(phase+.5))*.03*pace;
+    body.position.y=.42+Math.abs(Math.cos(phase))*.035*pace;
     body.rotation.y=(1-pace)*Math.sin(time*.45+seed*1.7)*.16;
     cape.rotation.x=pace*(.30+Math.sin(time*7.3+seed)*.09)+Math.sin(time*1.9+seed)*.035;
     cloth?.userData.wave(time+seed,pace);
@@ -791,14 +855,8 @@ function footman(T,paints,{tunic,helm='#8f989c',weapon='spear',shield=false,seed
     p.oval(0,1.20,.01,.115,.15,.115,'#d1ac82',8);
     if(helm){p.drum(0,1.24,0,.135,.115,.10,8,helm);p.drum(0,1.34,0,.115,.005,.09,8,helm);}
     else{p.oval(0,1.30,-.01,.15,.07,.15,'#8a6f4a');p.drum(0,1.27,0,.21,.20,.025,8,'#8a6f4a');}
-    for(const side of [-1,1]){
-      p.oval(side*.20,.84,.03,.065,.20,.075,tunic,6);
-      p.oval(side*.21,.64,.09,.05,.05,.055,'#d1ac82',6);
-    }
-    if(shield)p.at(-.25,.80,.07,-.5,.62,()=>{
-      const v=[[-.18,.24,.03],[.18,.24,.03],[.18,-.06,.07],[0,-.28,.08],[-.18,-.06,.07]];
-      p.face(v,tunic,1.08);p.loop(v,P.gold);
-    });
+    p.oval(.20,.84,.03,.065,.20,.075,tunic,6);
+    p.oval(.21,.64,.09,.05,.05,.055,'#d1ac82',6);
     if(weapon==='spear'){
       p.drum(.22,.10,.10,.022,.02,1.72,5,P.wood);
       p.drum(.22,1.82,.10,.045,.004,.22,5,'#aab1b3');
@@ -810,18 +868,38 @@ function footman(T,paints,{tunic,helm='#8f989c',weapon='spear',shield=false,seed
       p.drum(.22,.06,.10,.024,.02,1.30,5,P.wood);
     }
   });
-  const legs=[-1,1].map(side=>part(T,paints,[side*.085,.54,0],p=>{
-    p.drum(side*.085,.08,0,.06,.075,.46,6,P.wood);
-    p.oval(side*.085,.06,.035,.065,.06,.11,P.beam,6);
-  }));
-  const node=new T.Group();node.add(body,...legs);
+  const arm=part(T,paints,[-.20,1.0,0],p=>{
+    p.oval(-.20,.84,shield?.03:0,.065,.20,.075,tunic,6);
+    p.oval(-.21,.64,shield?.09:.01,.05,.05,.055,'#d1ac82',6);
+    if(shield)p.at(-.25,.80,.07,-.5,.62,()=>{
+      const v=[[-.18,.24,.03],[.18,.24,.03],[.18,-.06,.07],[0,-.28,.08],[-.18,-.06,.07]];
+      p.face(v,tunic,1.08);p.loop(v,P.gold);
+    });
+  });
+  join(body,arm);
+  const legs=[-1,1].map(side=>{
+    const x=side*.085;
+    const thigh=part(T,paints,[x,.56,0],p=>{p.drum(x,.30,0,.066,.078,.26,6,P.wood);p.oval(x,.30,.005,.064,.06,.066,P.wood,6);});
+    const shin=part(T,paints,[x,.30,0],p=>{
+      p.drum(x,.07,0,.056,.062,.23,6,P.wood);
+      p.oval(x,.06,.035,.065,.06,.11,P.beam,6);
+    });
+    join(thigh,shin);
+    return {thigh,shin};
+  });
+  const node=new T.Group();node.add(body,...legs.map(leg=>leg.thigh));
   function pose(time,pace,phase){
-    const step=phase*2+seed;
-    legs[0].rotation.x=Math.sin(step)*.62*pace;legs[1].rotation.x=-Math.sin(step)*.62*pace;
-    body.position.y=.56+Math.abs(Math.cos(step))*.035*pace+Math.sin(time*1.5+seed)*.005;
-    body.rotation.z=Math.sin(step)*.045*pace;
+    const step=phase*1.68+seed;
+    legs.forEach(({thigh,shin},i)=>{
+      const a=step+i*Math.PI,lift=Math.max(0,-Math.sin(a))*pace;
+      thigh.rotation.x=-.5*Math.cos(a)*pace-.34*lift;
+      shin.rotation.x=1.05*lift;
+    });
+    body.position.y=.56-.5*(1-Math.cos(.5*Math.cos(step)))*pace+Math.sin(time*1.5+seed)*.005;
+    body.rotation.z=Math.sin(step)*.04*pace;
     body.rotation.x=.07*pace;
     body.rotation.y=(1-pace)*Math.sin(time*.6+seed*2.3)*.28;
+    arm.rotation.x=shield?Math.cos(step)*.10*pace:Math.cos(step)*.55*pace;
   }
   return {node,pose};
 }
@@ -871,7 +949,7 @@ function wagon(T,paints,covered){
   for(const side of [-1,1])for(const z of [-1.20,-.02])wheels.push(part(T,paints,[side*.55,.45,z],p=>wheel(p,side*.55,z,.40)));
   const node=new T.Group();node.add(bed,...wheels);
   function pose(time,pace,phase){
-    for(const w of wheels)w.rotation.x=phase*1.15;
+    for(const w of wheels)w.rotation.x=phase*.64;
     bed.position.y=.59+Math.sin(phase*3.1)*.016*pace;
     bed.rotation.z=Math.sin(phase*1.7)*.02*pace;
     bed.rotation.x=Math.sin(phase*2.3+1)*.008*pace;
@@ -889,7 +967,8 @@ export function createParty(THREE,kind,theme,job) {
   function add(piece,x=0,z=0,scale=1,lag=0){
     const slot=new T.Group();
     slot.position.set(x,0,z);slot.scale.setScalar(scale);slot.add(piece.node);group.add(slot);
-    poses.push((time,pace,phase)=>piece.pose(time,pace,phase+lag));
+    // Smaller figures take quicker steps to cover the same ground.
+    poses.push((time,pace,phase)=>piece.pose(time,pace,phase/scale+lag));
   }
   let reach=[.62,1.27];
   if(kind==='caravan'){
