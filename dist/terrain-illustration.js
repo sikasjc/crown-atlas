@@ -14,7 +14,7 @@ function makeCanvas(w,h) {
   return canvas;
 }
 
-const scale = 8;
+const scale = 7;
 const width = extent.east-extent.west, depth = extent.south-extent.north;
 const clamp = t => Math.max(0, Math.min(1,t));
 
@@ -449,6 +449,16 @@ export function makeLandTexture(THREE,sites,routes) {
   mapLettering(ctx,-80,-40,'西牧原',1.1,.3,'rgba(90,84,62,.62)');
   mapLettering(ctx,15,90.5,'白盐滩',1,.02,'rgba(96,92,74,.72)');
   mapLettering(ctx,48,77,'橡子林',1,.06,'rgba(74,92,66,.68)');
+  mapLettering(ctx,-105,-110,'界岭',1.4,1.5,'rgba(82,78,54,.72)');
+  mapLettering(ctx,-200,-96,'苍 岭',1.7,.05,'rgba(82,78,54,.6)');
+  mapLettering(ctx,-206,-12,'鹰影湖',1,-.1,'rgba(70,99,93,.77)');
+  mapLettering(ctx,-214,62,'石楠高沼',1.2,.12,'rgba(90,84,62,.64)');
+  mapLettering(ctx,-104,58,'西风海',1.5,1.2,'rgba(65,98,103,.72)');
+  mapLettering(ctx,-30,108,'琥珀海峡',1.4,.03,'rgba(65,98,103,.72)');
+  mapLettering(ctx,-132,150,'蜜 谷',1.1,.2,'rgba(90,84,62,.62)');
+  mapLettering(ctx,-4,186,'琥珀湖',1,-.08,'rgba(70,99,93,.77)');
+  mapLettering(ctx,8,202,'金脊山',1.2,.05,'rgba(82,78,54,.7)');
+  mapLettering(ctx,52,152,'晓望原',1.1,.1,'rgba(90,84,62,.62)');
   const texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
   return texture;

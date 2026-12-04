@@ -1,4 +1,5 @@
 // Ledger pages for the peers: the great houses, a character sheet, a dynasty roll and the player's own council.
+import {kitSection} from './gear-ui.js';
 import {icon} from './art.js';
 import {audienceNeed,audienceBar} from './renown.js';
 import {HOUSES,REALMS,REALM_ORDER,TRAITS,SKILLS,SEATS,PLACES,CANDIDATES} from './nobles.js';
@@ -6,7 +7,8 @@ import {person,alive,ageOf,everyone,kinLabel,opinionOf,opinionLabel,titleOf,wher
   fiefsOf,houseMembers,houseHead,educationOf,interactions,presence,councilView,councilCandidates,courtList,guests,playerHeir,
   crownElection,spouseOf,parentsOf,childrenOf,siblingsOf,realmOf,capitalOf,yearOf,peersAt,COURT_LIMIT} from './nobility.js';
 import {factionThemes} from './faction-themes.js';
-import {capitalName,tierOf,houseBoard,standingOf,seatStyle,headOf,HOUSE_REALMS,BACK_COST} from './houses.js';
+import {capitalName,tierOf,houseBoard,standingOf,seatStyle,headOf,HOUSE_REALMS,BACK_COST,branchesOf,houseLands} from './houses.js';
+import {ladderSection} from './titles-ui.js';
 import {standing} from './diplomacy.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -64,6 +66,8 @@ export function characterPage(s,id){
     html+='<h4>对你的看法 · '+opinionLabel(opinion.value)+'</h4><div class="opinion-lines">'+
       (opinion.lines.length?opinion.lines.map(([reason,v])=>'<div><span>'+esc(reason)+'</span><b class="'+(v<0?'minus':'plus')+'">'+signed(v)+'</b></div>').join(''):'<div><span>素无往来</span><b>0</b></div>')+'</div>';
   }
+  if((living||me)&&!s.tutorial)html+=ladderSection(s,id);
+  if(living&&!s.tutorial)html+=kitSection(s,id,!me&&ageOf(s,id)>=16);
   html+=family(s,id);
   if(c.house)html+=row('dynasty:'+c.house,HOUSES[c.house].dynasty,'家训“'+HOUSES[c.house].motto+'” · 查看家族成员','banner');
   if(living&&!me)html+=dealings(s,id);
@@ -100,7 +104,7 @@ function boardHtml(s,f){
   if(board.houses.length<2)return '';
   const lost=key=>Object.values(SEATS).some(seat=>seat.faction===f&&seat.holder&&person(s,seat.holder)?.house===key);
   let html='<div class="house-board"><small class="board-title">'+icon('banner',12)+' 家族格局 · 按权势排列</small>'+board.houses.map(h=>{
-    const house=HOUSES[h.key],kind=h.ruling?'执政家族':h.fiefs.length?'封臣家族':lost(h.key)?'失地家族':'廷臣家族';
+    const house=HOUSES[h.key],kind=h.ruling?'执政家族':h.guest?'外来旁支':h.fiefs.length?'封臣家族':lost(h.key)?'失地家族':'廷臣家族';
     const lands=h.fiefs.map(site=>PLACES[site]+'（'+(seatStyle(s,site)?.style||'封地')+'）').join('、')||'无封地';
     return '<button class="house-rank'+(h.ruling?' ruling':'')+'" data-command="dynasty:'+esc(h.key)+'" style="--house:'+house.colors[0]+';--trim:'+house.colors[1]+';--power:'+Math.round(h.power.total/board.top*100)+'%" title="'+esc(house.dynasty+' · 权势 '+h.power.total)+'">'+
       '<i>'+icon(house.mark,15)+'</i><span><strong>'+esc(house.dynasty)+'<em>'+kind+'</em></strong><small>'+esc((h.head?'家主 '+person(s,h.head).name:'无人主事')+' · '+lands)+'</small><u></u></span><b>'+h.power.total+'<small>权势</small></b></button>';
@@ -135,7 +139,8 @@ function realmCard(s,f){
 export function realmsPage(s){
   const realms=[...REALM_ORDER,...(s.player.faction===BANNER?[BANNER]:[])];
   let html='<p>鸦境诸领各有统治者、继承法与议会。诸侯的好感取决于性格、亲缘、交情与你所属的阵营；可以当面叙谈、赠礼、结为挚友，也可以把游历之士请进你的宫廷。</p>'+
-    row('court','你的家族议会','议会职位、宫廷成员与继承人','shield');
+    row('court','你的家族议会','议会职位、宫廷成员与继承人','shield')+
+    (s.tutorial?'':row('titles','头衔谱牒','三顶王冠、九个公爵领、二十八个伯爵领 · 法理、宣称与封臣','crown'));
   html+=realms.map(f=>realmCard(s,f)).join('');
   html+='<h4>诸领家族</h4>'+Object.entries(HOUSES).map(([key,h])=>{
     const head=houseHead(s,key),living=houseMembers(s,key).filter(k=>alive(s,k)).length;
@@ -159,6 +164,14 @@ export function housePage(s,key){
     html+='<div class="house-standing" style="--house:'+h.colors[0]+';--power:'+Math.round(p.total/rank.top*100)+'%"><header><strong>'+(rank.ruling?'执政家族':rank.fiefs.length?'封臣家族':'无地家族')+
       '</strong><span>'+esc(REALMS[rank.faction].title)+'诸家权势第 '+rank.place+' / '+rank.count+'</span><b>'+p.total+'</b></header><u></u><small>'+
       esc(parts.map(([k,v])=>k+' '+signed(v)).join(' · ')||'尚无根基')+'</small><small>'+esc(rank.fiefs.length?'封地：'+rank.fiefs.map(site=>PLACES[site]+'（'+(seatStyle(s,site)?.style||'封地')+'）').join('、'):'名下没有封地')+'</small></div>';
+  }
+  const branches=branchesOf(key),lands=houseLands(s,key);
+  if(branches.length>1||lands.some(site=>s.sites[site].faction!==h.faction)){
+    const realms=[...new Set([...branches,...lands.map(site=>s.sites[site].faction)])];
+    html+='<h4>各国分支</h4><div class="house-branches">'+realms.map(f=>{
+      const there=lands.filter(site=>s.sites[site].faction===f),lead=branches.includes(f)?headOf(s,key,f):null,t=themeOf(f)||{};
+      return '<div style="--house:'+(t.primary||'#6d6455')+'"><strong>'+esc(REALMS[f]?.title||f)+(f===h.faction?'<em>本支</em>':'<em>旁支</em>')+'</strong><small>'+esc((lead&&lead!=='player'?'主事 '+person(s,lead).name+' · ':'')+(there.length?there.map(site=>PLACES[site]).join('、'):'无封地'))+'</small></div>';
+    }).join('')+'</div><p class="realm-note">同一面纹章挂在不同国王的厅里：各支向各自的封君纳贡，战时未必站在同一边。</p>';
   }
   if(head)html+='<h4>家主</h4>'+personRow(s,head,'家主');
   html+='<h4>在世成员</h4>'+living.filter(k=>k!==head).map(k=>personRow(s,k,titleOf(s,k))).join('');

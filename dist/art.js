@@ -40,6 +40,11 @@ const glyphs = {
   mouse:'<rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 2v7"/>',
   flag:'<path d="M5 22V3l14 3-4 4 4 3-14-2"/>',
   route:'<circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><path d="M5 15.5v-4c0-2 2-3.5 4-3.5h2m8 .5v4c0 2-2 3.5-4 3.5h-2"/>',
+  sword:'<path d="M20.5 3.5 20 7 10 17l-3-3L17 4Z"/><path d="m5 12 7 7M8.5 15.5 4 20"/><circle cx="3.6" cy="20.4" r=".9"/>',
+  helm:'<path d="M5 20v-8a7 7 0 0 1 14 0v8h-5v-6h-4v6Z"/><path d="M12 5V2.5M12 14v3"/>',
+  armor:'<path d="M8.5 3 4 5.5l1.5 4.5-.5 10 7 1.5 7-1.5-.5-10L20 5.500 15.500 3c-.6 1.500-1.800 2.300-3.500 2.300S9.100 4.500 8.500 3Z"/><path d="M12 5.300V21.500M5.300 14h13.400"/>',
+  ring:'<circle cx="12" cy="15" r="6"/><path d="m9.800 9.400-1.800-3.200L10 3.500h4l2 2.700-1.800 3.200"/>',
+  anvil:'<path d="M2.500 7H17c0 2.200 1.800 3.700 4.500 3.700-.8 2-2.800 3.300-6 3.300l-.5 2.500 2 3.500H7l2-3.500-.5-2.500C5.500 14 3.200 11 2.500 7Z"/>',
   pouch:'<path d="m9 8-2-5 5 1 5-1-2 5c2 3 6 6 6 9 0 3-3 4-9 4s-9-1-9-4c0-3 4-6 6-9ZM8 8h8"/><path d="m12 11 2.7 3.5-2.7 3.2-2.7-3.2z"/>',
 };
 export function icon(name,size=20){return '<svg class="ico" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(glyphs[name]||glyphs.shield)+'</svg>';}

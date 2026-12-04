@@ -1,12 +1,13 @@
 // Rules for the peers of the Raven Marches: kinship, opinion, councils, marriage, births, deaths and succession.
 // Everything that changes during play lives in state.nobility. A damaged entry is dropped rather than refusing the save.
+import {charmOf} from './gear-data.js';
 import {CHARACTERS,HOUSES,REALMS,REALM_ORDER,COUNCIL,TRAITS,SKILLS,CANDIDATES,CHILD_NAMES,SEATS,PLACES} from './nobles.js';
 import {standing,changeFavor,makeAlliance} from './diplomacy.js';
 import {audienceBar} from './renown.js';
 
 export const BASE_YEAR=1124,YEAR_DAYS=28,SEASON_DAYS=7,ADULT_AGE=16;
 const CROWN='瓦伦家族',NORTH='灰杉家族',LEAGUE='潮汐商盟',CHURCH='晨钟教团',BANNER='鸦旗领';
-const DIPLOMATIC=[CROWN,NORTH,LEAGUE,CHURCH];
+const DIPLOMATIC=[CROWN,NORTH,LEAGUE,CHURCH,'苍岭王国','琥珀王国'];
 export const COURT_LIMIT=6,FRIEND_LIMIT=3,GIFT_COST=25,RULER_GIFT_COST=40,INVITE_COST=20,BRIDE_PRICE=60;
 export const yearOf=day=>BASE_YEAR+Math.floor((day-1)/YEAR_DAYS);
 export const seasonOf=day=>Math.floor((day-1)/SEASON_DAYS);
@@ -209,8 +210,14 @@ export function holderOf(s,site){
     // A fief won in a struggle between houses stays with the winner (see houses.js).
     const won=s.houses?.seats?.[site];
     if(won&&alive(s,won)&&person(s,won)?.faction===seat.faction)return won;
-    return seat.holder&&alive(s,seat.holder)?seat.holder:rulerOf(s,market.faction);
+    if(!seat.holder||alive(s,seat.holder))return seat.holder||rulerOf(s,market.faction);
+    // A dead holder's county passes down his own line before it escheats to the crown.
+    const heir=lineOf(s,seat.holder).find(k=>CHARACTERS[k]&&!CHARACTERS[k].wanderer&&CHARACTERS[k].faction===seat.faction);
+    return heir||rulerOf(s,market.faction);
   }
+  // A county taken in a war over its charter is held by the lord it was taken for (see titles.js).
+  const taken=s.titles?.seats?.[site];
+  if(taken&&alive(s,taken)&&person(s,taken)?.faction===market.faction)return taken;
   if(market.faction===BANNER||(market.faction===s.player.faction&&N(s).grants[site]==='player'))return 'player';
   return rulerOf(s,market.faction);
 }
@@ -307,6 +314,8 @@ export function opinionOf(s,id){
   }
   const fame=Math.min(10,Math.floor(p.renown/10));
   if(fame)lines.push(['威望',fame]);
+  const charm=s.tutorial?0:charmOf(s);
+  if(charm)lines.push(['仪容出众 · 行装体面',charm]);
   if(c.traits.includes('傲慢')&&p.renown<30)lines.push(['看轻声名未显之人',-5]);
   if(c.bias&&(c.bias[2]===undefined||s.stage<c.bias[2]))lines.push([c.bias[1],c.bias[0]]);
   if(c.wanderer&&!n.court.includes(id))lines.push(['盼望觅得恩主',10]);
@@ -321,6 +330,7 @@ function remember(s,id,value,reason){
   const n=N(s),list=(n.memory[id]||[]).filter(m=>m[1]!==reason);
   list.push([value,reason]);n.memory[id]=list.slice(-4);
 }
+export function honor(s,id,value,reason){remember(s,id,value,reason);}
 function bond(s,id,amount){const n=N(s);n.bonds[id]=clamp((n.bonds[id]||0)+amount,-100,100);}
 
 // A peer's regard for another peer, used when the realm weighs heirs and candidates.
@@ -334,7 +344,7 @@ function affinity(s,a,b){
 }
 
 // —— Succession ——
-function lineOf(s,id){
+export function lineOf(s,id){
   const order=list=>list.filter(k=>alive(s,k)).sort((a,b)=>(person(s,a).gender==='m'?0:1)-(person(s,b).gender==='m'?0:1)||birth(s,a)-birth(s,b));
   const kids=order(childrenOf(s,id));
   if(kids.length)return kids;
@@ -589,7 +599,7 @@ function die(s,id,log){
     const next=refill(s,f,seat);
     if(next)text+=person(s,next).name+'接任'+f+seatById[seat].name+'。';
   }
-  for(const site of fiefs)if(s.sites?.[site]?.faction===SEATS[site].faction){const lord=holderOf(s,site);text+=placeName(site)+'收归'+(lord?person(s,lord).name:SEATS[site].faction)+'。';}
+  for(const site of fiefs)if(s.sites?.[site]?.faction===SEATS[site].faction){const lord=holderOf(s,site),kin=lord&&lord!==rulerOf(s,SEATS[site].faction);text+=placeName(site)+(kin?'由'+person(s,lord).name+'继承。':'收归'+(lord?person(s,lord).name:SEATS[site].faction)+'。');}
   log(text);
 }
 // Ends a peer's life at once and settles the succession. Campaign events and tests call it; the player cannot die here.

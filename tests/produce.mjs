@@ -12,7 +12,7 @@ const at=(g,id)=>{const s=g.state,x=SITES.find(v=>v.id===id);Object.assign(s.pla
 const action=(g,id,site)=>g.actions(site).find(a=>a.id===id);
 
 // The chart: sixteen holdings, each a fief with a name, a resident and something it yields.
-assert.equal(SITES.length,16);
+assert.equal(SITES.length,28);
 assert.deepEqual(Object.keys(OUTPUTS).sort(),SITES.map(s=>s.id).sort());
 for(const site of SITES){
   assert.ok(SEATS[site.id]&&PLACES[site.id]===site.name&&residentsAt(site.id).length,site.name);
@@ -29,7 +29,7 @@ assert.ok(extent.north<-150);
 assert.equal(biomeAt(0,-155),'海域');assert.equal(biomeAt(-40,-126),'雪原');assert.equal(biomeAt(-14,-108),'丘陵');
 assert.equal(biomeAt(14,86),'盐滩');assert.equal(biomeAt(10,-106),'湖泊');assert.equal(biomeAt(52.5,4.5),'湖泊');
 assert.equal(biomeAt(-52,-103),'山脉');assert.equal(biomeAt(-22,-90),'森林');
-assert.equal(lakes.length,3);assert.equal(heightAt(10,-106),0);assert.ok(heightAt(-52,-103)>heightAt(-40,-90));
+assert.equal(lakes.length,5);assert.equal(heightAt(10,-106),0);assert.ok(heightAt(-52,-103)>heightAt(-40,-90));
 // Every holding can be reached from the capital, and the new ground is slower going than open grass.
 {
   const g=createGame();

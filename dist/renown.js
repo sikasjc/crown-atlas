@@ -1,5 +1,6 @@
 // 威望 —— how far the lord's name has travelled. One number decides how the markets price his coin,
 // how many spears will follow him, which doors open to him and which matters people dare to bring him.
+import {haggleOf} from './gear-data.js';
 import {relationPath,kinClass,rulerOf,realmOf,officeOf,person,whereIs} from './nobility.js';
 
 // buy and sell are multipliers on the market's own quote; a sale never pays more than the same goods cost.
@@ -19,8 +20,8 @@ const need=(s,n,what)=>s.player.renown>=n?'':'需 '+n+' 威望'+(what?what:'')+'
 export const renownNeed=need;
 
 // —— Trade ——
-export const buyPrice=(s,quote)=>Math.max(1,Math.ceil(quote*rankOf(s).buy));
-export const sellPrice=(s,quote)=>Math.max(0,Math.floor(quote*rankOf(s).sell));
+export const buyPrice=(s,quote)=>Math.max(1,Math.ceil(quote*rankOf(s).buy*(1-haggleOf(s))));
+export const sellPrice=(s,quote)=>Math.max(0,Math.floor(quote*rankOf(s).sell*(1+haggleOf(s)/2)));
 export function tradeNote(s){
   const r=rankOf(s),up=Math.round((r.buy-1)*100);
   return up>0?'声名未显 · 买价 +'+up+'%，卖价压低':up<0?'声名在外 · 买价 '+up+'%，卖价上浮':'';
@@ -33,7 +34,8 @@ export const clothBar=s=>rankIndex(s.player.renown)===0?NAMELESS_LOT:'';
 // The crown and every outpost the lord has raised add to the company he can keep.
 export function companyCap(s){
   const posts=Object.values(s.outposts||{}).filter(o=>o.mine&&o.built&&o.faction===s.player.faction).length;
-  return rankOf(s).cap+posts*4+(s.won?20:0);
+  const held=book=>Object.values(book||{}).filter(v=>v?.id==='player').length;
+  return rankOf(s).cap+posts*4+(s.won?20:0)+held(s.titles?.duchy)*6+held(s.titles?.kingdom)*12;
 }
 export const companyRoom=s=>Math.max(0,companyCap(s)-s.player.troops);
 // Empty when the lord may take on `count` more men; quest rewards never ask.

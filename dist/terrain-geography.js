@@ -1,8 +1,9 @@
 // Map-space distances are shared by the illustration, the travel simulation and picking.
 import {riverX,riverWidth,inRiver} from './river.js';
 export {riverX,riverWidth} from './river.js';
-// The chart was extended northward to the Frost Sea: the old northern edge lay at z = -118.
-export const extent = { west: -150, east: 150, north: -158, south: 118 };
+// The chart was extended northward to the Frost Sea, then west over the Marchwall and south across
+// the Amber Strait: the first survey ended at x = -150 and z = 118.
+export const extent = { west: -270, east: 150, north: -158, south: 232 };
 
 export const ridges = [
   // center x/z, orientation, length, breadth, and prominence
@@ -11,7 +12,12 @@ export const ridges = [
   [-52, 24, .7, 15, 6, .79], [41, 44, .34, 13, 5.8, .77],
   [75, -63, -.42, 18, 5, .85], [-76, -3, 1.05, 11, 4.5, .55],
   // The Frostfang range and the lesser northern heights beyond the old chart.
-  [-52, -103, .2, 22, 7, 1.05], [44, -104, -.28, 19, 6.5, .95], [-4, -127, .06, 11, 4, .68]
+  [-52, -103, .2, 22, 7, 1.05], [44, -104, -.28, 19, 6.5, .95], [-4, -127, .06, 11, 4, .68],
+  // The Marchwall parts the old Marches from Cangling; Thornpass lies in the gap between its two halves.
+  [-105, -74, 1.5, 23, 6.5, 1.0], [-107, -9, 1.62, 19, 6, .95],
+  // Cangling's western crags and the high moor, then the Goldspine of the Amber lands.
+  [-236, -58, 1.35, 20, 5.5, .9], [-178, 8, .2, 17, 5.5, .8], [-232, 58, 1.2, 15, 5, .75],
+  [6, 196, .06, 38, 6, .92], [-118, 150, .9, 14, 5, .78], [62, 148, -.3, 13, 4.5, .7]
 ];
 
 export const woods = [
@@ -19,19 +25,25 @@ export const woods = [
   [23, -22, 11, 9], [46, -5, 9, 9], [49, 31, 12, 8], [-4, -30, 9, 6],
   [-59, -48, 14, 8], [-49, 53, 22, 13], [12, 62, 14, 11], [64, -38, 12, 9],
   // Northern taiga, and the oak belt of the far south.
-  [-22, -90, 17, 9], [18, -86, 13, 8], [62, -88, 11, 9], [-68, -74, 10, 8], [48, 72, 11, 6]
+  [-22, -90, 17, 9], [18, -86, 13, 8], [62, -88, 11, 9], [-68, -74, 10, 8], [48, 72, 11, 6],
+  // Cangling's pinewoods and beech hangers; the cork and olive groves of the south.
+  [-160, -98, 20, 9], [-214, -42, 12, 10], [-140, -18, 13, 9], [-232, 12, 11, 10], [-176, 58, 14, 9], [-215, 92, 13, 8],
+  [-176, 172, 16, 11], [-52, 142, 14, 7], [36, 196, 15, 7], [76, 190, 9, 8], [-98, 202, 12, 6]
 ];
 
 // Rolling downs: slower than open grass, but a company holds a slope well.
 export const hills = [
-  [20, 52, 15, 8], [-14, -108, 16, 7], [58, -70, 10, 7], [-62, -52, 9, 6], [30, 74, 13, 6]
+  [20, 52, 15, 8], [-14, -108, 16, 7], [58, -70, 10, 7], [-62, -52, 9, 6], [30, 74, 13, 6],
+  [-150, -52, 13, 8], [-204, 62, 14, 9], [-170, 108, 15, 8], [-150, 196, 13, 7], [22, 160, 16, 7], [-70, 168, 12, 6]
 ];
 // Tidal flats where the sea is boiled down for salt.
 export const flats = [[14, 86, 7.5, 3.6]];
 export const lakes = [
   { name:'镜湖', x:52.5, z:4.5, rx:6.8, rz:3.1, turn:.43 },
   { name:'寒镜湖', x:10, z:-106, rx:7.4, rz:3.5, turn:-.2 },
-  { name:'鹿饮潭', x:-70, z:-92, rx:3.6, rz:2.3, turn:.5 }
+  { name:'鹿饮潭', x:-70, z:-92, rx:3.6, rz:2.3, turn:.5 },
+  { name:'鹰影湖', x:-206, z:-6, rx:7.6, rz:3.8, turn:.3 },
+  { name:'琥珀湖', x:-4, z:181, rx:6.4, rz:3, turn:-.15 }
 ].map(l => ({...l, cos:Math.cos(l.turn), sin:Math.sin(l.turn)}));
 export const SNOWLINE = -112;
 
@@ -96,6 +108,17 @@ export function coastDepth(x,z) {
   const north = z + 141 - .0042*x*x + 3.5*Math.sin(x*.085) + coastRipple(x*1.07)*.8
     - 13*Math.exp(-((x-27)**2)/26) - 9*Math.exp(-((x+31)**2)/20);
   let shore=Math.min(x-west, east-x, south-z, inlet, north);
+  // Cangling lies west of the Marchwall and runs south down the far side of the West Wind Sea;
+  // the Amber lands close that sea from the south, leaving a strait open to the east.
+  const far = -256 + 4*Math.sin(z*.07) + coastRipple(z*.8) + 7*Math.exp(-((z-20)**2)/300);
+  const gulf = -80 - 50*smooth(6,30,z) + 5*Math.sin(z*.085) - coastRipple(z+2.3);
+  const cap = z + 108 - .0016*(x+170)**2 + 3*Math.sin(x*.09) + coastRipple(x*.9)*.8;
+  const foot = 214 + 3*Math.sin(x*.06) + coastRipple(x*.75)*.8 - 8*Math.exp(-((x+60)**2)/500);
+  const western = Math.min(x-far, gulf-x, cap, foot-z);
+  const strait = 124 + 5*Math.sin(x*.05) + coastRipple(x*.8)*.9 - 9*Math.exp(-((x-34)**2)/420);
+  const dawn = 94 - .012*(z-170)**2 + coastRipple(z*.9)*.9;
+  const southern = Math.min(z-strait, foot-z, dawn-x, x+150);
+  shore=Math.max(shore, western, southern);
   // Keep near-shore soundings around the islands continuous out into deep water.
   for(const island of islands) {
     if(Math.abs(x-island.x)<island.rx+22 && Math.abs(z-island.z)<island.rz+22)
@@ -156,6 +179,7 @@ export function biomeAt(x,z) {
   if (p && p.level>.84) return '高原';
   if (ridge>.14 || p && p.level>.14) return '山地';
   if (forestAt(x,z) > .25) return '森林';
+  if (((x+212)/8)**2+((z+84)/5)**2<1 || ((x-52)/8)**2+((z-136)/4)**2<1) return '沼泽';
   if (((x+26)/9)**2 + ((z-49)/8)**2 < 1 || ((x-54)/6)**2+((z-12)/5)**2<1 || ((x-22)/7)**2+((z+113)/4)**2<1) return '沼泽';
   if (flatAt(x,z)) return '盐滩';
   if (snowAt(x,z) > .5) return '雪原';

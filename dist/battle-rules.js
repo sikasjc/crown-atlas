@@ -79,7 +79,7 @@ const armyLayout = { infantry: [-4.5, 8.7], spear: [3.4, 9], archer: [-3, 14.9],
 
 export function createSkirmish(config = {}) {
   const friendlyFactors = factors(config.playerFactors), enemyFactors = factors(config.enemyFactors);
-  const hero = { id: -1, type: 'hero', friendly: true, x: 0, z: 15.8, heading: Math.PI, hp: 25, maxHp: 25,
+  const hero = { id: -1, type: 'hero', friendly: true, x: 0, z: 15.8, heading: Math.PI, hp: config.hero?.hp || 25, maxHp: config.hero?.hp || 25,
     flash: 0, swing: 0, invulnerable: 0, swordWait: 0, burst: 0, burstWait: 0, moving: 0, morale: friendlyFactors.morale };
   const soldiers = [], groups = [], projectiles = [];
   let engaged=false, elapsed = 0, outcome = null, heroKills = 0, orderCount = 0, arrowId = 0;
@@ -269,7 +269,7 @@ export function createSkirmish(config = {}) {
       hero.burst = .78; hero.burstWait = 3.4; chargeHits.clear();
     }
     const advance = clamp(input.advance || 0, -1, 1);
-    const stride = (hero.burst > 0 ? 17.2 : advance * (advance < 0 ? 4.4 : 8)) * friendlyFactors.speed;
+    const stride = (hero.burst > 0 ? 17.2 : advance * (advance < 0 ? 4.4 : 8)) * friendlyFactors.speed * (config.hero?.pace || 1);
     hero.moving = stride;
     hero.x = clamp(hero.x + Math.sin(hero.heading) * stride * dt, -ARENA.x, ARENA.x);
     hero.z = clamp(hero.z + Math.cos(hero.heading) * stride * dt, -ARENA.z, ARENA.z);
@@ -279,8 +279,9 @@ export function createSkirmish(config = {}) {
       const inArc = soldiers.filter(u => !u.friendly && alive(u) && distance(hero, u) < 3.35 &&
         (distance(hero, u) < 1.6 || Math.abs(wrapped(bearing(hero, u) - hero.heading)) < 2.3));
       inArc.sort((a, b) => distance(hero, a) - distance(hero, b));
-      if (inArc[0]) hit(inArc[0], hero, 4.3, 'melee');
-      if (inArc[1]) hit(inArc[1], hero, 2.3, 'melee');
+      const edge = config.hero?.strike || 1;
+      if (inArc[0]) hit(inArc[0], hero, 4.3 * edge, 'melee');
+      if (inArc[1]) hit(inArc[1], hero, 2.3 * edge, 'melee');
     }
     if (hero.burst <= 0) return;
     for (const unit of soldiers) {

@@ -3,7 +3,7 @@
 
 export const SKILLS = [['dip','外交'],['mar','军事'],['ste','管理'],['int','谋略'],['lea','学识'],['pro','武艺']];
 export const EDUCATION = ['','平庸','良好','优秀','卓越'];
-export const PLACES = {ravenhold:'鸦冠城',ashford:'白桦村',goldfield:'金穗庄园',westgate:'西风关',saltport:'潮汐港',frostwatch:'霜峭堡',
+export const PLACES = {eyrie:'鹰巢城',stonewell:'石泉镇',thornpass:'荆棘关',millbrook:'磨溪村',highmoor:'高沼堡',larkfield:'云雀庄园',honeyvale:'蜜谷庄园',thornwick:'棘堡',lampabbey:'长明修院',amberhall:'琥珀城',oliveford:'橄榄渡',sunmarch:'朝阳堡',ravenhold:'鸦冠城',ashford:'白桦村',goldfield:'金穗庄园',westgate:'西风关',saltport:'潮汐港',frostwatch:'霜峭堡',
   reedmoor:'芦泽村',dawnabbey:'晨钟修院',northhaven:'北灯港',southbay:'南湾港',
   ironvale:'铁炉镇',cedarfall:'雪松集',icebay:'冰湾站',westmead:'西牧庄园',vinehill:'圣藤酒庄',saltpans:'白盐村'};
 
@@ -58,12 +58,18 @@ export const REALMS = {
     succession:'豪商推举：总督出缺时，由潮汐、银锚、盐岸三家船主推举外交与管理最出众的人继任。',note:'三座港口与芦泽村由船主议会共治，潮汐家族已连任两届总督。'},
   '晨钟教团':{title:'晨钟教团',tier:'神权领',government:'神权',law:'theocracy',capital:'dawnabbey',ruler:'mathilda',rulerTitle:'晨钟大院长',house:null,
     succession:'院长会推选：大院长终身任职，辞世后由修院中学识最深的虔诚修士继任。',note:'教团不立世袭，修士与修女出身各家，誓言只献给晨钟。'},
+  '苍岭王国':{title:'苍岭王国',tier:'王国',government:'封建王权',law:'primogeniture',capital:'eyrie',ruler:'hadwin',rulerTitle:'苍岭国王',house:'aerie',
+    succession:'长子继承：王位传给国王的长子，无子则传长女；公爵与伯爵的头衔各按自家的血脉传下去。',
+    note:'界岭以西的山地王国。鹰巢王室直领王都一带，高沼公爵在南边自成一体，嘴上称臣，心里记着磨溪村该归谁。'},
+  '琥珀王国':{title:'琥珀王国',tier:'王国',government:'封建王权',law:'primogeniture',capital:'amberhall',ruler:'casimir',rulerTitle:'琥珀国王',house:'goldthorn',
+    succession:'长子继承：王位传给国王的长子，无子则传长女；国王的弟弟以金棘公爵的身份镇守西境。',
+    note:'琥珀海峡以南的富庶王国。金棘王室把妹妹嫁进了鹰巢城，又从商盟的银锚家娶来了王后，两桩婚事都是为了蜜谷那道坡。'},
   '鸦旗领':{title:'鸦旗领',tier:'自立领',government:'封建 · 自立',law:'banner',capital:null,ruler:'player',rulerTitle:'鸦旗领主',house:'valen',
     succession:'长子继承：领主的儿子优先，按年龄排序；无子则由长女继承。',note:'埃德里克·瓦伦以自己的名义升起的鸦旗。'},
   '赤枪佣兵团':{title:'赤枪佣兵团',tier:'佣兵团',government:'佣兵契约',law:'mercenary',capital:null,ruler:'kaspar',rulerTitle:'佣兵团长',house:null,
     succession:'刀剑推举：团长倒下后，由活下来的队长推举继任。',note:'受雇于出价最高的人，在雇主之间的空隙里劫掠商道。'}
 };
-export const REALM_ORDER = ['瓦伦家族','灰杉家族','潮汐商盟','晨钟教团','赤枪佣兵团'];
+export const REALM_ORDER = ['瓦伦家族','灰杉家族','潮汐商盟','晨钟教团','苍岭王国','琥珀王国','赤枪佣兵团'];
 
 // Each settlement is a fief. A holder of null means the realm's ruler keeps it as a demesne.
 export const SEATS = {
@@ -82,7 +88,19 @@ export const SEATS = {
   icebay:{faction:'潮汐商盟',holder:'camilla'},
   westmead:{faction:'瓦伦家族',holder:'owen'},
   vinehill:{faction:'晨钟教团',holder:null},
-  saltpans:{faction:'潮汐商盟',holder:'vida'}
+  saltpans:{faction:'潮汐商盟',holder:'vida'},
+  eyrie:{faction:'苍岭王国',holder:null},
+  stonewell:{faction:'苍岭王国',holder:'ragna'},
+  thornpass:{faction:'苍岭王国',holder:'garrick'},
+  millbrook:{faction:'苍岭王国',holder:null},
+  highmoor:{faction:'苍岭王国',holder:'aldric'},
+  larkfield:{faction:'苍岭王国',holder:'wynn'},
+  honeyvale:{faction:'琥珀王国',holder:'ysolt'},
+  thornwick:{faction:'琥珀王国',holder:'dragan'},
+  lampabbey:{faction:'琥珀王国',holder:'petra'},
+  amberhall:{faction:'琥珀王国',holder:null},
+  oliveford:{faction:'琥珀王国',holder:'nerio'},
+  sunmarch:{faction:'琥珀王国',holder:'bohdan'}
 };
 
 export const HOUSES = {
@@ -114,6 +132,16 @@ export const HOUSES = {
     note:'南湾港的船主家族，潮汐家族在船主议会里最老的对手。已故总督夫人伊内丝也出自此家。'},
   saltshore:{name:'盐岸',dynasty:'盐岸家族',faction:'潮汐商盟',founded:1083,mark:'route',colors:['#7a6a4e','#efe3c2'],motto:'路在盐上',
     note:'替商盟护卫商道与账目的中等家族。'},
+  aerie:{name:'鹰巢',dynasty:'鹰巢王朝',faction:'苍岭王国',founded:998,mark:'flag',colors:['#3d86a0','#f0e6c4'],motto:'居高者先见风雨',
+    note:'苍岭王国的王室。先祖是界岭上的牧鹰人，如今的国王仍在塔顶养着一笼猎鹰。'},
+  highmoor:{name:'高沼',dynasty:'高沼家族',faction:'苍岭王国',founded:1019,mark:'horse',colors:['#6a5a7c','#e6dcc0'],motto:'石楠不向风低头',
+    note:'苍岭南部的公爵世家。本支守着高沼堡，一支旁系在琥珀王国受封蜜谷，同一面纹章因此挂在两位国王的厅里。'},
+  thornwall:{name:'荆墙',dynasty:'荆墙家族',faction:'苍岭王国',founded:1057,mark:'shield',colors:['#5c6b3f','#e9e2c0'],motto:'墙外是刺，墙内是家',
+    note:'世守荆棘关的伯爵家族，历代出任苍岭的元帅。'},
+  goldthorn:{name:'金棘',dynasty:'金棘王朝',faction:'琥珀王国',founded:1009,mark:'star',colors:['#a9552f','#f5dba0'],motto:'花在刺上开',
+    note:'琥珀王国的王室，起家于棘堡。长支坐在琥珀城的王座上，次支以公爵的身份留守祖堡。'},
+  sunward:{name:'晓望',dynasty:'晓望家族',faction:'琥珀王国',founded:1064,mark:'sun',colors:['#b0843a','#f4e7bd'],motto:'先见日出者先醒',
+    note:'朝阳堡的伯爵家族，替琥珀王国守着东边的海。'},
   grey:{name:'格雷',dynasty:'格雷家族',faction:null,founded:1060,mark:'swords',colors:['#5f5a55','#d9cfb6'],motto:'誓随剑在',
     note:'失去河谷封地的骑士家族，如今只剩一位游历的骑士。'}
 };
@@ -308,7 +336,72 @@ export const CHARACTERS = {
   rowena:{name:'罗薇娜',house:null,gender:'f',born:1101,faction:null,title:'游侠剑士',wanderer:true,itinerary:['westgate','ashford','reedmoor','goldfield'],haunt:'客栈',
     traits:['勇敢','暴躁','慷慨'],edu:['mar',2],skills:{dip:5,mar:11,ste:4,int:7,lea:5,pro:16},...L('knight','#7a4a3a','#bf9072','#8a4a2c'),
     ...T('','别盯着我的剑看，它不比你的锋利，只是用得比较勤。',
-      '你在等什么人？','等一个付得起钱、又不会让我去砍老百姓的雇主。等了两个冬天，各地客栈的人都认得我了。')}
+      '你在等什么人？','等一个付得起钱、又不会让我去砍老百姓的雇主。等了两个冬天，各地客栈的人都认得我了。')},
+  // —— 苍岭王国 ——
+  hadwin:{name:'哈德温·鹰巢',house:'aerie',gender:'m',born:1068,faction:'苍岭王国',title:'苍岭国王',spouse:'adele',site:'eyrie',figure:true,
+    traits:['耐心','多疑','公正'],edu:['ste',3],skills:{dip:10,mar:9,ste:15,int:11,lea:9,pro:6},...L('lord','#3d86a0','#c99171','#8d8a80','crown',true),
+    ...T('鹰巢城 · 塔顶鹰房','上来的台阶有两百一十级，我每天数一遍。数错的那天，我就把王冠交给儿子。',
+      '陛下为什么把宫廷设在塔顶？','在下面，人人都告诉我界岭那边太平无事。在这上面，我自己看得见有没有烟。')},
+  adele:{name:'阿黛尔·金棘',house:'goldthorn',gender:'f',born:1080,faction:'苍岭王国',title:'苍岭王后',office:'spymaster',spouse:'hadwin',siblings:['casimir','dragan'],site:'eyrie',
+    traits:['狡诈','端庄','野心勃勃'],edu:['int',3],skills:{dip:12,mar:3,ste:9,int:15,lea:8,pro:2},...L('lady','#a9552f','#d2a184','#6b3f2a','coronet'),
+    ...T('鹰巢城 · 王后的暖阁','我嫁到这里的时候带了四十箱嫁妆和一张蜜谷的地图。箱子早就空了，地图还在。',
+      '王后更向着哪一边？','我哥哥是琥珀的国王，我儿子将是苍岭的国王。你问一位母亲更向着哪一边？')},
+  leofric:{name:'利奥弗里克·鹰巢',house:'aerie',gender:'m',born:1099,faction:'苍岭王国',title:'苍岭王储',father:'hadwin',mother:'adele',
+    itinerary:['eyrie','thornpass','stonewell','highmoor'],haunt:'王储的猎队歇马处',
+    traits:['勇敢','急躁','慷慨'],edu:['mar',2],skills:{dip:7,mar:12,ste:5,int:5,lea:5,pro:14},...L('lord','#3d86a0','#c99171','#5a4030','circlet'),
+    ...T('','父王在塔顶看烟，我宁可骑到烟底下去看是谁家在做饭。你从界岭那边来？那边的马怎么样？',
+      '王储怎么看高沼公爵？','他向我父亲下跪的时候，膝盖离地总有一指宽。等我即位，我会请他跪实了。')},
+  edith:{name:'伊迪丝·鹰巢',house:'aerie',gender:'f',born:1104,faction:'苍岭王国',title:'苍岭公主',father:'hadwin',mother:'adele',site:'eyrie',
+    traits:['好奇','坦诚','慈悲'],edu:['lea',3],skills:{dip:10,mar:3,ste:8,int:7,lea:13,pro:2},...L('lady','#3d86a0','#d9ab8f','#5a4030','circlet'),
+    ...T('鹰巢城 · 藏书阁','界岭那边的书，这里一共只有十一本，我都读过了。你身上带着字吗？账单也行。',
+      '公主想去界岭那边看看吗？','想。但一位公主出门，要么带着军队，要么带着嫁妆。我两样都还没有。')},
+  garrick:{name:'加里克·荆墙',house:'thornwall',gender:'m',born:1082,faction:'苍岭王国',title:'荆棘关伯爵',rank:'伯爵',office:'marshal',seat:'thornpass',general:true,party:'eyrieguard',
+    traits:['勇敢','勤勉','多疑'],edu:['mar',3],skills:{dip:5,mar:14,ste:8,int:7,lea:4,pro:13},...L('warden','#5c6b3f','#b88464','#4a3a2c',null,true)},
+  ragna:{name:'朗娜·霜岩',house:'frostrock',gender:'f',born:1098,faction:'苍岭王国',title:'石泉女伯爵',rank:'伯爵',office:'steward',seat:'stonewell',site:'stonewell',figure:true,father:'torstein',
+    traits:['勤勉','冷静','坦诚'],edu:['ste',3],skills:{dip:8,mar:6,ste:13,int:8,lea:7,pro:5},...L('lady','#4f6575','#d9ab8f','#8a7a5a','coronet'),
+    ...T('石泉镇 · 采石场账房','我父亲守着西风关，我守着石泉。两处的石头是同一条山脉里出来的，只是纳税的国王不一样。',
+      '霜岩家的人怎么会在苍岭受封？','先王后是我的姑祖母。哈德温陛下缺一个会算账的伯爵，我父亲缺一个不必打仗就能得到的盟友。')},
+  aldric:{name:'奥尔德里克·高沼',house:'highmoor',gender:'m',born:1070,faction:'苍岭王国',title:'高沼公爵',rank:'公爵',office:'chancellor',seat:'highmoor',site:'highmoor',figure:true,siblings:['ysolt'],
+    traits:['傲慢','耐心','野心勃勃'],edu:['dip',3],skills:{dip:14,mar:10,ste:11,int:10,lea:6,pro:9},...L('lord','#6a5a7c','#c08c68','#7a746a','coronet',true),
+    ...T('高沼堡 · 石楠厅','坐。你脚下这块地，按法理一直到磨溪村都是高沼公爵领。国王的税吏却住在磨溪村里。',
+      '公爵与国王不和？','我是他的宰相。一位宰相最要紧的本事，就是替国王记住他欠了谁什么。')},
+  wynn:{name:'温妮·高沼',house:'highmoor',gender:'f',born:1096,faction:'苍岭王国',title:'云雀女伯爵',rank:'伯爵',seat:'larkfield',site:'larkfield',figure:true,father:'aldric',
+    traits:['合群','慷慨','勇敢'],edu:['ste',2],skills:{dip:10,mar:8,ste:11,int:6,lea:5,pro:9},...L('lady','#6a5a7c','#d2a184','#7a5a3a'),
+    ...T('云雀庄园 · 剪毛棚','别站在下风口，羊毛会飞进嘴里。父亲给了我这座庄园，是为了让我离姑母的蜜谷近一些。',
+      '你和蜜谷的姑母常来往？','每年剪完羊毛，我带着毛过去，她带着蜜过来。两位国王要是知道我们在界碑上摆桌子吃饭，大概都会不高兴。')},
+  // —— 琥珀王国 ——
+  casimir:{name:'卡西米尔·金棘',house:'goldthorn',gender:'m',born:1076,faction:'琥珀王国',title:'琥珀国王',spouse:'livia',siblings:['adele','dragan'],site:'amberhall',figure:true,
+    traits:['慷慨','傲慢','合群'],edu:['dip',3],skills:{dip:15,mar:8,ste:10,int:8,lea:9,pro:8},...L('lord','#a9552f','#c99171','#5a3a26','crown',true),
+    ...T('琥珀城 · 蜜色大厅','欢迎。这座大厅的石头会在傍晚发光，所以我的宴会都从傍晚开始。你来得正是时候。',
+      '陛下与苍岭的关系如何？','我妹妹是那里的王后，我的外甥将是那里的国王。等到那一天，蜜谷的坡归谁，就是一家人饭桌上的事了。')},
+  livia:{name:'莉薇娅·银锚',house:'silveranchor',gender:'f',born:1084,faction:'琥珀王国',title:'琥珀王后',office:'spymaster',spouse:'casimir',siblings:['nerio'],site:'amberhall',
+    traits:['冷静','贪婪','勤勉'],edu:['ste',3],skills:{dip:11,mar:2,ste:14,int:12,lea:7,pro:2},...L('lady','#5b6b78','#d2a184','#3a3028','coronet'),
+    ...T('琥珀城 · 王后的账房','银锚家的女儿出嫁，带的不是嫁妆，是账本。这个王国欠商盟多少钱，我比财政大臣清楚。',
+      '商盟为何把女儿嫁到这么远？','潮汐家占着总督的椅子。银锚家就想，海峡对岸还有一把更高的椅子。')},
+  mirela:{name:'米蕾拉·金棘',house:'goldthorn',gender:'f',born:1101,faction:'琥珀王国',title:'琥珀公主',father:'casimir',mother:'livia',site:'amberhall',
+    traits:['野心勃勃','坦诚','勇敢'],edu:['mar',2],skills:{dip:9,mar:11,ste:8,int:7,lea:6,pro:10},...L('lady','#a9552f','#d2a184','#5a3a26','circlet'),
+    ...T('琥珀城 · 校场边','父王说公主不该在校场上晒黑。我说，王储不该连自己的骑兵有几匹马都数不清。',
+      '公主是王储？','眼下是。我弟弟才十四岁。琥珀的法度说长子优先，可法度没说长子得先长大。')},
+  tavian:{name:'塔维安·金棘',house:'goldthorn',gender:'m',born:1110,faction:'琥珀王国',title:'琥珀王子',father:'casimir',mother:'livia',site:'amberhall',
+    traits:['好奇','顽皮','轻信'],edu:['lea',1],skills:{dip:4,mar:3,ste:3,int:3,lea:6,pro:4},...L('youth','#a9552f','#d2a184','#5a3a26','circlet')},
+  dragan:{name:'德拉甘·金棘',house:'goldthorn',gender:'m',born:1079,faction:'琥珀王国',title:'金棘公爵',rank:'公爵',office:'marshal',seat:'thornwick',general:true,party:'amberguard',siblings:['casimir','adele'],
+    traits:['勇敢','暴躁','公正'],edu:['mar',3],skills:{dip:5,mar:15,ste:7,int:6,lea:4,pro:15},...L('warden','#a9552f','#b88464','#5a3a26',null,true)},
+  ysolt:{name:'伊索特·高沼',house:'highmoor',gender:'f',born:1074,faction:'琥珀王国',title:'蜜谷女伯爵',rank:'伯爵',seat:'honeyvale',site:'honeyvale',figure:true,siblings:['aldric'],
+    traits:['耐心','慈悲','狡诈'],edu:['ste',3],skills:{dip:12,mar:4,ste:14,int:10,lea:8,pro:3},...L('lady','#6a5a7c','#c99171','#8a8478'),
+    ...T('蜜谷庄园 · 蜂场','别拍，它们不蜇不动的人。我哥哥是苍岭的公爵，我向琥珀的国王纳税。蜜蜂两边的花都采。',
+      '蜜谷到底该归谁？','按法理，它在高沼公爵领里。按誓言，我父亲把它连同我一起许给了琥珀。我的侄女将来会继承一道两位国王都想要的坡。')},
+  petra:{name:'佩特拉',house:null,gender:'f',born:1069,faction:'琥珀王国',title:'长明修院院长',rank:'院长',office:'chaplain',seat:'lampabbey',site:'lampabbey',figure:true,
+    traits:['虔诚','公正','孤僻'],edu:['lea',4],skills:{dip:8,mar:2,ste:10,int:9,lea:16,pro:1},...L('cleric','#8a6a3a','#c99171','#b8b2a2','mitre'),
+    ...T('长明修院 · 灯室','说话轻些，灯芯怕风。三百年里它灭过两次，两次都有一位国王死在同一个晚上。',
+      '修院也算一处封地？','国王给了我们地，免了我们的税，换我们替他保管遗嘱。保管遗嘱的人，说话比伯爵管用。')},
+  nerio:{name:'内里奥·银锚',house:'silveranchor',gender:'m',born:1087,faction:'琥珀王国',title:'橄榄渡伯爵',rank:'伯爵',office:'chancellor',seat:'oliveford',site:'oliveford',figure:true,siblings:['livia'],
+    traits:['合群','贪婪','狡诈'],edu:['dip',3],skills:{dip:14,mar:5,ste:12,int:11,lea:6,pro:5},...L('lord','#5b6b78','#c08c68','#3a3028',null,true),
+    ...T('橄榄渡 · 榨油坊','尝尝，头道油。我姐姐当了王后，我就从船主变成了伯爵。油还是那些油，价钱翻了一倍。',
+      '银锚家如今算哪一国的人？','南湾港的堂姐向商盟纳税，我向琥珀纳税。逢年过节，我们互相寄一桶对方买不到的东西。')},
+  bohdan:{name:'博丹·晓望',house:'sunward',gender:'m',born:1081,faction:'琥珀王国',title:'朝阳堡伯爵',rank:'伯爵',office:'steward',seat:'sunmarch',site:'sunmarch',figure:true,
+    traits:['勤勉','谦逊','多疑'],edu:['mar',2],skills:{dip:6,mar:11,ste:11,int:8,lea:5,pro:11},...L('knight','#b0843a','#b88464','#6d5546',null,true),
+    ...T('朝阳堡 · 东墙望台','看见那三张帆了吗？两张是商盟的，一张不是。我每天早上数帆，数了二十年。',
+      '东边的海上有什么？','潮汐港的船，海盗的船，还有装成其中一种的另一种。国王在大厅里发光，我在这里替他看着天亮。')}
 };
 for(const [id,c] of Object.entries(CHARACTERS))c.id=id;
 
@@ -317,6 +410,8 @@ export const CANDIDATES = [
   {id:'adela',dowry:16},
   {id:'isabel',dowry:32},
   {id:'brunhild',dowry:12},
-  {id:'camilla',dowry:24}
+  {id:'camilla',dowry:24},
+  {id:'edith',dowry:28},
+  {id:'mirela',dowry:40}
 ];
 export const CHILD_NAMES = {m:['奥斯瑞克','瓦尔特','阿兰'],f:['艾莉诺','海伦娜','茉德']};

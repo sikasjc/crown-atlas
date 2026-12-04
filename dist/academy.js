@@ -1,4 +1,5 @@
 // Each lesson runs in its own campaign. Only successful game actions and observable outcomes earn a mark.
+import {emptyGear} from './gear-data.js';
 import {createGame,SITES} from './simulation.js';
 import {enlistTroops} from './troop-tree.js';
 import {transferSettlement} from './conquest.js';
@@ -112,7 +113,7 @@ export function newLesson(id,certified=false){
   if(!course)throw Error('没有这节新手课程。');
   const g=createGame(),s=g.state,p=s.player,site=sites[course.site];
   if(site.id!=='ravenhold')Object.assign(p,{at:site.id,x:site.x,z:site.z});
-  s.tutorial={id,marks:{},certified};s.speed=0;
+  s.tutorial={id,marks:{},certified};s.speed=0;s.player.gear=emptyGear();
   if(id!=='arrival'){s.stage=1;p.renown=18;p.silver=260;p.food=80;}
   if(['field','siege','defense','crown'].includes(id))p.faction=walen;
   if(id==='estate'||id==='defense')s.time=21;

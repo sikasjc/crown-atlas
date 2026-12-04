@@ -3,6 +3,7 @@
 // a market that has just been sold a load pays less for the next one until the glut clears.
 import {buyPrice,sellPrice} from './renown.js';
 import {holderOf} from './nobility.js';
+import {packRoom} from './gear-data.js';
 
 export const GOODS={
   iron:{name:'铁锭',base:26,icon:'swords',use:'枪头、马掌与甲片'},
@@ -13,23 +14,29 @@ export const GOODS={
   salt:{name:'盐',base:18,icon:'coin',use:'腌肉、制革与过冬'},
   fish:{name:'腌鱼',base:12,icon:'port',use:'耐放的行军口粮'},
   furs:{name:'毛皮',base:34,icon:'feather',use:'北境的冬衣与贵人的领口'},
-  herbs:{name:'草药',base:22,icon:'book',use:'伤药与熏香'}
+  herbs:{name:'草药',base:22,icon:'book',use:'伤药与熏香'},
+  wool:{name:'羊毛',base:15,icon:'flag',use:'毡帐、军毯与过冬的呢料'},
+  honey:{name:'蜂蜜',base:20,icon:'sun',use:'蜜酒、药引与宴席上的甜食'},
+  amber:{name:'琥珀',base:40,icon:'ring',use:'首饰、念珠与送给贵人的礼'},
+  oil:{name:'橄榄油',base:24,icon:'coin',use:'灯油、膳食与圣礼'}
 };
 export const goodIds=Object.keys(GOODS);
 // Every holding has its staple (grain, cloth, or the keep of a garrison) and may have specialties.
 export const OUTPUTS={
   ravenhold:[],ashford:['timber'],goldfield:[],westgate:['stone'],saltport:['salt'],frostwatch:['furs'],reedmoor:['fish'],
   dawnabbey:['herbs'],northhaven:['fish'],southbay:['wine'],ironvale:['iron'],cedarfall:['timber'],icebay:['furs','fish'],
-  westmead:['horses'],vinehill:['wine'],saltpans:['salt']
+  westmead:['horses'],vinehill:['wine'],saltpans:['salt'],
+  eyrie:[],stonewell:['stone','wool'],thornpass:[],millbrook:['fish','wool'],highmoor:['horses'],larkfield:['wool','timber'],
+  honeyvale:['honey'],thornwick:['iron'],lampabbey:['herbs','honey'],amberhall:['amber'],oliveford:['oil','wine'],sunmarch:['amber','salt']
 };
 const STAPLES={谷物:'谷物',织布:'织布',守备:''};
-const CRAFT={ravenhold:'织布',westgate:'关税',frostwatch:'军械'};
+const CRAFT={ravenhold:'织布',westgate:'关税',frostwatch:'军械',thornpass:'关税',eyrie:'织布',amberhall:'织布'};
 // What each kind of settlement is short of.
 const WANTS={
-  capital:{iron:1.12,timber:1.08,stone:1.1,horses:1.12,wine:1.15,salt:1.08,fish:1.05,furs:1.15,herbs:1.1},
-  fort:{iron:1.15,timber:1.08,stone:1.12,horses:1.1,salt:1.05},pass:{iron:1.12,timber:1.08,horses:1.08,wine:1.05},
-  port:{timber:1.15,iron:1.05,wine:1.1,furs:1.08,herbs:1.05},abbey:{wine:1.12,salt:1.05,stone:1.08,fish:1.08},
-  village:{salt:1.1,iron:1.06,herbs:1.06},manor:{salt:1.1,iron:1.06,horses:1.05,timber:1.05}
+  capital:{iron:1.12,timber:1.08,stone:1.1,horses:1.12,wine:1.15,salt:1.08,fish:1.05,furs:1.15,herbs:1.1,wool:1.08,honey:1.1,amber:1.2,oil:1.1},
+  fort:{iron:1.15,timber:1.08,stone:1.12,horses:1.1,salt:1.05,wool:1.06},pass:{iron:1.12,timber:1.08,horses:1.08,wine:1.05},
+  port:{timber:1.15,iron:1.05,wine:1.1,furs:1.08,herbs:1.05,amber:1.1,oil:1.08,wool:1.05},abbey:{wine:1.12,salt:1.05,stone:1.08,fish:1.08,oil:1.1,honey:1.05},
+  village:{salt:1.1,iron:1.06,herbs:1.06,oil:1.05,honey:1.05},manor:{salt:1.1,iron:1.06,horses:1.05,timber:1.05}
 };
 export const LOT=3,GLUT_STEP=.05,GLUT_FLOOR=.55;
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
@@ -61,7 +68,7 @@ const B=s=>s.produce||restoreProduce(s);
 
 export const cargoCount=s=>Object.values(B(s).cargo).reduce((a,n)=>a+n,0);
 // Each follower can lead one laden pack beast beside the lord's own six.
-export const cargoCap=s=>clamp(6+(s.player.troops||0),8,40);
+export const cargoCap=s=>clamp(6+(s.player.troops||0),8,40)+packRoom(s);
 export function outputsOf(site){
   const staple=STAPLES[site.product]||'',craft=CRAFT[site.id]||staple;
   return {staple:craft||staple,goods:(OUTPUTS[site.id]||[]).map(key=>({key,...GOODS[key]}))};

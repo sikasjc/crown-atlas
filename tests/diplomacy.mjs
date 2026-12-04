@@ -96,5 +96,5 @@ const treaty=createGame();transferSettlement(treaty.state,site('westgate'),banne
 assert.ok(!claim(treaty,'westgate'));assert.equal(standing(treaty.state,'灰杉家族'),0);
 const unrecorded=JSON.parse(treaty.save());delete unrecorded.favor;unrecorded.relations[church]=true;
 const allied=createGame(unrecorded);assert.equal(standing(allied.state,church),40);
-assert.equal(createGame(allied.save()).state.npcs.length,11);
+assert.equal(createGame(allied.save()).state.npcs.length,15);
 console.log('好感上下限与结盟、失地扣减、真实调兵和路上截击、驻军守城胜负、驻守时迎战、教团失去唯一修院后的反攻以及往返存档均已通过。');

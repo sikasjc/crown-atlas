@@ -18,7 +18,11 @@ import { restoreHappenings, dawnHappening, happeningView, happeningAct } from '.
 import { restoreOutposts, dawnOutposts, outpostView, outpostAct } from './outposts.js';
 import { restoreTalk } from './talk.js';
 import { restoreHouses, housesDay, backFeud } from './houses.js';
+import { restoreTitles, titlesDay, titlesView, takeDuchy, takeKingdom, forgeClaim, dejure, standingIn, dejureLegend } from './titles.js';
 import { restoreProduce, produceDay, goodsMarket, buyGood, sellGood, cargoView, GOODS } from './produce.js';
+import { restoreGear } from './gear-data.js';
+import { gearDay, battleWear, battleLoot, fealtyGift, grantGear, leaderPower, heroStats, spared, gearView, shopView, kitView, partyKit, equip, unequip, buyGear, sellGear, mendGear, discardGear, giftGear, SHOPS } from './gear.js';
+import { gearBonus } from './gear-data.js';
 import { buyPrice, sellPrice, clothBar, tradeNote, musterBar, volunteers, renownNeed, restoreFame, witnessFame, fameView, audienceBar } from './renown.js';
 
 // Every save records the release that wrote it. A campaign from any other release is refused, not migrated.
@@ -34,7 +38,9 @@ function versionMismatch(value) {
 const NORTH = '灰杉家族';
 const LEAGUE = '潮汐商盟';
 const CHURCH = '晨钟教团';
-const FACTIONS = [CROWN, NORTH, LEAGUE, CHURCH, FREE_BANNER];
+const WEST = '苍岭王国';
+const SOUTH = '琥珀王国';
+const FACTIONS = [CROWN, NORTH, LEAGUE, CHURCH, FREE_BANNER, WEST, SOUTH];
 const garrisonBase = {capital:96,fort:76,pass:60,port:54,abbey:40,manor:32,village:32};
 const garrisonCapacity = (site,market) => garrisonBase[site.type]+8*market.level;
 
@@ -54,7 +60,20 @@ export const SITES = [
   { id: 'icebay', name: '冰湾站', type: 'village', x: 34, z: -120, faction: LEAGUE, product: '守备', description: '商盟设在北岬峡湾里的皮货站。猎户与渔人每逢开冻便带着貂皮和腌鱼下山，换走南方的盐、布与铁器。' },
   { id: 'westmead', name: '西牧庄园', type: 'manor', x: -74, z: -26, faction: CROWN, product: '谷物', description: '西风海岸的草场庄园。海风吹不倒的矮草养出了鸦境最耐跑的马，王室骑兵的坐骑历来在这里挑选。' },
   { id: 'vinehill', name: '圣藤酒庄', type: 'manor', x: 42, z: 64, faction: CHURCH, product: '谷物', description: '南境丘陵向阳坡上的修会酒庄。修士们照看的老藤已有百年，每年头一桶新酒照例送往晨钟修院的圣坛。' },
-  { id: 'saltpans', name: '白盐村', type: 'village', x: 12, z: 80, faction: LEAGUE, product: '守备', description: '南岸滩涂上的煮盐村。退潮后的盐池白得晃眼，商盟的盐车从这里出发，腌肉、制革和过冬都离不开它。' }
+  { id: 'saltpans', name: '白盐村', type: 'village', x: 12, z: 80, faction: LEAGUE, product: '守备', description: '南岸滩涂上的煮盐村。退潮后的盐池白得晃眼，商盟的盐车从这里出发，腌肉、制革和过冬都离不开它。' },
+  // Beyond the Marchwall: the kingdom of Cangling. South of the Amber Strait: the Amber kingdom.
+  { id: 'eyrie', name: '鹰巢城', type: 'capital', x: -190, z: -45, faction: WEST, product: '织布', description: '苍岭王国的王都，筑在两道山梁之间的台地上。王宫的塔楼比城墙高出一倍，据说第一代国王是为了看见界岭那边的炊烟。' },
+  { id: 'stonewell', name: '石泉镇', type: 'village', x: -152, z: -78, faction: WEST, product: '守备', description: '松林边上的采石镇。镇中心那口泉眼终年不冻，石匠和牧羊人都说是自己的祖先先找到的。' },
+  { id: 'thornpass', name: '荆棘关', type: 'pass', x: -117, z: -41, faction: WEST, product: '守备', description: '界岭两段山脊之间唯一的豁口。关墙外种了三排荆棘，苍岭人说它比护城河便宜，也比护城河记仇。' },
+  { id: 'millbrook', name: '磨溪村', type: 'village', x: -228, z: -18, faction: WEST, product: '谷物', description: '西海岸的渔村兼磨坊村。溪水推磨，海风晒鱼，羊群在两者之间的坡地上吃草。' },
+  { id: 'highmoor', name: '高沼堡', type: 'fort', x: -196, z: 36, faction: WEST, product: '守备', description: '高沼公爵的石堡，四面都是长着石楠的荒丘。这里养出的马不高，但能驮着披甲的人跑一整天。' },
+  { id: 'larkfield', name: '云雀庄园', type: 'manor', x: -166, z: 82, faction: WEST, product: '谷物', description: '西风海西岸的大庄园。剪羊毛的季节，整片坡地白得像落了雪，云雀就在羊背上方叫。' },
+  { id: 'honeyvale', name: '蜜谷庄园', type: 'manor', x: -150, z: 136, faction: SOUTH, product: '谷物', description: '两国边境上的养蜂庄园。蜂箱沿着向阳的谷坡一排排码上去，苍岭和琥珀的税吏都说这道坡在自己那一边。' },
+  { id: 'thornwick', name: '棘堡', type: 'fort', x: -112, z: 172, faction: SOUTH, product: '守备', description: '金棘公爵的本堡，扼着琥珀王国通往西边的大道。堡下的矿洞出铁，堡上的铁匠只给戴金棘纹章的人打甲。' },
+  { id: 'lampabbey', name: '长明修院', type: 'abbey', x: -72, z: 200, faction: SOUTH, product: '织布', description: '金脊山南麓的修院，院里有一盏据说点了三百年的灯。修女们种药、养蜂，也替南方的贵族保管遗嘱。' },
+  { id: 'amberhall', name: '琥珀城', type: 'capital', x: -18, z: 160, faction: SOUTH, product: '织布', description: '琥珀王国的王都。城墙用蜜色的砂岩砌成，傍晚的时候整座城像是从里面亮起来的。' },
+  { id: 'oliveford', name: '橄榄渡', type: 'village', x: 24, z: 138, faction: SOUTH, product: '谷物', description: '琥珀海峡南岸的渡口村。老橄榄树比村里最老的人家还老，榨油的石磨一年里只歇两个月。' },
+  { id: 'sunmarch', name: '朝阳堡', type: 'fort', x: 72, z: 170, faction: SOUTH, product: '守备', description: '王国最东边的海防堡垒。守军每天第一个看见日出，也第一个看见从东境海上来的船。' }
 ];
 
 export const ROADS = [
@@ -64,7 +83,11 @@ export const ROADS = [
   ['saltport', 'frostwatch'], ['saltport', 'goldfield'], ['goldfield', 'dawnabbey'],
   ['goldfield', 'reedmoor'], ['frostwatch','northhaven'], ['dawnabbey','southbay'],
   ['westgate','westmead'], ['westgate','ironvale'], ['ironvale','cedarfall'], ['frostwatch','cedarfall'], ['cedarfall','icebay'],
-  ['northhaven','icebay'], ['goldfield','vinehill'], ['dawnabbey','vinehill'], ['vinehill','saltpans'], ['reedmoor','saltpans']
+  ['northhaven','icebay'], ['goldfield','vinehill'], ['dawnabbey','vinehill'], ['vinehill','saltpans'], ['reedmoor','saltpans'],
+  // The road over the Marchwall, the king's roads of Cangling, the border road and the Amber highways.
+  ['westmead','thornpass'], ['thornpass','eyrie'], ['eyrie','stonewell'], ['thornpass','stonewell'], ['eyrie','millbrook'], ['eyrie','highmoor'],
+  ['millbrook','highmoor'], ['highmoor','larkfield'], ['larkfield','honeyvale'], ['honeyvale','thornwick'], ['thornwick','amberhall'],
+  ['thornwick','lampabbey'], ['lampabbey','amberhall'], ['amberhall','oliveford'], ['amberhall','sunmarch'], ['oliveford','sunmarch']
 ];
 
 const byId = Object.fromEntries(SITES.map(site => [site.id, site]));
@@ -139,7 +162,11 @@ function newGame() {
     ['tideguard', '商盟护路军', 'patrol', 'marshal', LEAGUE, 'saltport', 'reedmoor'],
     ['abbeyguard', '晨钟守望军', 'patrol', 'marshal', CHURCH, 'dawnabbey', 'southbay'],
     ['sten', '斯滕的矿车队', 'caravan', 'trader', NORTH, 'ironvale', 'cedarfall'],
-    ['pia', '皮娅的盐车队', 'caravan', 'trader', LEAGUE, 'saltpans', 'vinehill']
+    ['pia', '皮娅的盐车队', 'caravan', 'trader', LEAGUE, 'saltpans', 'vinehill'],
+    ['eyrieguard', '苍岭王家骑队', 'patrol', 'marshal', WEST, 'eyrie', 'thornpass'],
+    ['amberguard', '琥珀巡边骑队', 'patrol', 'marshal', SOUTH, 'amberhall', 'thornwick'],
+    ['wulf', '伍尔夫的羊毛车队', 'caravan', 'trader', WEST, 'larkfield', 'eyrie'],
+    ['dalia', '达莉娅的油车队', 'caravan', 'trader', SOUTH, 'oliveford', 'amberhall']
   ];
   const npcs = roster.map(([id, name, kind, job, faction, home, target], i) => {
     const start = job === 'raider' ? {x:10,z:7} : roadPoint(byId[home], byId[target], .22 + (i % 3) * .16);
@@ -216,7 +243,9 @@ function dailyTurn(s) {
   }
   nobilityDay(s, record);
   housesDay(s, record);
+  titlesDay(s, record);
   produceDay(s, record, SITES);
+  gearDay(s, record);
   dawnHappening(s, record);
   dawnOutposts(s, record, byId);
 }
@@ -462,6 +491,7 @@ function options(s, siteId) {
   }
   // Local specialties are bought where they are made; whatever the pack train carries can be sold anywhere.
   if (!s.tutorial) {
+    if (SHOPS[siteId]) add('outfitter', '市集', '逛' + SHOPS[siteId].name, '武器、衣甲、饰品与坐骑 · 修整行装 · 每七日换一批货', '', () => '你走进' + SHOPS[siteId].name + '。' + SHOPS[siteId].blurb);
     const goods = goodsMarket(s, site, SITES), note = tradeNote(s) && ' · ' + tradeNote(s);
     for (const o of goods.offers) add('buy-good-' + o.good, '市集', '购入' + o.name, o.units + ' 担 · ' + o.price + ' 银币 · 货栈存 ' + o.have + ' 担 · ' + GOODS[o.good].use + note, o.reason, () => {
       const done = buyGood(s, site, o.good, SITES);
@@ -480,12 +510,14 @@ function options(s, siteId) {
     add('swear','领地','宣誓效忠'+house,'加入'+house+'，可在其领地征兵；日后攻占的土地亦归其所有。',
       p.renown<15?'需 15 威望（可先在鸦冠城领受敕令）':standing(s,house)<0?'当地领主要求好感达到 0':'',()=>{
         p.faction=house;
-        return '你向'+house+'宣誓效忠，获得在其领地征募正规兵的资格。';
+        const gift=fealtyGift(s,house,null);
+        return '你向'+house+'宣誓效忠，获得在其领地征募正规兵的资格。'+(gift?' '+gift:'');
       });
     add('found','领地','自立'+FREE_BANNER,'建立独立势力，日后攻占的土地归你统治 · 需 18 威望、70 银币',
       p.renown<18?'需 18 威望（可通过主线或委托积累）':p.silver<70?'尚缺 '+(70-p.silver)+' 银币（需 70 银币）':'',()=>{
         p.silver-=70;p.faction=FREE_BANNER;
-        return '你以自己的名义升起鸦旗。'+FREE_BANNER+'正式成立，第一块领地仍需亲自争取。';
+        const gift=fealtyGift(s,FREE_BANNER,null);
+        return '你以自己的名义升起鸦旗。'+FREE_BANNER+'正式成立，第一块领地仍需亲自争取。'+(gift?' '+gift:'');
       });
   }
   const movers=resettlementSize(site,market);
@@ -580,7 +612,7 @@ function meetParty(s, npc) {
 
 const positiveInt = value => Number.isSafeInteger(value) && value >= 0;
 const pointIsValid = point => point && Number.isFinite(point.x) && Number.isFinite(point.z)
-  && Math.abs(point.x) <= 101 && point.z >= -149 && point.z <= 95;
+  && point.x >= -267 && point.x <= 101 && point.z >= -149 && point.z <= 229;
 const siteExists = id => typeof id === 'string' && Object.hasOwn(byId, id);
 const routeIsValid = route => Array.isArray(route) && route.length <= 800 && route.every(pointIsValid);
 const moraleIsValid = value => Number.isFinite(value) && value >= 0 && value <= 100;
@@ -661,7 +693,7 @@ export function createGame(saved) {
   restoreStories(state,FACTIONS);
   expireStories(state,record);
   restoreVoyage(state);
-  restoreLore(state);restoreChains(state);restoreLandmarks(state);restoreHappenings(state);restoreOutposts(state,FACTIONS);restoreTalk(state);restoreFame(state);restoreHouses(state);restoreProduce(state);
+  restoreLore(state);restoreChains(state);restoreLandmarks(state);restoreHappenings(state);restoreOutposts(state,FACTIONS);restoreTalk(state);restoreFame(state);restoreHouses(state);restoreTitles(state);restoreProduce(state);restoreGear(state);
   const p = state.player;
   restoreSiegeTrain(p);
   if(p.troopBands!==undefined&&!validTroopBands(p.troopBands,p.roster,p.troops))throw new Error('兵种名册数据无效。');
@@ -692,9 +724,10 @@ export function createGame(saved) {
     if(party===p){
       playerRoster(state);
       // A marshal on the family council drills the household troops.
-      const drill=1+marshalBonus(state);status.combat*=drill;status.powerFactor*=drill;
-      status.power=Math.round(troopStrength(p.troopBands)*status.powerFactor);
+      const kit=gearBonus(state),drill=(1+marshalBonus(state))*(1+kit.command/100);status.combat*=drill;status.powerFactor*=drill;
+      status.power=Math.round(troopStrength(p.troopBands)*status.powerFactor)+kit.power;status.gearPower=kit.power;
     }
+    else if(state.npcs.includes(party)&&['marshal','raider'].includes(party.job)){const lead=leaderPower(state,party);status.power+=lead;status.gearPower=lead;}
     return status;
   };
   function stopPlayer() {
@@ -893,7 +926,8 @@ export function createGame(saved) {
       settlement:site?{...site,faction:market.faction,level:market.level}:null,title,enemyName:npc?npc.name:site.name+'守备军',
       enemyId:npc?.id??null,terrain:ally.biome,routeTerrain:ally.terrain,enemies,allies,troops:p.troops,
       allyRoster,allyDeployment,enemyRoster:opposition,playerFactors:factors(ally),enemyFactors:factors(enemy),
-      playerPower:Math.round(troopStrength(allyDeployment)*ally.powerFactor),enemyPower:Math.round(enemies*enemy.powerFactor),weather:state.weather,season:state.season};
+      playerPower:Math.round(troopStrength(allyDeployment)*ally.powerFactor)+(ally.gearPower||0),enemyPower:Math.round(enemies*enemy.powerFactor)+(npc?leaderPower(state,npc):0),weather:state.weather,season:state.season,
+      enemyJob:npc?.job||null,hero:state.tutorial?null:heroStats(state)};
     lockTroopPromotion(state,true);
     return {ok:true,message:'部队准备列阵。',battle:structuredClone(pendingBattle)};
   }
@@ -907,7 +941,7 @@ export function createGame(saved) {
     const report = result.report?.friendly;
     // Old rider-only callers report one loss count plus the campaign's fixed cost for that outcome.
     const legacyCost = {victory:1,defeat:4,retreat:1}[result.outcome] || 0;
-    return casualties(pendingBattle.allyRoster,report,legacyCost + (Number(result.fallen) || 0));
+    return spared(state,casualties(pendingBattle.allyRoster,report,legacyCost + (Number(result.fallen) || 0)));
   }
   function previewBattle(result) {
     const delta = {troops:0,silver:0,renown:0,food:0,morale:0};
@@ -978,6 +1012,11 @@ export function createGame(saved) {
     message += witnessBattle(state,battle,result,record);
     message += witnessChainBattle(state,battle,result,record);
     message += consumeSiegeEngines(p,battle,result);
+    if(!state.tutorial){
+      message += battleLoot(state,battle,win);
+      message += battleWear(state,result.outcome);
+      if(win&&!battle.enemyId&&!battle.conquest&&state.stage===6)message += ' '+grantGear(state,'oath',['oathblade'],null,'霜峭堡的守臣连同王冠一并交出了先王的佩剑。');
+    }
     message += ' 本战折损 ' + (-delta.troops) + ' 兵。';
     record(state,message,win && !battle.enemyId && !battle.conquest ? 'quest' : 'war');
     return {ok:true,message,delta,training};
@@ -1019,6 +1058,20 @@ export function createGame(saved) {
     fame: () => fameView(state),
     // Landmarks, road happenings and outposts are settled where the lord stands; each writes its own line in the chronicle.
     produce:{cargo:()=>cargoView(state)},
+    titles:{view:()=>titlesView(state),legend:()=>dejureLegend(state),dejure:site=>dejure(state,site),standing:id=>standingIn(state,id),
+      duchy:key=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:takeDuchy(state,key,record),kingdom:key=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:takeKingdom(state,key,record),
+      forge:site=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:forgeClaim(state,site,record)},
+    gear:(()=>{
+      const run=(kind,fn)=>(...args)=>{
+        if(pendingBattle)return {ok:false,message:'请先结束当前战斗。'};
+        const result=fn(state,...args);
+        if(result.ok){record(state,result.message,kind);if(result.units&&state.sites[args[0]])recordTrade(state.sites[args[0]],result.units);}
+        return result;
+      };
+      return {view:()=>gearView(state),shop:id=>shopView(state,id),kit:id=>kitView(state,id),party:id=>{const npc=npcById(id);return npc?partyKit(state,npc):null;},
+        equip:(u,slot)=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:equip(state,u,slot),unequip:slot=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:unequip(state,slot),
+        buy:run('trade',buyGear),sell:run('trade',sellGear),mend:run('army',mendGear),discard:run('army',discardGear),gift:run('council',giftGear)};
+    })(),
     houses:{back:(faction,side)=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:backFeud(state,faction,side,record)},
     landmarks:{view:id=>landmarkView(state,id),act:(id,key)=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:landmarkAct(state,id,key,record)},
     happenings:{view:()=>happeningView(state),act:key=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:happeningAct(state,key,record)},

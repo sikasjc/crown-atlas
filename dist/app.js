@@ -31,16 +31,19 @@ import { loreCount, LORE_TOTAL } from './lore.js';
 import { RANKS } from './renown.js';
 import { seatStyle, realmLegend } from './houses.js';
 import { outputLine, outputsOf, makersOf, lordShare } from './produce.js';
+import { gearPage, shopPage, kitStrip } from './gear-ui.js';
+import { titlesPage } from './titles-ui.js';
+import { SHOPS } from './gear.js';
 
 const $ = selector => document.querySelector(selector);
 const sites = Object.fromEntries(SITES.map(s=>[s.id,s]));
 const numbers = ['零','一','二','三','四','五'];
-const romanNames = {ravenhold:'RAVENHOLD',ashford:'ASHFORD',goldfield:'GOLDFIELD',westgate:'WESTGATE',saltport:'SALTPORT',frostwatch:'FROSTWATCH',reedmoor:'REEDMOOR',dawnabbey:'DAWN ABBEY',northhaven:'NORTH HAVEN',southbay:'SOUTH BAY',ironvale:'IRONVALE',cedarfall:'CEDARFALL',icebay:'ICE BAY',westmead:'WESTMEAD',vinehill:'VINE HILL',saltpans:'SALT PANS'};
+const romanNames = {ravenhold:'RAVENHOLD',ashford:'ASHFORD',goldfield:'GOLDFIELD',westgate:'WESTGATE',saltport:'SALTPORT',frostwatch:'FROSTWATCH',reedmoor:'REEDMOOR',dawnabbey:'DAWN ABBEY',northhaven:'NORTH HAVEN',southbay:'SOUTH BAY',ironvale:'IRONVALE',cedarfall:'CEDARFALL',icebay:'ICE BAY',westmead:'WESTMEAD',vinehill:'VINE HILL',saltpans:'SALT PANS',eyrie:'EYRIE',stonewell:'STONEWELL',thornpass:'THORN PASS',millbrook:'MILLBROOK',highmoor:'HIGHMOOR',larkfield:'LARKFIELD',honeyvale:'HONEYVALE',thornwick:'THORNWICK',lampabbey:'LAMP ABBEY',amberhall:'AMBERHALL',oliveford:'OLIVEFORD',sunmarch:'SUNMARCH'};
 const resourceTypes = [['silver','银币','coin'],['food','粮草','wheat'],['troops','兵力','swords'],['renown','威望','star']];
-const sections = [['map','王国地图','map'],['military','战场军情','swords'],['quest','任务手记','book'],['realm','领地名册','castle'],['nobles','诸侯宫廷','crown'],['events','王国纪事','feather']];
-const chapters = {diplomacy:['DIPLOMACY','势力外交'],estate:['ESTATE SURVEY','领地发展'],heraldry:['HOUSE HERALDRY','势力纹章'],harbor:['EASTERN WATERS','东境航海'],fleet:['FLEET INTELLIGENCE','海上船讯'],military:['FIELD COMMAND','战场军情'],contact:['FIELD ENCOUNTER','野外遭遇'],court:['DYNASTIC COUNCIL','家族议事'],lord:['HOUSE VALEN','领主与部队'],quest:['CAMPAIGN JOURNAL','任务手记'],realm:['GAZETTEER','领地名册'],events:['ROYAL CHRONICLE','王国纪事'],settings:['CAMPAIGN SETTINGS','战役设置'],npc:['ON THE ROAD','行军队伍'],victory:['THE CORONATION','鸦境加冕']};
+const sections = [['map','王国地图','map'],['military','战场军情','swords'],['gear','行装','armor'],['quest','任务手记','book'],['realm','领地名册','castle'],['nobles','诸侯宫廷','crown'],['events','王国纪事','feather']];
+const chapters = {gear:['ARMS & HARNESS','行装与坐骑'],gearshop:['OUTFITTER','铺子'],diplomacy:['DIPLOMACY','势力外交'],estate:['ESTATE SURVEY','领地发展'],heraldry:['HOUSE HERALDRY','势力纹章'],harbor:['EASTERN WATERS','东境航海'],fleet:['FLEET INTELLIGENCE','海上船讯'],military:['FIELD COMMAND','战场军情'],contact:['FIELD ENCOUNTER','野外遭遇'],court:['DYNASTIC COUNCIL','家族议事'],lord:['HOUSE VALEN','领主与部队'],quest:['CAMPAIGN JOURNAL','任务手记'],realm:['GAZETTEER','领地名册'],events:['ROYAL CHRONICLE','王国纪事'],settings:['CAMPAIGN SETTINGS','战役设置'],npc:['ON THE ROAD','行军队伍'],victory:['THE CORONATION','鸦境加冕']};
 chapters.academy=['FIELD MANUAL','新手教程'];
-Object.assign(chapters,{nobles:['GREAT HOUSES','诸侯宫廷'],peer:['CHARACTER','人物'],dynasty:['DYNASTY','家族谱系'],codex:['GAZETTEER OF THE MARCHES','鸦境志'],landmark:['OFF THE ROAD','野外地标'],happening:['ON THE MARCH','路途见闻'],outpost:['STRONGHOLD','据点']});
+Object.assign(chapters,{nobles:['GREAT HOUSES','诸侯宫廷'],peer:['CHARACTER','人物'],dynasty:['DYNASTY','家族谱系'],codex:['GAZETTEER OF THE MARCHES','鸦境志'],landmark:['OFF THE ROAD','野外地标'],happening:['ON THE MARCH','路途见闻'],outpost:['STRONGHOLD','据点'],titles:['TITLES & CLAIMS','头衔谱牒']});
 const route=screenRoute(location.hash),course=getLesson(route.lesson);
 const keyName=course?lessonKey(course.id):campaignKey(route.slot);
 const lessonExitLabel=route.slot?'返回正式战役':'返回主菜单';
@@ -49,6 +52,7 @@ let handbookSelection=course?.id||resumeLesson(book),confirmLessonReset=false,la
 const safe = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let game,s,p,court,conversation,storageAvailable=true,loadWarning='',protectOldSave=false,lastSaved=null,saveConflict=false;
 let estateId=null,houseFilter='all',peerId=null,dynastyKey=null,ledgerTrail=[];
+let gearPick=null,gearNote='',gearGift=null,shopSite=null,titleNote='',realmMode='realm';
 let harborPage='chart',requestedHarbor=null,fleetId=null,militaryPage='scouts',three=null,inBattle=false,atlas=null,selected=null,siteTab=null,section=null,npcId=null,lastPanelKey='',pauseSpeed=1;
 let sound=false,audioContext=null,toastTimer,confirmRestart=false,settingsMessage='';
 let journalPage='main',shownRank=null,landmarkId=null,outpostId=null,sceneLine='',seenMarks=new Set(),shownHappening=null;
@@ -187,10 +191,18 @@ let realmKey='';
 function renderRealms(force){
   const legend=$('#realm-legend');
   if(legend.hidden)return;
-  const rows=realmLegend(s),key=JSON.stringify(rows);
+  const dejure=realmMode==='dejure'&&!s.tutorial,rows=dejure?game.titles.legend():realmLegend(s),key=realmMode+JSON.stringify(rows);
   if(!force&&key===realmKey)return;
   realmKey=key;
-  legend.innerHTML='<div class="view-heading"><strong>'+icon('realms',14)+' 势力范围</strong><button class="paper-close" data-realms-close aria-label="关闭势力范围">'+icon('close',14)+'</button></div>'+
+  const head='<div class="view-heading"><strong>'+icon('realms',14)+(dejure?' 法理版图':' 势力范围')+'</strong><button class="paper-close" data-realms-close aria-label="关闭势力范围">'+icon('close',14)+'</button></div>'+
+    (s.tutorial?'':'<div class="realm-modes" role="tablist"><button role="tab" data-realm-mode="realm" aria-selected="'+!dejure+'" class="'+(dejure?'':'selected')+'">实际势力</button><button role="tab" data-realm-mode="dejure" aria-selected="'+dejure+'" class="'+(dejure?'selected':'')+'">法理头衔</button></div>');
+  if(dejure){
+    legend.innerHTML=head+rows.map(k=>'<div class="realm-crown">'+icon('crown',12)+'<strong>'+k.name+'</strong><small>'+k.holder+'</small></div>'+k.duchies.map(d=>
+      '<button class="realm-key duchy'+(d.mine?' mine':'')+'" data-realm-site="'+d.site+'" style="--house:'+d.color+';--trim:#f3e9cf" title="在地图上查看'+d.name+'"><i>'+icon('castle',12)+'</i><span><strong>'+d.name+(d.disputed?'<em>争议 '+d.disputed+'</em>':'')+'</strong><small>'+d.holder+'</small></span><b>'+d.counties+'<small>伯爵领</small></b></button>').join('')).join('')+
+      '<p>按谱牒着色：每块颜色是一个公爵领，粗线是王国之间的法理边界。与“实际势力”对不上的地方，就是宣称与战争的由头。</p>';
+    return;
+  }
+  legend.innerHTML=head+
     rows.map(r=>{const t=factionThemes[r.faction]||{};
       return '<button class="realm-key'+(r.mine?' mine':'')+'" data-realm-site="'+(r.capital||'')+'" style="--house:'+(t.primary||'#63685f')+';--trim:'+(t.metal||'#e4d9bc')+'" title="在地图上查看'+r.title+'"><i>'+icon(t.mark||'banner',13)+'</i><span><strong>'+r.title+
         '<em>'+r.tier+'</em></strong><small>'+[r.house?'执政 '+r.house:r.ruler,r.capitalName?r.style+' '+r.capitalName:''].filter(Boolean).join(' · ')+'</small></span><b>'+r.seats+'<small>领地'+(r.posts?'+'+r.posts:'')+'</small></b></button>';}).join('')+
@@ -198,12 +210,14 @@ function renderRealms(force){
 }
 function showRealms(on){
   const legend=$('#realm-legend');
-  legend.hidden=!on;atlas?.realms(on);
+  legend.hidden=!on;atlas?.realms(on,s.tutorial?'realm':realmMode);
   $('[data-map="realms"]').setAttribute('aria-pressed',String(!!on));
   if(on)renderRealms(true);
 }
 $('#realm-legend').onclick=e=>{
   if(e.target.closest('[data-realms-close]'))return showRealms(false);
+  const mode=e.target.closest('[data-realm-mode]')?.dataset.realmMode;
+  if(mode){realmMode=mode;atlas?.realms(true,mode);return renderRealms(true);}
   const site=e.target.closest('[data-realm-site]')?.dataset.realmSite,spot=site&&SITES.find(x=>x.id===site);
   if(spot){atlas?.setFollow(false);atlas?.center(spot.x,spot.z);}
 };
@@ -365,15 +379,15 @@ function renderSite(force=false){
   const actions=atSea?[]:game.actions(selected);
   const groups=['人物',...new Set(actions.map(a=>a.group))];
   if(!groups.includes(siteTab))siteTab=groups[0];
-  const stateKey=[selected,siteTab,course&&Object.keys(s.tutorial.marks).length,s.contract?.target||'',...Object.entries(s.stories).map(([id,r])=>id+r.phase),...Object.entries(s.chains).map(([id,r])=>id+r.step),local,going,atSea,s.stage,market.faction,s.tutorial?'':seatStyle(s,selected)?.note,market.level,market.population,market.prosperity,market.tradeHistory.join(','),standing(s,market.faction),market.stock,market.garrison,...actions.map(a=>a.id+a.detail+a.reason),siteTab==='人物'?peersAt(s,selected).join(','):''].join('|');
+  const stateKey=[selected,siteTab,course&&Object.keys(s.tutorial.marks).length,s.contract?.target||'',...Object.entries(s.stories).map(([id,r])=>id+r.phase),...Object.entries(s.chains).map(([id,r])=>id+r.step),local,going,atSea,s.stage,market.faction,s.tutorial?'':seatStyle(s,selected)?.note,s.tutorial?'':game.titles.dejure(selected)?.line,market.level,market.population,market.prosperity,market.tradeHistory.join(','),standing(s,market.faction),market.stock,market.garrison,...actions.map(a=>a.id+a.detail+a.reason),siteTab==='人物'?peersAt(s,selected).join(','):''].join('|');
   if(!force&&stateKey===lastPanelKey)return;
   lastPanelKey=stateKey;
   $('#site-panel').dataset.site=selected;
-  const seat=s.tutorial?null:seatStyle(s,selected);
+  const seat=s.tutorial?null:seatStyle(s,selected),law=s.tutorial?null:game.titles.dejure(selected);
   const tabs=groups.map(g=>'<button class="'+(g===siteTab?'selected':'')+'" data-group="'+g+'">'+g+'</button>').join('');
   const services=siteTab==='人物'?peopleList(s,selected,local&&!atSea)+peerRows(s,selected,local&&!atSea):actions.filter(a=>a.group===siteTab).map(a=>buttonAction(a.id,a.label,a.disabled&&local?a.reason:a.detail,a.group==='主线',a.disabled)).join('');
   $('#site-panel').innerHTML='<div class="panel-top"><span class="eyebrow">'+icon('pin',14)+' 领地详情</span><button class="paper-close" data-close-site aria-label="关闭地点详情">'+icon('close',15)+'</button></div>'+
-    siteMasthead(site,market,romanNames[selected],seat)+(seat?'<p class="seat-note">'+icon(seat.capital?'crown':'banner',13)+'<span>'+seat.note+'</span></p>':'')+(course?courseNote(s):'')+estateSummary(site,market)+
+    siteMasthead(site,market,romanNames[selected],seat)+(seat?'<p class="seat-note">'+icon(seat.capital?'crown':'banner',13)+'<span>'+seat.note+'</span></p>':'')+(law?'<button class="seat-note dejure'+(law.disputed?' disputed':'')+'" data-command="titles" title="查看头衔谱牒">'+icon('book',13)+'<span>法理 · '+safe(law.line)+'</span></button>':'')+(course?courseNote(s):'')+estateSummary(site,market)+
     '<div class="site-facts"><span title="本地产出">'+icon('coin',11)+' '+outputLine(site)+'</span><span>驻军 '+market.garrison+'</span><span>'+(fortificationLevel(site,market)?'城防 '+fortificationLevel(site,market)+' 级':'无城墙')+'</span><span>好感 '+standing(s,market.faction)+'</span></div>'+
     (local?'<div class="site-arrival">'+icon(atSea?'port':'horse',15)+(atSea?' 船队已抵达泊位':' 你的队伍已抵达')+'</div>':atSea&&site.type!=='port'?'<p>请先到港口下船，再率队前往此地。</p>':buttonAction('travel',going?'正在前往'+site.name:(atSea?'驶向':'率队前往')+site.name,atSea?'沿沿岸航道前往泊位':'沿可通行的路线行军，到达后即可交互',true,going))+
     (site.type==='port'&&local?buttonAction(atSea?'dock':'harbor',atSea?'下船进港':'港务与船坞',atSea?'系好缆绳，进入港口市集':'登船出海、购买船只或修理船体',true):'')+
@@ -389,7 +403,7 @@ function openLedger(id){
   if(id==='npc'||id==='contact')learn({type:'scout',id:npcId});
   closeSite();held.clear();renderLedger();
   if(!$('#ledger').open)$('#ledger').showModal();
-  activeNav(['heraldry','estate','diplomacy'].includes(id)?'realm':['peer','dynasty','court'].includes(id)?'nobles':['harbor','fleet','codex','landmark','happening','outpost'].includes(id)?'quest':sections.some(([key])=>key===id)?id:'map');chime();
+  activeNav(id==='gearshop'?'gear':['heraldry','estate','diplomacy'].includes(id)?'realm':['peer','dynasty','court','titles'].includes(id)?'nobles':['harbor','fleet','codex','landmark','happening','outpost'].includes(id)?'quest':sections.some(([key])=>key===id)?id:'map');chime();
 }
 // Opening a peer's page from inside the ledger remembers where the player came from.
 function visitLedger(next,setup){
@@ -420,15 +434,19 @@ function renderLedger(){
   $('#close-ledger').ariaLabel=section==='contact'?(s.encounter?.reason==='defense'?'交由驻军守城并关闭':'避开交锋并关闭'):'关闭窗口';
   const body=$('#ledger-body');
   if(section==='peer'&&peerOf(s,peerId))$('#ledger-title').textContent=peerOf(s,peerId).name;
+  if(section==='gearshop'&&SHOPS[shopSite])$('#ledger-title').textContent=SHOPS[shopSite].name;
   if(section==='dynasty'&&dynastyKey)$('#ledger-kicker').textContent='DYNASTY · '+dynastyKey.toUpperCase();
   switch(section){
     case 'nobles':body.innerHTML=realmsPage(s);break;
+    case 'gear':body.innerHTML=gearPage(game,gearPick,gearNote,gearGift);break;
+    case 'gearshop':body.innerHTML=shopPage(game,shopSite,gearNote);break;
     case 'codex':body.innerHTML=codexPage(s);break;
     case 'landmark':body.innerHTML=landmarkPage(game,landmarkId,sceneLine);break;
     case 'happening':body.innerHTML=happeningPage(game);break;
     case 'outpost':body.innerHTML=outpostPage(game,outpostId,settingsMessage);break;
     case 'peer':body.innerHTML=characterPage(s,peerId);break;
     case 'dynasty':body.innerHTML=housePage(s,dynastyKey);break;
+    case 'titles':body.innerHTML=titlesPage(game,titleNote);break;
     case 'academy':
       body.innerHTML=courseHandbook(s,book,handbookSelection,confirmLessonReset,lessonExitLabel);
       break;
@@ -488,7 +506,7 @@ function renderLedger(){
         '<h4>行军队伍</h4>'+s.npcs.map(n=>row('npc:'+n.id,n.name,n.task+(sites[n.target]?' · '+sites[n.target].name:''),'horse')).join('');
       break;
     case 'lord':
-      body.innerHTML='<div class="lord-profile">'+knight()+'<div><h3>埃德里克·瓦伦</h3><p>'+safe(p.faction||'无势力')+' · '+(s.won?'鸦境之王':p.faction?'领主':'自由骑手')+'</p></div></div><div class="roster">'+[['随从',p.troops],['威望',p.renown],['粮草',p.food],['织布',p.cloth]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+(course?'':famePanel()+cargoPanel())+'<h4>行军与补给</h4><p>'+ (s.sea.aboard?'领主正率船队航行于东境海':p.pursuit?'正在追截'+(s.npcs.find(n=>n.id===p.pursuit)?.name||'敌军'):p.destination?'正在前往'+sites[p.destination].name:p.waypoint?'正在向选定地点行军':p.at?'队伍驻扎在'+sites[p.at].name:'队伍驻扎在野外')+'。每日消耗 '+Math.max(1,Math.ceil(p.troops/10))+' 粮草，可在各地市集或村庄补给。正规新兵须于本方势力领地招募，自由骑手可在市镇雇用独立佣兵。</p>'+row('diplomacy','查看势力外交','查看诸侯好感、盟约与收复军动向','banner')+'<h4>领地与盟友</h4><p>'+ (s.estate?'金穗庄园谷仓已修缮，每日按收成收取田租。':'可在金穗庄园出资修缮谷仓，次日起按日收取田租。')+'<br>缔盟势力：'+(Object.keys(s.relations).filter(k=>s.relations[k]).map(safe).join('、')||'尚未缔结盟约')+'。</p>'+row('milarmy','查看部队编制','查看兵种路线、晋升老兵或招募新兵','swords')+row('court','召集家族议会',s.court.spouse?'现任配偶 · '+s.court.spouse:'议会职位、季节政令与家族婚约','shield')+row('nobles','诸侯宫廷','各势力统治者、继承人、议会与家族','crown')+row('peer:player','你的人物卡','能力、性格与家人','feather')+row('locate','在地图上定位队伍','','locate');
+      body.innerHTML='<div class="lord-profile">'+knight()+'<div><h3>埃德里克·瓦伦</h3><p>'+safe(p.faction||'无势力')+' · '+(s.won?'鸦境之王':p.faction?'领主':'自由骑手')+'</p></div></div><div class="roster">'+[['随从',p.troops],['威望',p.renown],['粮草',p.food],['织布',p.cloth]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+(course?'':famePanel()+cargoPanel())+'<h4>行军与补给</h4><p>'+ (s.sea.aboard?'领主正率船队航行于东境海':p.pursuit?'正在追截'+(s.npcs.find(n=>n.id===p.pursuit)?.name||'敌军'):p.destination?'正在前往'+sites[p.destination].name:p.waypoint?'正在向选定地点行军':p.at?'队伍驻扎在'+sites[p.at].name:'队伍驻扎在野外')+'。每日消耗 '+Math.max(1,Math.ceil(p.troops/10))+' 粮草，可在各地市集或村庄补给。正规新兵须于本方势力领地招募，自由骑手可在市镇雇用独立佣兵。</p>'+row('diplomacy','查看势力外交','查看诸侯好感、盟约与收复军动向','banner')+'<h4>领地与盟友</h4><p>'+ (s.estate?'金穗庄园谷仓已修缮，每日按收成收取田租。':'可在金穗庄园出资修缮谷仓，次日起按日收取田租。')+'<br>缔盟势力：'+(Object.keys(s.relations).filter(k=>s.relations[k]).map(safe).join('、')||'尚未缔结盟约')+'。</p>'+(course?'':row('gear','行装与坐骑',gearLine(),'armor'))+row('milarmy','查看部队编制','查看兵种路线、晋升老兵或招募新兵','swords')+row('court','召集家族议会',s.court.spouse?'现任配偶 · '+s.court.spouse:'议会职位、季节政令与家族婚约','shield')+row('nobles','诸侯宫廷','各势力统治者、继承人、议会与家族','crown')+row('peer:player','你的人物卡','能力、性格与家人','feather')+row('locate','在地图上定位队伍','','locate');
       break;
     case 'court': {
       const options=court.decisions(),spouse=spouseId(s),kinRealm=spouse&&peerOf(s,spouse).faction;
@@ -506,7 +524,7 @@ function renderLedger(){
       if(game.isHostile(n.id)){body.innerHTML=contactContent(game,n)+command;break;}
       const near=Math.hypot(n.x-p.x,n.z-p.z)<=9;
       body.innerHTML='<h3>'+safe(n.name)+'</h3><p>'+safe(n.faction)+' · '+safe(n.task)+'<br>出行目标为'+sites[n.target].name+'，已完成 '+n.trips+' 趟行程。</p>'+marchDetails(game.marchStatus(n))+
-        command+'<div class="fact-line"><span>与你的距离</span><strong>'+Math.round(Math.hypot(n.x-p.x,n.z-p.z)*4)+' 里</strong></div>'+
+        command+(course?'':'<h4>领队的行装</h4>'+kitStrip(game.gear.party(n.id).rows))+'<div class="fact-line"><span>与你的距离</span><strong>'+Math.round(Math.hypot(n.x-p.x,n.z-p.z)*4)+' 里</strong></div>'+
         '<p class="meeting-note">'+({trader:'商队愿以 9 银币出售 5 粮草。',marshal:'与巡骑交换军情，可获得 1 威望。',courier:'与使团交换沿途消息，可获得 1 威望。',steward:'收粮队可与你分享 2 粮草。'}[n.job])+'</p>'+
         (near?row('meet','上前交谈','','horse'):'<p>率队靠近后可以会面。可用 WASD 或方向键移动。</p>')+row('npcmap','在地图上定位队伍','','locate');
       break;
@@ -521,8 +539,8 @@ function renderLedger(){
         (course?(route.slot?row('academyExit',lessonExitLabel,'当前课程会保留进度','banner'):''):row('restart',confirmRestart?'确认重新开始':'重新开始战役',confirmRestart?'仅替换存档 '+route.slot:'从鸦冠城开始新的旅程','banner'))+'<div class="help-row"><span>游戏版本</span><strong>'+$('#game-version').textContent+'</strong></div>'+(settingsMessage?'<div class="modal-status" role="status">'+safe(settingsMessage)+'</div>':'');
       body.insertAdjacentHTML('afterbegin',row('mainmenu','返回主菜单',course?'保存本课进度':'保存到战役存档 '+route.slot,'map'));
   }
-  if(['nobles','peer','dynasty','court','harbor','fleet','codex','landmark','outpost'].includes(section)){
-    if(settingsMessage&&!['harbor','fleet','codex','landmark','outpost'].includes(section))body.insertAdjacentHTML('afterbegin','<div class="modal-status" role="status">'+safe(settingsMessage)+'</div>');
+  if(['nobles','peer','dynasty','court','titles','harbor','fleet','codex','landmark','outpost'].includes(section)){
+    if(settingsMessage&&!['harbor','fleet','codex','landmark','outpost','titles'].includes(section))body.insertAdjacentHTML('afterbegin','<div class="modal-status" role="status">'+safe(settingsMessage)+'</div>');
     if(ledgerTrail.length){
       const [previous,lastPeer,lastHouse]=ledgerTrail.at(-1),name=previous==='peer'?peerOf(s,lastPeer)?.name:previous==='dynasty'?HOUSES[lastHouse]?.dynasty:null;
       body.insertAdjacentHTML('afterbegin','<button class="ledger-back" data-command="back">'+icon('right',13)+'<span>返回'+safe(name||chapters[previous][1])+'</span></button>');
@@ -547,6 +565,10 @@ function outputsPanel(site){
   const share=lordShare(s,site);
   return '<div class="trade-heading"><h4>领地产出</h4><span>'+outputLine(site)+'</span></div>'+(o.staple?'<p class="estate-note">本地'+(o.staple==='关税'?'靠过关的车马抽税':o.staple==='军械'?'的工匠为驻军修造军械':'出产'+o.staple)+(o.goods.length?'，另有特产：':'，没有可供驮运的特产。各地特产在这里都卖得上价。')+'</p>':'')+
     (rows?'<div class="output-list">'+rows+'</div><p class="estate-note">特产只在产地的市集购入，运得离产地越远卖价越高；同一处连续出货会压低行情，过几日恢复。'+(share?'亲领此地的领主每七日可得特产岁入 '+share+' 银币。':'')+'</p>':'');
+}
+function gearLine(){
+  const v=game.gear.view(),worn=v.slots.filter(r=>r.entry),weak=worn.filter(r=>r.entry.fit<1).length;
+  return '已装备 '+worn.length+' / '+v.slots.length+' 件 · 战力 +'+v.total.power+' · 行军 +'+v.total.speed+'%'+(v.feed?' · 坐骑日耗 '+v.feed+' 粮草':'')+(weak?' · '+weak+' 件需要修整':'');
 }
 function cargoPanel(){
   const c=game.produce.cargo();
@@ -575,6 +597,7 @@ $('#site-panel').addEventListener('click',async event=>{
   if(btn.dataset.group){siteTab=btn.dataset.group;return renderSite(true);}
   if(!btn.dataset.act)return;
   if(btn.dataset.act==='estate-report'){estateId=selected;return openLedger('estate');}
+  if(btn.dataset.act==='outfitter'&&!btn.disabled){shopSite=selected;gearNote='';gearGift=null;return openLedger('gearshop');}
   if(btn.dataset.act==='harbor'){harborPage='chart';return openLedger('harbor');}
   if(btn.dataset.act==='dock'){const outcome=game.sea.dock();if(outcome.ok)learn();respond(outcome);return;}
   if(btn.dataset.act==='travel'){
@@ -724,7 +747,34 @@ $('#ledger-body').addEventListener('click',async e=>{
     const [previous,lastPeer,lastHouse]=ledgerTrail.at(-1);ledgerTrail=ledgerTrail.slice(0,-1);
     peerId=lastPeer;dynastyKey=lastHouse;openLedger(previous);$('#ledger').scrollTop=0;return;
   }
+  if(cmd==='gearshop'&&SHOPS[id]){shopSite=id;gearNote='';gearGift=null;return visitLedger('gearshop');}
+  if(cmd==='gear'){
+    const api=game.gear,again=()=>{renderHud();renderSite(true);renderLedger();};
+    if(!id||id==='open'){gearNote='';return section==='gear'?renderLedger():visitLedger('gear');}
+    if(id==='pick'){gearPick=Number(choice)===gearPick?null:Number(choice);gearNote='';return renderLedger();}
+    if(id==='slot'){gearPick=null;gearNote='这个位置空着。从下面的行囊里点选一件'+({weapon:'武器',offhand:'副手',helm:'头冠',armor:'衣甲',trinket1:'饰品',trinket2:'饰品',mount:'坐骑'}[choice]||'行装')+'，再点“装备”。';return renderLedger();}
+    if(id==='giftto'&&peerOf(s,choice)){gearGift=choice;gearPick=null;gearNote='';return visitLedger('gear');}
+    if(id==='giftend'){gearGift=null;gearNote='';return renderLedger();}
+    const at=section==='gearshop'?shopSite:p.at;
+    const result=id==='on'?api.equip(choice):id==='off'?api.unequip(choice):id==='buy'?api.buy(shopSite,choice):id==='sell'?api.sell(at,choice):
+      id==='mend'?api.mend(at,choice):id==='drop'?api.discard(choice):id==='give'?api.gift(choice,gearGift):null;
+    if(!result)return;
+    gearNote=result.message;
+    if(result.ok){
+      save();chime(id==='buy'||id==='give');
+      if(['sell','drop','give'].includes(id))gearPick=null;
+      if(id==='give'){const to=gearGift;gearGift=null;gearNote='';notify(result.message);peerId=to;settingsMessage=result.message;renderHud();return openLedger('peer');}
+    }
+    return again();
+  }
   if(cmd==='nobles')return visitLedger('nobles');
+  if(cmd==='titles'){titleNote='';return visitLedger('titles');}
+  if(cmd==='titlesite'&&sites[id])return showSite(id,true);
+  if(cmd==='title'){
+    const result=id==='duchy'?game.titles.duchy(choice):id==='kingdom'?game.titles.kingdom(choice):id==='forge'?game.titles.forge(choice):{ok:false,message:''};
+    if(result.ok){save();chime();}
+    titleNote=result.message;notify(result.message);renderHud();renderLedger();return;
+  }
   if(cmd==='journal'){journalPage=id;renderLedger();$('#ledger').scrollTop=0;$('.journal-tabs .selected')?.focus({preventScroll:true});return;}
   if(cmd==='codex')return visitLedger('codex');
   if(cmd==='happening')return visitLedger('happening');

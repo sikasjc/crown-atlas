@@ -14,7 +14,7 @@ function visit(game,id) {
   assert.equal(game.state.player.at,id);
 }
 function winSortie(battle){
-  const fight=createSkirmish(battle);
+  const fight=createSkirmish({...battle,hero:null});
   fight.deploy('infantry',{formation:'shield'});
   fight.command('all',{order:'advance'});
   for(let step=0;step<60*120&&!fight.outcome;step++){

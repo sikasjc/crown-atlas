@@ -5,6 +5,7 @@ import {heightAt} from './terrain.js';
 import {SITES} from './simulation.js';
 import {OUTPOST_SLOTS} from './outposts.js';
 import {factionThemes,independentTheme} from './faction-themes.js';
+import {DUCHIES,DUCHY_OF} from './titles.js';
 
 const STEP=.5,W=Math.round((extent.east-extent.west)/STEP),Hh=Math.round((extent.south-extent.north)/STEP);
 const REACH={capital:46,fort:38,port:36,pass:34,abbey:34,manor:34,village:34,outpost:17};
@@ -46,9 +47,13 @@ export function createRealmOverlay(T,scene){
   const mesh=new T.Mesh(geometry,new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
   mesh.renderOrder=2;mesh.visible=false;
   scene.add(mesh);
-  let key='';
+  let key='',mode='realm';
+  // In the de jure view the land is washed by duchy, and the borders between kingdoms are inked heavier.
+  const shade=(c,k)=>c.map(v=>Math.round(v*k));
   function paint(state){
-    const anchors=realmAnchors(state),factions=[...new Set(anchors.map(a=>a.faction))],mask=landMask();
+    const dejure=mode==='dejure';
+    const anchors=dejure?SITES.filter(site=>DUCHY_OF[site.id]).map(site=>({x:site.x,z:site.z,faction:DUCHY_OF[site.id],reach:(REACH[site.type]||34)+6})):realmAnchors(state);
+    const factions=[...new Set(anchors.map(a=>a.faction))],mask=landMask(),crown=factions.map(f=>dejure?DUCHIES[f].kingdom:f);
     const owner=new Int8Array(W*Hh).fill(-1);
     for(let j=0;j<Hh;j++)for(let i=0;i<W;i++){
       if(!mask[j*W+i])continue;
@@ -58,14 +63,14 @@ export function createRealmOverlay(T,scene){
       if(pick>=0)owner[j*W+i]=factions.indexOf(anchors[pick].faction);
     }
     const image=ctx.createImageData(W,Hh),px=image.data;
-    const fill=factions.map(f=>rgb((factionThemes[f]||independentTheme).primary)),ink=factions.map(f=>rgb((factionThemes[f]||independentTheme).dark));
+    const fill=factions.map(f=>dejure?rgb(DUCHIES[f].color):rgb((factionThemes[f]||independentTheme).primary)),ink=factions.map((f,i)=>dejure?shade(fill[i],.55):rgb((factionThemes[f]||independentTheme).dark));
     for(let j=0;j<Hh;j++)for(let i=0;i<W;i++){
       const o=owner[j*W+i];if(o<0)continue;
       // How close this cell lies to another realm, the wilds or the shore.
       let edge=9;
       for(let r=1;r<=4&&edge===9;r++)for(const [dx,dz] of [[r,0],[-r,0],[0,r],[0,-r],[r,r],[-r,-r],[r,-r],[-r,r]]){
         const u=i+dx,v=j+dz;
-        if(u<0||v<0||u>=W||v>=Hh||owner[v*W+u]!==o){edge=r;break;}
+        if(u<0||v<0||u>=W||v>=Hh||owner[v*W+u]!==o){edge=r;if(dejure&&r>1&&u>=0&&v>=0&&u<W&&v<Hh&&owner[v*W+u]>=0&&crown[owner[v*W+u]]===crown[o])edge=5;break;}
       }
       const p=(j*W+i)*4,border=edge<=2,c=border?ink[o]:fill[o];
       px[p]=c[0];px[p+1]=c[1];px[p+2]=c[2];
@@ -76,10 +81,10 @@ export function createRealmOverlay(T,scene){
   }
   return {
     get visible(){return mesh.visible;},
-    show(on){mesh.visible=!!on;if(!on)return;key='';},
+    show(on,next){mesh.visible=!!on;if(next)mode=next;if(!on)return;key='';},
     update(state){
       if(!mesh.visible)return;
-      const now=SITES.map(site=>state.sites[site.id].faction).join()+'|'+Object.entries(state.outposts||{}).map(([id,o])=>id+o.faction+o.built).join()+'|'+
+      const now=mode+'|'+SITES.map(site=>state.sites[site.id].faction).join()+'|'+Object.entries(state.outposts||{}).map(([id,o])=>id+o.faction+o.built).join()+'|'+
         Object.values(factionThemes).map(t=>t.primary).join();
       if(now===key)return;
       key=now;paint(state);

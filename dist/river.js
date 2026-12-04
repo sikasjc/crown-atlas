@@ -25,7 +25,7 @@ export function riverWidth(z) { return .38 + Math.max(0,Math.min(1,(z+55)/113))*
 export function riverBank(z,side) { return riverX(z) + side*.55*riverWidth(z); }
 export function inRiver(x,z) {
   const center = riverX(z), radius = .55*riverWidth(z);
-  return z > source && x > center-radius && x < center+radius;
+  return z > source && z < 96 && x > center-radius && x < center+radius;
 }
 
 export function alongBank(from,dx,dz) {

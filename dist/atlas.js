@@ -506,5 +506,5 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
     }
     renderer.render(scene,camera);
   }
-  return {realms(on){realmOverlay.show(on);return realmOverlay.visible;},draw,select,center,zoomBy:view.zoomBy,facing:view.facing,rotate:view.rotate,north:view.north,locate(){follow=true;center(game.state.player.x,game.state.player.z);},reset(){follow=false;view.reset();},setFollow(value){follow=value;}};
+  return {realms(on,mode){realmOverlay.show(on,mode);return realmOverlay.visible;},draw,select,center,zoomBy:view.zoomBy,facing:view.facing,rotate:view.rotate,north:view.north,locate(){follow=true;center(game.state.player.x,game.state.player.z);},reset(){follow=false;view.reset();},setFollow(value){follow=value;}};
 }

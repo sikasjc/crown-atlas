@@ -55,7 +55,7 @@ const volume=id=>settlementInfo(SITES.find(site=>site.id===id),s.sites[id]).trad
 const act=(id,place)=>assert.ok(g.act(id,place).ok,id);
 assert.equal(g.act('buy-stock','ashford').ok,false);
 assert.equal(volume('ashford'),0);
-assert.equal(g.actions('ravenhold').filter(a=>a.group==='市集').length,4);
+assert.equal(g.actions('ravenhold').filter(a=>a.group==="市集").length,5);
 assert.equal(volume('ravenhold'),0);
 act('buy-stock','ravenhold');act('sell-stock','ravenhold');act('buy-cloth','ravenhold');
 assert.equal(volume('ravenhold'),25);

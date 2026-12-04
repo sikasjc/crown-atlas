@@ -1,3 +1,4 @@
+import { marchPace } from './gear-data.js';
 import { biomeAt, roadPoint } from './terrain-geography.js';
 import { riverX,riverWidth,riverBank,inRiver,alongBank,riverPassage } from './river.js';
 
@@ -17,7 +18,7 @@ const cell = (x, z, width) => Math.floor(x / width) * 512 + Math.floor(z / width
 const cart = party => party?.job === 'trader' || party?.job === 'steward';
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-const within = p => Number.isFinite(p?.x) && Number.isFinite(p.z) && Math.abs(p.x) <= 98 && p.z >= -146 && p.z <= 92;
+const within = p => Number.isFinite(p?.x) && Number.isFinite(p.z) && p.x >= -264 && p.x <= 98 && p.z >= -146 && p.z <= 226;
 const coordinates = ({ x, z }) => ({ x, z });
 
 function addToBucket(buckets, key, value) {
@@ -106,7 +107,7 @@ export function createNavigation(sites, roads) {
     const climate = WEATHER[weather] || WEATHER.晴天;
     const morale = clamp(party.morale ?? 82, 0, 100);
     const troops = party.troops ?? party.strength;
-    const speedFactor = spec[cart(party) ? 1 : 0] * climate[0] * (.84 + .16 * morale / 100);
+    const speedFactor = spec[cart(party) ? 1 : 0] * climate[0] * (.84 + .16 * morale / 100) * marchPace(party);
     const combat = spec[2] * climate[1], powerFactor = combat * (.65 + .35 * morale / 100);
     return { biome, terrain: terrain || biome, passable: !!terrain, onRoad: terrain === '驿道',
       morale, moraleRate: spec[3] + climate[2], troops, speedFactor, speed: (BASE_SPEED[party.job] || 10) * speedFactor,

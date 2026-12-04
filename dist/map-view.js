@@ -7,7 +7,7 @@ export function horizontalVector(right, down, yaw) {
 
 const degrees = Math.PI / 180;
 const clamp = (n,a,b) => Math.min(b,Math.max(a,n));
-const NORTH=extent.north,SOUTH=extent.south;
+const NORTH=extent.north,SOUTH=extent.south,WEST=extent.west,EAST=extent.east;
 
 export function createMapView(camera, renderer, canvas, {pick,tap,hover,onPan}) {
   const container=canvas.parentElement;
@@ -22,8 +22,8 @@ export function createMapView(camera, renderer, canvas, {pick,tap,hover,onPan}) 
     const xExtent=(aspect*absCos+absSin/Math.sin(pitch))/2;
     const zExtent=(aspect*absSin+absCos/Math.sin(pitch))/2;
     const normalSpan=aspect<.78?Math.min(132,73/aspect):clamp(164/aspect,79,93);
-    span=Math.min(normalSpan/zoom,148/xExtent,(SOUTH-NORTH-4)/2/zExtent);
-    x=clamp(x,-149+xExtent*span,149-xExtent*span);
+    span=Math.min(normalSpan/zoom,(EAST-WEST-4)/2/xExtent,(SOUTH-NORTH-4)/2/zExtent);
+    x=clamp(x,WEST+1+xExtent*span,EAST-1-xExtent*span);
     z=clamp(z,NORTH+1+zExtent*span,SOUTH-1-zExtent*span);
     camera.left=-span*aspect/2; camera.right=-camera.left;
     camera.top=span/2; camera.bottom=-camera.top;
