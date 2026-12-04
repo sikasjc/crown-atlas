@@ -1,3 +1,4 @@
 /.openai/
 .DS_Store
 __pycache__/
+/AGENTS.local.md

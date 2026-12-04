@@ -2,6 +2,8 @@
 
 游戏源码与单文件发布版都保存在 `sikasjc/crown-atlas`。下列命令均从仓库根目录执行。[在线游戏](https://sikasjc.github.io/crown-atlas/)
 
+如果仓库根目录存在 `AGENTS.local.md`，维护时也请阅读其中的本机说明。
+
 ## 源码入口
 
 - 在 `dist/` 中编辑 HTML、CSS 和 JavaScript。`dist/index.html` 包含页面结构和版本号 `#release-version`，`dist/entrance.js` 负责进入主菜单、战役或教程。
