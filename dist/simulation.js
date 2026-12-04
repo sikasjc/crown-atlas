@@ -9,6 +9,18 @@ import { fortificationLevel, siegeWorkshop, restoreSiegeTrain, siegeBreachValid,
 import { standing, changeFavor, makeAlliance, mobilizeCounters, marchCounter, resolveCounterBattle } from './diplomacy.js';
 import { startingTroops, validTroopBands, enlistTroops, deployTroops, lockTroopPromotion, settleTroopBattle, troopStrength } from './troop-tree.js';
 import { PORTS, createMaritime } from './maritime.js';
+import { createNobility, nobilityDay, marshalBonus, scoutCover, grantSeat } from './nobility.js';
+import { restoreVoyage, completeVoyage } from './voyage.js';
+
+// Every save records the release that wrote it. A campaign from any other release is refused, not migrated.
+// Keep this in step with #release-version in index.html.
+export const GAME_VERSION = 'v1.2.0';
+const versionLabel = value => typeof value === 'string' && /^v\d+(\.\d+){0,3}$/.test(value) ? value : typeof value === 'number' ? '旧版' : '未知版本';
+function versionMismatch(value) {
+  const found = versionLabel(value), error = new Error('存档版本（' + found + '）与当前版本（' + GAME_VERSION + '）不符，无法加载。');
+  error.name = 'SaveVersionMismatch'; error.found = found;
+  return error;
+}
 
 const NORTH = '灰杉家族';
 const LEAGUE = '潮汐商盟';
@@ -120,7 +132,7 @@ function newGame() {
     return npc;
   });
   return {
-    version: 2, battleSerial:0, encounter:null, encounterCooldown:0, day: 1, time: 0, speed: 1, season: '春季', weather: '晴天', stage: 0, won: false,
+    version: GAME_VERSION, battleSerial:0, encounter:null, encounterCooldown:0, day: 1, time: 0, speed: 1, season: '春季', weather: '晴天', stage: 0, won: false,
     player: { name: '埃德里克·瓦伦', house: CROWN, faction:null, x: -3.3, z: 1.9, heading: -.8, at: 'ravenhold',
       destination: null, waypoint:null, pursuit:null, repathAt:0, morale:88, route: [], silver: 160, food: 60, troops: 6, troopBands:startingTroops(6), renown: 12, cloth: 0 },
     sites, npcs, estate: false, contract: null, contractCount: 0, lastWork: {}, relations: {},
@@ -182,6 +194,7 @@ function dailyTurn(s) {
     const seasonNote = { 春季: '春季伊始，各领地农产恢复常平。', 夏季: '夏季来临，日照丰沛，各领地谷物收成提高。', 秋季: '秋季将至，麦浪连绵，各领地迎来一年最丰盛的收成。', 冬季: '寒冬降临，农作减产，行军与补给须格外谨慎。' }[s.season];
     record(s, seasonNote);
   }
+  nobilityDay(s, record);
 }
 
 const otherSite = (current, ids, score) => ids.filter(id => id !== current).sort((a, b) => score(b) - score(a))[0];
@@ -532,26 +545,6 @@ const routeIsValid = route => Array.isArray(route) && route.length <= 800 && rou
 const moraleIsValid = value => Number.isFinite(value) && value >= 0 && value <= 100;
 const timeIsValid = value => Number.isFinite(value) && value >= 0;
 
-function migrateRoadCampaign(s, baseline) {
-  if (!s.player || !Array.isArray(s.npcs) || s.npcs.length !== 6) return;
-  const oldRoute = value => Array.isArray(value) && value.length <= 800 && value.every(positiveInt);
-  if (!pointIsValid(s.player) || !oldRoute(s.player.route) || (s.player.destination !== null && !siteExists(s.player.destination))) return;
-  if (!s.npcs.every((n,i) => pointIsValid(n) && n.id === baseline.npcs[i].id && oldRoute(n.route) && siteExists(n.target))) return;
-  const p = s.player, recovery = navigation.recoveryPoint(p);
-  if (!recovery) return;
-  Object.assign(p,recovery,{morale:88, waypoint:null, pursuit:null, repathAt:0});
-  p.route = p.destination ? navigation.plan(p, byId[p.destination], p) : [];
-  for (const [i,npc] of s.npcs.entries()) {
-    const where = navigation.recoveryPoint(npc);
-    if (!where) return;
-    Object.assign(npc,where,{morale:82,readyAt:0,repathAt:0,chasing:false,hostile:baseline.npcs[i].hostile});
-    if (npc.job !== 'marshal') npc.strength = baseline.npcs[i].strength;
-    npc.route = planVisit(npc);
-  }
-  s.npcs.push(...baseline.npcs.slice(6));
-  s.encounter = null; s.encounterCooldown = 0; s.version = 2;
-}
-
 function restore(saved) {
   const baseline = newGame();
   if (saved === undefined || saved === null) return baseline;
@@ -561,17 +554,15 @@ function restore(saved) {
   } catch {
     throw new Error('存档内容无法读取。');
   }
-  const invalid = () => { throw new Error('存档版本或数据无效。'); };
-  if (s?.sea === undefined && s?.sites) {
+  const invalid = () => { throw new Error('存档数据无效。'); };
+  if (s?.version !== GAME_VERSION) {
+    if (typeof s?.version === 'string' || typeof s?.version === 'number') throw versionMismatch(s.version);
+    invalid();
+  }
+  if (s.sea === undefined && s.sites) {
     for (const port of PORTS.slice(1)) s.sites[port.id] ??= baseline.sites[port.id];
   }
-  if (s?.version === 1) migrateRoadCampaign(s,baseline);
-  // The previous campaign had seven permanent parties, with the Red Lances in the final slot.
-  if(s?.version===2&&Array.isArray(s.npcs)&&s.npcs.length>=7&&s.npcs[6]?.id==='redlance'&&s.npcs.slice(7).every(n=>n?.reclaim)){
-    s.npcs.splice(7,0,...baseline.npcs.slice(7));
-  }
-  if (s?.version === 2 && s.battleSerial === undefined) s.battleSerial = 0;
-  if (!s || s.version !== 2 || !positiveInt(s.battleSerial) || !positiveInt(s.stage) || s.stage > allSteps.length || s.won !== (s.stage === allSteps.length)
+  if (!positiveInt(s.battleSerial) || !positiveInt(s.stage) || s.stage > allSteps.length || s.won !== (s.stage === allSteps.length)
       || !positiveInt(s.day) || s.day < 1 || !Number.isFinite(s.time) || s.time < 0 || s.time >= DAY_SECONDS
       || ![0, 1, 2, 3].includes(s.speed) || !SEASONS.includes(s.season) || !WEATHER.includes(s.weather)) invalid();
   const p = s.player;
@@ -624,12 +615,26 @@ export function createGame(saved) {
   const state = restore(saved);
   restoreStories(state,FACTIONS);
   expireStories(state,record);
+  restoreVoyage(state);
   const p = state.player;
   restoreSiegeTrain(p);
   if(p.troopBands!==undefined&&!validTroopBands(p.troopBands,p.roster,p.troops))throw new Error('兵种名册数据无效。');
   playerRoster(state);
   let pendingBattle = null;
   const sea = createMaritime(state,record,unitPrice,()=>!!pendingBattle);
+  // The Eastern Waters chain in the journal advances on these sea actions. Its notice rides on the action's own message.
+  const voyageHook=(name,step)=>{
+    const run=sea[name];
+    sea[name]=(...args)=>{
+      const foe=state.sea.encounter,result=run(...args),id=result?.ok&&step(args,foe);
+      const note=id?completeVoyage(state,id,record):'';
+      return note?{...result,message:result.message+' '+note}:result;
+    };
+  };
+  voyageHook('embark',()=>'claim');
+  voyageHook('buyShip',([kind])=>(kind==='galley'||kind==='carrack')&&'escort');
+  voyageHook('trade',()=>'barter');
+  voyageHook('resolveBattle',([outcome],foe)=>outcome?.outcome==='victory'&&foe==='blackfin'&&'pirates');
   const npcById = id => state.npcs.find(n => n.id === id);
   const disputeHooks={sites:byId,record,transfer:transferSettlement,plan:(from,to,party)=>navigation.plan(from,to,party),
     move:(who,dt,weather)=>moveAlongRoute(navigation,who,dt,weather),walls:fortificationLevel};
@@ -638,7 +643,12 @@ export function createGame(saved) {
     if (party === p && state.sea.aboard) return sea.status();
     if(!party)return null;
     const status=navigation.status(party,state.weather);
-    if(party===p){playerRoster(state);status.power=Math.round(troopStrength(p.troopBands)*status.powerFactor);}
+    if(party===p){
+      playerRoster(state);
+      // A marshal on the family council drills the household troops.
+      const drill=1+marshalBonus(state);status.combat*=drill;status.powerFactor*=drill;
+      status.power=Math.round(troopStrength(p.troopBands)*status.powerFactor);
+    }
     return status;
   };
   function stopPlayer() {
@@ -715,7 +725,7 @@ export function createGame(saved) {
     }
     if (npc.strength < 6 && npc.job === 'raider' && npc.readyAt <= now(state)) npc.strength = 12;
     // Raiders patrol the open country and pursue an exposed party, then resume their own itinerary.
-    const chase = npc.job === 'raider' && !state.sea.aboard && !p.at && !localSite(npc) && dist(npc,p) < 16 &&
+    const chase = npc.job === 'raider' && !state.sea.aboard && !p.at && !localSite(npc) && dist(npc,p) < 16 - scoutCover(state) &&
       npc.readyAt <= now(state) && state.encounterCooldown <= now(state) && p.troops >= 3;
     if (chase) {
       if (offer(npc,p.pursuit === npc.id ? 'intercept' : 'ambush')) return;
@@ -909,6 +919,7 @@ export function createGame(saved) {
     } else if (win) {
       const siege = state.stage === 5;
       const change=transferSettlement(state,byId[siteId],claimantFaction(state),Math.min(12,Math.floor((state.sites[siteId].garrison-enemyLoss)/3)),true,true);
+      if(state.sites[siteId].faction===p.faction)grantSeat(state,siteId);
       message=battle.conquest ? change : advance(state,change+(siege ? '霜峭堡守军交还了先王的王冠。' : '骑队击退关前守军，取得关防盟印。'));
     } else {
       const market = state.sites[siteId];
@@ -932,7 +943,11 @@ export function createGame(saved) {
     const message = action.run();
     const kind = { 主线: 'quest', 市集: 'trade', 军务: 'army', 委托: 'contract', 交谈: 'council', 领地: 'council' }[action.group];
     record(state, message, kind);
-    return { ok: true, message };
+    nobilityDay(state, record);
+    // Cloth carried by ship to another harbour completes the first sea trade of the journal chain.
+    const shipped = id === 'sell-cloth' && ['northhaven','southbay'].includes(siteId) && state.sea.claimed && state.sea.moored === siteId;
+    const note = shipped ? completeVoyage(state, 'cargo', record) : '';
+    return { ok: true, message: note ? message + ' ' + note : message };
   }
   const game={
     state,sea,tick,travel,travelTo,move,act,intercept,beginFieldBattle,previewBattle,resolveBattle,evade,marchStatus,fieldReadiness,
@@ -954,6 +969,7 @@ export function createGame(saved) {
     quest: () => currentQuest(state),
     save() {playerRoster(state);return JSON.stringify(state);}
   };
+  game.nobility=createNobility(game,record);
   game.dialogue=createDialogue(game,byId,{record,meetingRequirement,occupied:()=>!!pendingBattle||sea.fighting});
   return game;
 }

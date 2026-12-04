@@ -7,6 +7,7 @@
 ## 源码入口
 
 - 在 `dist/` 中编辑 HTML、CSS 和 JavaScript。`dist/index.html` 包含页面结构和版本号 `#release-version`，`dist/entrance.js` 负责进入主菜单、战役或教程。
+- 存档记录 `dist/simulation.js` 中的 `GAME_VERSION`，它必须与 `#release-version` 一致，`tests/campaign-files.mjs` 会核对二者。读档时版本不同的存档会被拒绝，不做迁移，因此修改版本号会让此前的战役和教程进度都无法加载。
 - 战役规则从 `dist/simulation.js` 读起，地图绘制从 `dist/atlas.js` 读起。野战、攻城和海战的入口分别是 `dist/battle.js`、`dist/siege.js` 和 `dist/naval-battle.js`。
 - 地图、建筑和人物通过代码建模。运行时唯一的第三方库是通过 CDN 加载的 Three.js。站内资源使用相对路径，以兼容项目网址下的 `/crown-atlas/`。
 - 根目录的 `index.html` 是发布文件。`tools/standalone.py` 将源码模块和样式嵌入其中，生成的文件也可以在浏览器中双击打开。

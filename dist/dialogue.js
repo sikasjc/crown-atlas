@@ -24,13 +24,28 @@ const actionReply={audience:'接过敕令，我会去见玛尔塔。',provision:
 const roadServices={trader:['给我五份行粮。','银币 −9 · 粮草 +5'],courier:['我们交换沿途消息。','威望 +1'],steward:['我收下分给旅人的粮食。','粮草 +2'],marshal:['我想交换巡防军情。','威望 +1']};
 
 export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
+  function houseLine(noble){
+    const house=game.nobility.house(noble);
+    return house?'我们'+house.dynasty+'的家训是“'+house.motto+'”。'+house.note:'';
+  }
+  function regardLine(noble){
+    const value=game.nobility.opinion(noble),kin=game.nobility.kin(noble);
+    const lead=kin?'你是我的'+kin+'。':'';
+    return lead+(value>=60?'我信得过你。你若开口，我能办到的都会去办。':value>=30?'你做事有分寸，我愿意和你往来。':value>=10?'眼下还谈不上交情，不过你给我留下的印象不坏。':
+      value>-10?'我还看不清你。诸领的人我见得多了，开头都说得好听。':value>-30?'恕我直言，我对你没什么好感。':'我们之间没什么可谈的。');
+  }
   const s=game.state;
   let id=null,page='greeting',lastReply='',receipt=null;
   const npc=()=>s.npcs.find(n=>n.id===id);
-  const profile=()=>RESIDENTS[id]||(npc()&&traveler(npc()));
+  // Peers of the great houses speak through the same window. Their ids carry a peer- prefix.
+  const peerId=actor=>typeof actor==='string'&&actor.startsWith('peer-')?actor.slice(5):null;
+  const peer=()=>peerId(id);
+  const profile=()=>RESIDENTS[id]||(npc()&&traveler(npc()))||(peer()&&game.nobility.profile(peer()));
   function unavailable(actor){
     if(occupied()||s.encounter||s.sea.encounter)return '请先处理眼前的交锋。';
     if(s.sea.aboard)return '请先下船，再与岸上的人会面。';
+    const noble=peerId(actor);
+    if(noble)return game.nobility.profile(noble)?game.nobility.presence(noble):'眼前没有可以交谈的人。';
     if(Object.hasOwn(RESIDENTS,actor)){
       const site=RESIDENTS[actor].site;
       return s.player.at===site?'':'请先前往'+sites[site].name+'。';
@@ -43,6 +58,13 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
   const link=(key,label,next,note='')=>({key,label,next,note});
   function topicList(){
     const person=profile(),n=npc(),options=[];
+    if(peer()){
+      options.push(link('lore',person.question,'lore'),link('house',houseLine(peer())?'说说你的家族。':'说说你的来历。','house'),link('mind','你怎么看我？','mind'));
+      for(const it of game.nobility.interactions(peer()))if(it.key!=='dismiss')options.push({key:'peer-'+it.key,label:it.label,note:it.note,reason:it.reason,act:()=>{
+        const r=game.nobility.interact(it.key,peer());return {...r,changed:r.ok,notice:r.message};
+      }});
+      return options;
+    }
     if(n){
       options.push(link('road','你们下一站去哪儿？','road'));
       const service=roadServices[n.job];
@@ -66,12 +88,20 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
           options.push(link('post',delivering?'交付来自'+sites[s.contract.from].name+'的密封公文':'打听驿站待送公文','post','驿站委托 · '+postAct.detail));
         }
       }
+      // Residents who are also peers of a house accept the same courtesies as any lord.
+      if(game.nobility.profile(id))for(const it of game.nobility.interactions(id))if(it.key!=='dismiss')options.push({key:'peer-'+it.key,label:it.label,note:it.note,reason:it.reason,act:()=>{
+        const r=game.nobility.interact(it.key,id);return {...r,changed:r.ok,notice:r.message};
+      }});
       options.push(link('lore',person.question,'lore'));
     }
     return options;
   }
   function greeting(){
     const person=profile(),n=npc();
+    if(peer()){
+      const regard=game.nobility.opinion(peer());
+      return regard<=-30?'……你来做什么？有话就说，我没有多少工夫。':person.opening;
+    }
     if(!n){
       const closed=storiesFor(s,id).filter(k=>s.stories[k]?.phase==='closed').sort((a,b)=>s.stories[b].ended-s.stories[a].ended);
       if(closed.length)return rememberedLine(s,closed[0],id);
@@ -108,6 +138,8 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
       title='驿站文书';line=s.contract?'你带的是从'+sites[s.contract.from].name+'发出的密封公文。蜡封完整的话，我这就在驿册上签收结算。':'今日正有一封公文待送邻镇。报酬写在递送单上，收信人验过火漆便当面结清。';
       options.push(...originalActions('委托'));
     }else if(page==='lore')line=person.answer;
+    else if(page==='house'){title='家世';line=houseLine(peer())||'我没有可以夸口的姓氏。走到哪里，哪里就算是家；跟着谁，就替谁把活干好。';}
+    else if(page==='mind'){title='看法';line=regardLine(peer());}
     else if(page==='road'){
       title='行路见闻';
       const targetName=sites[n.target].name;
@@ -133,7 +165,7 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
     if(page==='main'||page==='main-lore'){if(!available.some(o=>o.next==='main'))page='greeting';}
     if(page==='post'&&!available.some(o=>o.next==='post'))page='greeting';
     const data=scene();
-    return {id,person,location:person.site?sites[person.site].name:npc().name,day:s.day,season:s.season,page,lastReply,
+    return {id,person,location:person.site?sites[person.site].name:npc()?.name||'随行营地',day:s.day,season:s.season,page,lastReply,
       ...data,options:data.options.map(({key,label,note,reason})=>({key,label,note,reason}))};
   }
   function close(){id=null;page='greeting';lastReply='';receipt=null;}

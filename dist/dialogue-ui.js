@@ -5,7 +5,7 @@ import {createPortraitScene} from './portrait-scene.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function roleIcon(p){
-  return {regent:'crown',warden:'shield',herbalist:'wheat',steward:'wheat',shipwright:'port',pilot:'port',watchman:'tower',keeper:'key',scribe:'book',miller:'village',courier:'scroll'}[p.look]||'feather';
+  return {regent:'crown',warden:'shield',herbalist:'wheat',steward:'wheat',shipwright:'port',pilot:'port',watchman:'tower',keeper:'key',scribe:'book',miller:'village',courier:'scroll',lord:'crown',lady:'star',knight:'swords',cleric:'abbey',youth:'horse'}[p.look]||'feather';
 }
 export function peopleList(s,site,local){
   return '<div class="residents-list">'+residentsAt(site).map(id=>{

@@ -1,12 +1,14 @@
 import {icon} from './art.js';
 import {LESSONS,currentTask,getLesson,lessonKey,lastLessonKey,lessonStateValid} from './academy.js';
 import {readSlot} from './campaign-files.js';
+import {GAME_VERSION} from './simulation.js';
 export function readCourseBook(){
   const book={};
   for(const lesson of LESSONS){
     try{
       const saved=JSON.parse(readSlot(lessonKey(lesson.id)));
-      if(lessonStateValid(saved,lesson.id))book[lesson.id]=saved.tutorial;
+      // Practice written by another release is not carried over, just like a campaign.
+      if(saved?.version===GAME_VERSION&&lessonStateValid(saved,lesson.id))book[lesson.id]=saved.tutorial;
     }catch{/* A damaged practice chapter cannot prevent access to the others. */}
   }
   return book;

@@ -1,12 +1,10 @@
 import { enlistTroops } from './troop-tree.js';
 import { SITES } from './simulation.js';
 import { recruitmentReason } from './army.js';
-import { changeFavor, makeAlliance } from './diplomacy.js';
+import { changeFavor } from './diplomacy.js';
+import { CANDIDATES, CHARACTERS } from './nobles.js';
+import { marriageOffer } from './nobility.js';
 
-const candidates = [
-  { house:'灰杉家族', name:'阿黛拉·灰杉', title:'北境领主之女', dowry:16 },
-  { house:'潮汐商盟', name:'伊莎贝尔·潮汐', title:'港务总督之女', dowry:32 }
-];
 const siteName=id=>SITES.find(site=>site.id===id)?.name||'';
 const allies=(state,house)=>house===state.player.faction||!!state.relations[house];
 
@@ -14,7 +12,7 @@ export function createCourt(game){
   const s=game.state;
   const previous=s.court;
   s.court={
-    spouse:candidates.some(c=>c.name===previous?.spouse)?previous.spouse:null,
+    spouse:CANDIDATES.some(c=>CHARACTERS[c.id].name===previous?.spouse)?previous.spouse:null,
     lastCouncil:Number.isSafeInteger(previous?.lastCouncil)?previous.lastCouncil:-1
   };
   const court=s.court;
@@ -40,10 +38,11 @@ export function createCourt(game){
       return {id,title:'拨粮赈济佃户',detail:'调拨 12 粮草分予盟友农庄 · 威望 +5 · 对应势力好感 +5',reason:councilReason||(s.player.food<12?'尚缺 '+(12-s.player.food)+' 粮草（需 12 粮草）':!farms.length?'暂无本家或盟友农庄可赈济':''),
         apply(){s.player.food-=12;s.player.renown+=5;farms.forEach((site,i)=>s.sites[site.id].stock+=Math.floor(12/farms.length)+(i<12%farms.length?1:0));for(const house of new Set(farms.map(f=>s.sites[f.id].faction)))changeFavor(s,house,5);court.lastCouncil=season();return '赈粮已送达'+farms.map(f=>f.name).join('、')+'，威望 +5，相关势力好感 +5。';}};
     }
-    const c=candidates.find((_,i)=>id==='marry'+i);
+    // Marriage terms are shared with proposals made in person, so both routes agree on cost and consent.
+    const match=/^marry(\d+)$/.exec(id),c=match&&CANDIDATES[Number(match[1])];
     if(!c)return null;
-    return {id,title:'与'+c.name+'联姻',detail:c.title+' · 与'+c.house+'结盟 · 聘礼 60、随嫁 '+c.dowry+' 银币（净耗 '+(60-c.dowry)+'）· 威望 +4',reason:homeReason||(court.spouse?'家族已有婚约':s.player.renown<15?'需 15 威望（当前 '+s.player.renown+'）':s.player.silver<60?'尚缺 '+(60-s.player.silver)+' 银币（需 60 银币聘礼）':''),
-      apply(){s.player.silver+=c.dowry-60;s.player.renown+=4;makeAlliance(s,c.house);court.spouse=c.name;return c.name+'与你缔结婚约，你与'+c.house+'正式结盟（威望 +4）。此后可在姻亲领地安置流民与拨粮赈济。';}};
+    const offer=marriageOffer(s,c.id,{reason:homeReason});
+    return {id,person:c.id,title:offer.title,detail:offer.detail,reason:offer.reason,apply:offer.apply};
   }
   function act(id){
     const d=decision(id);
@@ -53,5 +52,5 @@ export function createCourt(game){
     if(s.logs.length>60)s.logs.pop();
     return {ok:true,message};
   }
-  return {act,decisions(){return ['levy','relief',...(court.spouse?[]:['marry0','marry1'])].map(id=>{const {apply,...view}=decision(id);return view;});}};
+  return {act,decisions(){return ['levy','relief',...(court.spouse?[]:CANDIDATES.map((_,i)=>'marry'+i))].map(id=>{const {apply,...view}=decision(id);return view;});}};
 }

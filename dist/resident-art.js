@@ -12,26 +12,49 @@ export function createResidentModel(T,person,portrait=false){
     rot.setFromQuaternion(quat.setFromUnitVectors(up,end.normalize()));
     builder.tube(c,[a[0]+end.x*length/2,a[1]+end.y*length/2,a[2]+end.z*length/2],r1,r2,length,[rot.x,rot.y,rot.z]);
   }
-  const long=['regent','herbalist','keeper','scribe','steward'].includes(look);
+  const lady=look==='lady',lord=look==='lord',knight=look==='knight',cleric=look==='cleric',youth=look==='youth';
+  const long=['regent','herbalist','keeper','scribe','steward','lord','lady','cleric'].includes(look);
+  const trim=person.trim||brass,mail='#7c858a';
   for(const side of [-1,1]){
     b.tube(dark,[side*.13,.45,0],.088,.113,.72,[0,0,-side*.035]);
     b.oval(leather,[side*.14,.086,.075],[.11,.086,.196]);
     b.tube(leather,[side*.139,.26,.006],.095,.109,.30);
   }
-  b.tube(cloth,[0,long?.68:.80,0],long?.35:.285,.23,long?.97:.53,[0,.14,0],12);
+  b.tube(cloth,[0,long?.68:.80,0],long?(lady?.43:.35):.285,.23,long?.97:.53,[0,.14,0],12);
+  if(lady)b.tube(dark,[0,.22,0],.445,.43,.06,undefined,12);
   b.oval(cloth,[0,1.224,.002],[.334,.383,.198]);b.tube(dark,[0,1.020,0],.254,.274,.12);
   b.tube(leather,[0,1.021,0],.269,.274,.065);
   b.box(brass,[0,1.023,.250],[.085,.072,.033]);b.box(leather,[0,1.024,.268],[.052,.039,.014]);
   b.tube(skin,[0,1.528,0],.123,.112,.25);
   b.oval(linen,[0,1.439,.006],[.185,.095,.145]);
-  const cloak=['regent','warden','herbalist','keeper','scribe','courier','watchman'].includes(look);
+  const cloak=['regent','warden','herbalist','keeper','scribe','courier','watchman','lord','lady'].includes(look);
   if(cloak){
-    b.face([[-.31,1.43,-.06],[-.22,1.48,-.14],[.21,1.48,-.14],[.33,1.42,-.06],[.37,.65,-.25],[-.34,.69,-.26]],dark);
+    b.face([[-.31,1.43,-.06],[-.22,1.48,-.14],[.21,1.48,-.14],[.33,1.42,-.06],[.37,lady||lord?.2:.65,-.25],[-.34,lady||lord?.22:.69,-.26]],dark);
     for(const side of [-1,1]){
       b.face([[side*.05,1.475,.16],[side*.24,1.50,.07],[side*.345,1.403,.04],[side*.31,1.016,.18],[side*.18,1.207,.197]],cloth);
       rod(b,brass,[side*.07,1.44,.175],[side*.22,1.268,.19],.012);
     }
     b.oval(brass,[.099,1.40,.195],[.044,.046,.019]);b.oval(dark,[.10,1.4,.211],[.022,.024,.009]);
+    // Peers wear a fur collar over the mantle; a lord also carries his chain of office.
+    if(lord||lady){
+      for(let i=0;i<9;i++){const a=(i/8-.5)*2.5;b.oval('#ece2cb',[Math.sin(a)*.27,1.47-Math.abs(Math.sin(a))*.03,Math.cos(a)*.13+.01],[.085,.062,.075]);}
+      if(lord)for(let i=0;i<9;i++){const t=i/8,x=(t-.5)*.30,y=1.41-.16*Math.sin(t*Math.PI);b.oval(trim,[x,y,.205-.012*Math.abs(t-.5)],[.022,.018,.012]);}
+      if(lady){rod(b,brass,[.0,1.0,.255],[.035,.42,.36],.011);b.oval(brass,[.035,.41,.36],[.026,.026,.026]);}
+    }
+  }else if(knight){
+    // A surcoat in house colours over a mail shirt.
+    b.face([[-.205,1.345,.172],[.205,1.345,.172],[.262,.66,.215],[-.262,.66,.215]],cloth);
+    b.face([[-.052,1.346,.176],[.052,1.346,.176],[.066,.661,.219],[-.066,.661,.219]],trim);
+    for(const side of [-1,1])b.oval(iron,[side*.30,1.432,.018],[.16,.08,.17]);
+    b.tube(mail,[0,.62,0],.30,.29,.12,[0,.14,0],12);
+  }else if(cleric){
+    // A plain habit with a stole hanging from the shoulders and the hood folded back.
+    for(const side of [-1,1])b.box(trim,[side*.072,1.02,.208],[.055,.66,.018],[0,0,side*.03]);
+    b.oval(dark,[0,1.45,-.15],[.21,.12,.11]);
+    rod(b,'#e8dfc8',[-.24,1.02,.26],[.24,1.02,.26],.018);
+  }else if(youth){
+    b.face([[-.184,1.337,.17],[.188,1.336,.17],[.24,.78,.20],[-.232,.78,.20]],new T.Color(cloth).lerp(new T.Color('#efe0bd'),.3).getStyle());
+    b.box(trim,[0,1.29,.18],[.26,.035,.012]);
   }else{
     b.face([[-.184,1.337,.17],[.188,1.336,.17],[.24,.78,.20],[-.232,.78,.20]],look==='miller'?'#c3b79c':'#836146');
     for(const side of [-1,1])rod(b,leather,[side*.179,1.335,.185],[side*.24,1.46,.05],.023);
@@ -41,13 +64,27 @@ export function createResidentModel(T,person,portrait=false){
   for(const side of [-1,1]){
     const shoulder=[side*.288,1.365,0],elbow=[side*.37,1.11,.066],hand=side<0?[-.22,raised?1.18:1.06,.268]:[.245,1.048,.23];
     // The right arm keeps its own pivot at the shoulder so a resident can raise a hand in greeting.
-    const limb=side>0?arm:b;
-    b.oval(cloth,shoulder,[.126,.139,.134]);rod(limb,cloth,shoulder,elbow,.115,.096);
-    limb.oval(cloth,elbow,[.10,.10,.10]);
-    rod(limb,cloth,elbow,hand,.105,.079);limb.oval(linen,hand,[.080,.078,.077]);
+    const limb=side>0?arm:b,sleeve=knight?mail:cloth;
+    b.oval(sleeve,shoulder,[.126,.139,.134]);rod(limb,sleeve,shoulder,elbow,.115,.096);
+    limb.oval(sleeve,elbow,[.10,.10,.10]);
+    rod(limb,sleeve,elbow,hand,.105,.079);limb.oval(knight?leather:lady?cloth:linen,hand,[.080,.078,.077]);
     limb.oval(skin,[hand[0],hand[1]+.015,hand[2]+.046],[.063,.077,.069],[-.3,0,side*.28]);
   }
-  if(['regent','scribe','keeper'].includes(look)){
+  if(lord||knight){
+    // A sword rides at the left hip.
+    rod(b,leather,[-.215,.99,.135],[-.30,.40,.235],.034,.028);
+    b.box(iron,[-.212,1.005,.132],[.17,.03,.045],[0,0,-.14]);rod(b,leather,[-.21,1.02,.13],[-.205,1.12,.12],.022);
+    b.oval(brass,[-.204,1.135,.118],[.032,.032,.032]);
+  }
+  if(knight){
+    const kite=[[-.17,1.24,.37],[.13,1.26,.37],[.12,.98,.39],[-.02,.70,.41],[-.17,.97,.39]].map(([x,y,z])=>[x-.21,y,z]);
+    b.face(kite,cloth);b.face(kite.map(([x,y,z])=>[x,y,z-.025]),dark);
+    b.box(trim,[-.235,1.0,.402],[.04,.5,.012],[0,0,-.04]);b.oval(brass,[-.24,1.08,.405],[.035,.035,.016]);
+  }
+  if(youth){
+    rod(arm,'#9a7349',[.246,.96,.25],[.272,1.42,.26],.02);arm.box('#7a5a3e',[.25,1.06,.25],[.13,.026,.03]);
+  }
+  if(['regent','scribe','keeper','cleric'].includes(look)){
     b.box('#623e31',[-.15,1.17,.291],[.22,.285,.066],[-.3,.18,.13]);
     b.box('#d7bf8c',[-.15,1.174,.321],[.20,.261,.041],[-.3,.18,.13]);
     b.box(dark,[-.15,1.182,.348],[.22,.272,.019],[-.3,.18,.13]);
@@ -75,7 +112,8 @@ export function createResidentModel(T,person,portrait=false){
     h.oval(skinShade,[side*.223,-.012,.028],[.021,.042,.013]);
   }
   h.oval(hair,[0,.122,-.040],[.228,.186,.211]);h.oval(hair,[0,.024,-.125],[.219,.225,.134]);
-  const veil=look==='herbalist'||look==='scribe';
+  const female=person.gender==='f'||lady,longHair=lady||(youth&&female);
+  const veil=look==='herbalist'||look==='scribe'||(cleric&&female);
   if(veil){
     h.oval(look==='scribe'?'#c1b9a3':'#a1a386',[0,.145,-.05],[.254,.194,.224]);
     for(const side of [-1,1])h.oval(look==='scribe'?'#bdb7a1':'#a4a58a',[side*.202,-.036,-.06],[.070,.265,.154],[0,0,side*.08]);
@@ -84,12 +122,16 @@ export function createResidentModel(T,person,portrait=false){
     h.oval(iron,[0,.144,-.018],[.243,.20,.216]);h.tube('#a4a69d',[0,.127,0],.243,.240,.065,[-.07,0,0],12);
     for(const side of [-1,1])h.box(iron,[side*.20,-.018,.052],[.053,.226,.072],[.14,0,side*.12]);
     h.box('#a4a69d',[0,.066,.224],[.035,.132,.033],[-.12,0,0]);
-  }else if(['regent','keeper'].includes(look)){
+  }else if(lord||knight||cleric||(youth&&!female)){
+    // Bare heads under their crowns, with a fringe at the brow.
+    h.oval(hair,[0,.178,.118],[.17,.058,.085],[-.25,0,0]);
+  }else if(longHair||['regent','keeper'].includes(look)){
     for(const side of [-1,1]){
       for(let i=0;i<5;i++)h.oval(hair,[side*(.185+.012*Math.sin(2*i)),.08-i*.053,-.052-i*.007],[.06,.058,.083],[0,0,side*.18]);
     }
     h.oval(hair,[0,.045,-.226],[.136,.143,.105]);
-    h.tube(brass,[0,.145,-.01],.224,.223,.048,[-.08,0,0],14);
+    if(longHair)h.oval(hair,[0,-.15,-.16],[.19,.25,.10]);
+    if(!longHair)h.tube(brass,[0,.145,-.01],.224,.223,.048,[-.08,0,0],14);
     if(look==='regent'){
       for(let i=-3;i<=3;i++){
         const a=i*.38;h.spike(brass,[.215*Math.sin(a),.192,.203*Math.cos(a)-.007],.027,i===0?.095:.064,undefined,4);
@@ -102,12 +144,33 @@ export function createResidentModel(T,person,portrait=false){
     h.tube(dark,[0,.138,.003],.231,.233,.058,[-.14,0,-.04],12);
     if(look==='courier'){h.oval('#d2b278',[-.172,.27,-.04],[.040,.12,.018],[.28,0,-.45]);h.oval(brass,[-.183,.179,.073],[.023,.024,.014]);}
   }
+  const gold='#d9b45e';
+  if(person.crown==='crown'){
+    h.tube(gold,[0,.16,-.01],.236,.232,.07,[-.08,0,0],14);
+    for(let i=-3;i<=3;i++){const a=i*.42;h.spike(gold,[.222*Math.sin(a),.235,.21*Math.cos(a)-.012],.032,i%2?.09:.13,undefined,4);}
+    h.oval('#a3343a',[0,.165,.232],[.032,.032,.015]);for(const x of [-.12,.12])h.oval('#3f6a8a',[x,.165,.2],[.022,.022,.012]);
+  }else if(person.crown==='coronet'){
+    h.tube(gold,[0,.155,-.01],.233,.23,.052,[-.08,0,0],14);
+    for(let i=-2;i<=2;i++){const a=i*.6;h.spike(gold,[.222*Math.sin(a),.2,.21*Math.cos(a)-.012],.02,.05,undefined,4);h.oval('#f1ead6',[.222*Math.sin(a),.232,.21*Math.cos(a)-.012],[.022,.022,.022]);}
+  }else if(person.crown==='circlet'){
+    h.tube(gold,[0,.148,-.006],.231,.229,.03,[-.1,0,0],14);h.oval('#5f7fa8',[0,.15,.228],[.024,.024,.012]);
+  }else if(person.crown==='mitre'){
+    for(const z of [.10,-.11])h.face([[-.17,.24,z],[.17,.24,z],[.14,.45,z*.6],[0,.62,z*.15],[-.14,.45,z*.6]],z>0?'#f1e9d4':'#d9cfb6');
+    h.box(gold,[0,.42,.084],[.035,.33,.012],[-.2,0,0]);h.box(gold,[0,.26,.102],[.33,.035,.012]);
+  }
+  if(person.beard){
+    h.oval(hair,[0,-.172,.105],[.158,.128,.118]);h.oval(hair,[0,-.215,.13],[.10,.08,.085]);
+    for(const side of [-1,1])h.oval(hair,[side*.052,-.088,.198],[.064,.02,.03],[0,0,side*-.22]);
+  }
   const material=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
-  const body=new T.Mesh(b.finish(),material),head=new T.Group(),root=new T.Group();
+  // Children are built at four fifths of the height, with a slightly larger head.
+  const stature=youth?.8:1,bodyShape=b.finish();bodyShape.scale(stature,stature,stature);
+  const body=new T.Mesh(bodyShape,material),head=new T.Group(),root=new T.Group();
   head.add(new T.Mesh(h.finish(),material),residentFace(T,person,portrait));
-  const sleeve=arm.finish();sleeve.translate(-.288,-1.365,0);
-  const reach=new T.Mesh(sleeve,material);reach.position.set(.288,1.365,0);
-  head.position.y=1.737;body.add(reach);root.add(body,head);root.userData.head=head;root.userData.arm=reach;return root;
+  const sleeve=arm.finish();sleeve.translate(-.288,-1.365,0);sleeve.scale(stature,stature,stature);
+  const reach=new T.Mesh(sleeve,material);reach.position.set(.288*stature,1.365*stature,0);
+  head.position.y=1.737*stature;head.scale.setScalar(youth?.9:1);
+  body.add(reach);root.add(body,head);Object.assign(root.userData,{head,arm:reach,headY:1.737*stature});return root;
 }
 
 // Each resident keeps a little of their trade beside them on the map.
@@ -155,4 +218,17 @@ export function createResidentProp(T,person){
     if(look==='regent')b.tube('#d5ae65',[.24,1.05,-.1],.025,.03,.16,undefined,6);
   }
   return new T.Mesh(b.finish(),new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide}));
+}
+
+// A peer's standard: a short pole carrying the house colours beside the figure. The flag swings on its own pivot.
+export function createNobleStandard(T,colors){
+  const b=sculpture(T),f=sculpture(T),[field,charge]=colors,wood='#5c4430';
+  b.tube(wood,[0,.95,0],.035,.03,1.9,undefined,6);b.oval('#d5ae65',[0,1.93,0],[.06,.06,.06]);
+  b.box(wood,[.27,1.78,0],[.6,.03,.03]);b.box(wood,[0,.03,0],[.3,.06,.3]);
+  for(const z of [.012,-.012])f.face([[0,1.77,z],[.56,1.77,z],[.56,1.2,z],[.28,1.06,z],[0,1.2,z]],field);
+  f.box(charge,[.28,1.47,0],[.08,.48,.03]);f.box(charge,[.28,1.55,0],[.3,.07,.031]);
+  const material=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide});
+  const root=new T.Group(),flag=new T.Mesh(f.finish(),material);
+  root.add(new T.Mesh(b.finish(),material),flag);root.userData.flag=flag;
+  return root;
 }

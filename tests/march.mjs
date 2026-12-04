@@ -118,21 +118,10 @@ for(const [id,terrain] of Object.entries(paths)) {
   assert.ok(terrain.has('road'),id+' 应能通行驿道');
 }
 
-// Version 1 persisted integer road-node indices, including partial journeys and player ledgers.
+// Version 1 persisted integer road-node indices. Like every save from before v1.2.0, it is now refused instead of converted.
 const legacy=JSON.parse(createGame().save());
 legacy.version=1;legacy.player.destination='goldfield';legacy.player.route=[0,81,82];
-legacy.player.silver=357;legacy.stage=1;legacy.court={spouse:'阿黛拉·灰杉',lastCouncil:0};
-legacy.npcs.length=6;
-for(const n of legacy.npcs){n.route=[1,2];for(const k of ['morale','readyAt','hostile','chasing','repathAt'])delete n[k];}
-for(const k of ['morale','pursuit','waypoint','repathAt'])delete legacy.player[k];
-delete legacy.encounter;delete legacy.encounterCooldown;
-const loaded=createGame(legacy);
-assert.equal(loaded.state.version,2);assert.equal(loaded.state.player.silver,357);
-assert.deepEqual(loaded.state.court,legacy.court);assert.equal(loaded.state.stage,1);
-assert.equal(loaded.state.npcs.length,9);
-assert.ok(loaded.state.player.route.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.z)));
-while(loaded.state.player.destination) loaded.tick(.3);
-assert.equal(loaded.state.player.at,'goldfield');
+assert.throws(()=>createGame(legacy),{name:'SaveVersionMismatch',message:/存档版本（旧版）与当前版本（v[\d.]+）不符，无法加载/});
 // Two immediate sorties use the survivors actually present, even if the garrison has reserves.
 let siegeGame=createGame();
 function siegeAct(id) {
@@ -175,4 +164,4 @@ for(const id of ['westgate','frostwatch']) {
   assert.equal(last.enemies,Math.min(siegeGame.state.sites[id].garrison,second.enemies+1));
   assert.ok(siegeGame.resolveBattle(id,{token:last.token,outcome:'victory',report:{friendly:{fallen:0},enemy:{fallen:0},siege:{keepTaken:true,wallTaken:true,gateBroken:false}}}).ok);
 }
-console.log('越野寻路、桥梁山口与水域边界、地形速度/士气/战力、各类 NPC 自主越野、主动拦截/敌军遭遇、重复野战与精确结算、旧版行军存档迁移均通过。');
+console.log('越野寻路、桥梁山口与水域边界、地形速度/士气/战力、各类 NPC 自主越野、主动拦截/敌军遭遇、重复野战与精确结算、旧版行军存档拒绝读取均通过。');

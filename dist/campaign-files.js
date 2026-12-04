@@ -62,7 +62,10 @@ export function campaignFile(slot){
   const raw=snapshot(slot);
   if(raw===null)return {slot,raw,status:'empty'};
   try{return {slot,raw,status:'ready',...readCampaign(raw)};}
-  catch{return {slot,raw,status:'damaged'};}
+  catch(error){
+    // A campaign written by another release stays on its shelf. It can still be exported, but not loaded.
+    return error.name==='SaveVersionMismatch'?{slot,raw,status:'outdated',version:error.found}:{slot,raw,status:'damaged'};
+  }
 }
 export function writeCampaign(slot,expected,raw){
   if(snapshot(slot)!==expected){

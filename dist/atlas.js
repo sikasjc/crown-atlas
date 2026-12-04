@@ -1,6 +1,7 @@
 import {RESIDENTS,residentsAt,MAIN_SPEAKERS} from './residents.js';
 import {objective} from './personal-quests.js';
-import {createResidentModel,createResidentProp} from './resident-art.js';
+import {createResidentModel,createResidentProp,createNobleStandard} from './resident-art.js';
+import { figureAt, profile as peerProfile, houseOf, peerParty } from './nobility.js';
 import { createTerrain, heightAt } from './terrain.js';
 import { updateSettlementModel, createParty, shadow } from './models.js';
 import { SITES, ROADS } from './simulation.js';
@@ -74,6 +75,42 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
       Object.assign(model.userData,{yaw:side*-.48,turn:side*-.48,beat:residents.size*1.9,body:model.children[0],greet:0,hail:0,met:false});
       model.userData.partyId='resident-'+id;residents.set(id,model);scene.add(model);
     });
+  }
+  // Beside each settlement stands the most eminent peer staying there, under the colours of the house.
+  const peers=new Map();
+  const peerSpots=site=>site.type==='capital'?[[7.6,1.3],[-7.4,.9],[2.6,-6.8]]:[[3.5,2.6],[-3.4,-1.9],[2.3,-3.7],[-5.7,.7]];
+  const dry=(x,z)=>heightAt(x,z)>.35;
+  for(const site of SITES){
+    const spots=peerSpots(site),spot=spots.find(([dx,dz])=>dry(site.x+dx,site.z+dz)&&dry(site.x+dx+(dx>0?1.2:-1.2),site.z+dz-.45))||spots[0];
+    const slot=new T.Group(),x=site.x+spot[0],z=site.z+spot[1];
+    slot.position.set(x,heightAt(x,z),z);slot.visible=false;
+    Object.assign(slot.userData,{site:site.id,key:'',figure:null,side:spot[0]>0?1:-1});
+    peers.set(site.id,slot);scene.add(slot);
+  }
+  const peerCall=document.createElement('button');peerCall.className='resident-call peer-call';peerCall.hidden=true;
+  peerCall.innerHTML=icon('crown',11)+'<span></span>';
+  peerCall.onclick=()=>onNpc('peer-'+peerCall.dataset.person,peerCall);labelsLayer.append(peerCall);
+  function release(object){object.traverse(part=>{part.geometry?.dispose();part.material?.dispose?.();});}
+  let peersCheckedAt=-1;
+  function refreshPeers(state){
+    for(const site of SITES){
+      const slot=peers.get(site.id),id=figureAt(state,site.id),person=id&&peerProfile(state,id);
+      const key=person?[id,person.crown||'',person.aged,person.coat].join('|'):'';
+      slot.visible=!!person;
+      if(key===slot.userData.key)continue;
+      for(const child of [...slot.children]){slot.remove(child);release(child);}
+      Object.assign(slot.userData,{key,id:person?id:null,figure:null,partyId:person?'peer-'+id:undefined});
+      if(!person)continue;
+      const side=slot.userData.side,model=createResidentModel(T,person),colors=houseOf(id)?.colors;
+      model.scale.setScalar(1.08);shadow(T,model,.46,.40,0);
+      Object.assign(model.userData,{yaw:side*-.42,turn:side*-.42,beat:site.x*.37,body:model.children[0],greet:0,hail:0,met:false});
+      slot.add(model);slot.userData.figure=model;
+      if(colors){
+        const standard=createNobleStandard(T,colors),sx=slot.position.x+side*1.15,sz=slot.position.z-.5;
+        standard.position.set(side*1.15,heightAt(sx,sz)-slot.position.y,-.5);standard.rotation.y=side>0?-.35:Math.PI+.35;standard.scale.setScalar(1.12);
+        slot.add(standard);slot.userData.standard=standard;
+      }
+    }
   }
   const call=document.createElement('button');call.className='resident-call';call.hidden=true;
   call.innerHTML=icon('feather',11)+'<span></span>';
@@ -177,7 +214,7 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
   const location = new T.Vector3();
   const raycaster=new T.Raycaster();
   raycaster.params.Line.threshold=.36;
-  const selectable=[...siteModels.values(),...units.values(),...residents.values(),...[...fleets.values()].map(f=>f.model)];
+  const selectable=[...siteModels.values(),...units.values(),...residents.values(),...peers.values(),...[...fleets.values()].map(f=>f.model)];
   function pick(event) {
     const rect=canvas.getBoundingClientRect();
     raycaster.setFromCamera({x:2*(event.clientX-rect.left)/rect.width-1,y:1-2*(event.clientY-rect.top)/rect.height},camera);
@@ -338,6 +375,23 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
     }
   }
   let elapsed=0;
+  function animateFigure(model,x,z,meeting,dt){
+    const m=model.userData;
+    const aim=meeting?Math.atan2(playerLand.position.x-x,playerLand.position.z-z):m.yaw;
+    m.turn=turnTo(m.turn,aim,Math.min(1,dt*3.5));
+    m.greet+=((meeting?1:0)-m.greet)*Math.min(1,dt*3);
+    // A hand goes up for a few seconds when the lord rides in, then settles into small gestures.
+    if(meeting&&!m.met)m.hail=3.4;
+    m.met=!!meeting;m.hail=Math.max(0,m.hail-dt);
+    const raise=Math.min(1,m.hail*1.6)*Math.min(1,(3.4-m.hail)*3);
+    m.arm.rotation.x=-1.75*raise+Math.sin(elapsed*.9+m.beat)*.05*(1-raise)-m.greet*.12*(1-raise)*Math.max(0,Math.sin(elapsed*.8+m.beat));
+    m.arm.rotation.z=raise*(.35+Math.sin(elapsed*9)*.28);
+    const breath=1+Math.sin(elapsed*1.55+m.beat)*.011;
+    m.body.scale.y=breath;m.head.position.y=m.headY*breath;
+    model.rotation.set(Math.sin(elapsed*.5+m.beat)*.012+m.greet*.05*Math.max(0,Math.sin(elapsed*1.1+m.beat)),m.turn,Math.sin(elapsed*.74+m.beat)*.022);
+    m.head.rotation.y=Math.sin(elapsed*.68+m.beat)*(.34-.2*m.greet);
+    m.head.rotation.x=Math.sin(elapsed*.41+m.beat*2)*.05+m.greet*.06*Math.sin(elapsed*1.1+m.beat);
+  }
   function draw(dt){
     elapsed+=dt;
     const state=game.state,p=state.player,ownTheme=factionThemes[p.faction]||independentTheme;
@@ -377,23 +431,23 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
       if(call.dataset.person!==key){call.dataset.person=key;call.querySelector('span').textContent='会见'+RESIDENTS[key].name;call.ariaLabel='与'+RESIDENTS[key].name+'交谈';}
       const model=residents.get(key),pos=model.position;project(call,pos.x,pos.y+3.6,pos.z,-5);
     }
-    // Residents breathe and glance about. They turn to greet a lord who has just ridden in.
-    for(const [id,model] of residents){
-      const m=model.userData,pos=model.position,meeting=here&&here.includes(id);
-      const aim=meeting?Math.atan2(playerLand.position.x-pos.x,playerLand.position.z-pos.z):m.yaw;
-      m.turn=turnTo(m.turn,aim,Math.min(1,dt*3.5));
-      m.greet+=((meeting?1:0)-m.greet)*Math.min(1,dt*3);
-      // A hand goes up for a few seconds when the lord rides in, then settles into small gestures.
-      if(meeting&&!m.met)m.hail=3.4;
-      m.met=!!meeting;m.hail=Math.max(0,m.hail-dt);
-      const raise=Math.min(1,m.hail*1.6)*Math.min(1,(3.4-m.hail)*3);
-      m.arm.rotation.x=-1.75*raise+Math.sin(elapsed*.9+m.beat)*.05*(1-raise)-m.greet*.12*(1-raise)*Math.max(0,Math.sin(elapsed*.8+m.beat));
-      m.arm.rotation.z=raise*(.35+Math.sin(elapsed*9)*.28);
-      const breath=1+Math.sin(elapsed*1.55+m.beat)*.011;
-      m.body.scale.y=breath;m.head.position.y=1.737*breath;
-      model.rotation.set(Math.sin(elapsed*.5+m.beat)*.012+m.greet*.05*Math.max(0,Math.sin(elapsed*1.1+m.beat)),m.turn,Math.sin(elapsed*.74+m.beat)*.022);
-      m.head.rotation.y=Math.sin(elapsed*.68+m.beat)*(.34-.2*m.greet);
-      m.head.rotation.x=Math.sin(elapsed*.41+m.beat*2)*.05+m.greet*.06*Math.sin(elapsed*1.1+m.beat);
+    // Residents and peers breathe and glance about. They turn to greet a lord who has just ridden in.
+    for(const [id,model] of residents)animateFigure(model,model.position.x,model.position.z,here&&here.includes(id),dt);
+    if(elapsed-peersCheckedAt>.6||elapsed<peersCheckedAt){peersCheckedAt=elapsed;refreshPeers(state);}
+    let host=null;
+    for(const slot of peers.values()){
+      const figure=slot.userData.figure;if(!slot.visible||!figure)continue;
+      const meeting=p.at===slot.userData.site&&!state.sea.aboard;
+      animateFigure(figure,slot.position.x,slot.position.z,meeting,dt);
+      const flag=slot.userData.standard?.userData.flag;
+      if(flag)flag.rotation.y=(.12+.3*wind)*Math.sin(elapsed*(1.4+wind*2.2)+slot.position.x)-.08;
+      if(meeting)host=slot;
+    }
+    peerCall.hidden=!host;
+    if(host){
+      const id=host.userData.id,person=peerProfile(state,id);
+      if(peerCall.dataset.person!==id){peerCall.dataset.person=id;peerCall.querySelector('span').textContent='拜见'+person.name;peerCall.ariaLabel='拜见'+person.role+person.name;}
+      project(peerCall,host.position.x,host.position.y+3.6,host.position.z,-5);
     }
 
     // Reuse the marker if a later army contests the same settlement.
@@ -428,11 +482,16 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
       project(playerTag,p.x+offset.x,y+1.8,p.z+offset.z,-5);playerTag.textContent='你的船队';
     }else{placeParty(p,'player',dt);playerTag.textContent='你的队伍';}
     driftDust(dt,state.weather);
-    const npc=hovered&&state.npcs.find(n=>n.id===hovered);
-    npcTag.hidden=!npc;
+    const npc=hovered&&state.npcs.find(n=>n.id===hovered),noble=hovered?.startsWith?.('peer-')&&[...peers.values()].find(slot=>slot.visible&&slot.userData.partyId===hovered);
+    npcTag.hidden=!npc&&!noble;
     if(npc){
-      npcTag.textContent=npc.name+' · '+npc.task;
+      const leader=peerParty(state,npc.id),chief=leader&&peerProfile(state,leader);
+      npcTag.textContent=npc.name+' · '+npc.task+(chief?' · 统领 '+chief.name:'');
       project(npcTag,npc.x,heightAt(npc.x,npc.z)+3.7,npc.z,-3);
+    }else if(noble){
+      const person=peerProfile(state,noble.userData.id);
+      npcTag.textContent=person.name+' · '+person.role;
+      project(npcTag,noble.position.x,noble.position.y+3.3,noble.position.z,-3);
     }
     renderer.render(scene,camera);
   }

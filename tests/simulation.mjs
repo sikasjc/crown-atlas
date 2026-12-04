@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createGame, SITES } from '../dist/simulation.js';
+import { createGame, SITES, GAME_VERSION } from '../dist/simulation.js';
 
 function arrive(game, id) {
   assert.equal(game.travel(id).ok, true);
@@ -73,6 +73,13 @@ game.tick(60);
 game.move(1, 0, 1);
 assert.equal(game.save(), paused);
 for (const invalid of ['', '{}', 'null', { version: 0 }]) assert.throws(() => createGame(invalid));
+// A save written by any other release is refused with both versions named. Nothing is migrated.
+const stale = JSON.parse(paused);
+for (const [version, label] of [['v1.1.1', 'v1.1.1'], ['v9.0', 'v9.0'], [2, '旧版'], ['<b>1.2</b>', '未知版本']]) {
+  stale.version = version;
+  assert.throws(() => createGame(stale), { name: 'SaveVersionMismatch', message: '存档版本（' + label + '）与当前版本（' + GAME_VERSION + '）不符，无法加载。' });
+}
+assert.equal(JSON.parse(createGame(paused).save()).version, GAME_VERSION);
 
 const meeting = createGame();
 const merchant = meeting.state.npcs.find(npc => npc.job === 'trader');

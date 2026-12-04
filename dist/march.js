@@ -256,12 +256,6 @@ export function createNavigation(sites, roads) {
     const shore = {x:bank + side*.22,z:point.z};
     return terrainAt(shore) ? shore : null;
   }
-  function recoveryPoint(point) {
-    if (terrainAt(point)) return coordinates(point);
-    initialize();
-    const nearest = near(point, 12).find(id => terrainAt(nodes[id]));
-    return nearest === undefined ? null : coordinates(nodes[nearest]);
-  }
   function manualStep(from,dx,dz) {
     const next={x:from.x+dx,z:from.z+dz};
     if (costs(from,next)) return next;
@@ -287,7 +281,7 @@ export function createNavigation(sites, roads) {
     if (Math.abs(dz)>Math.abs(dx)) alternatives.reverse();
     return alternatives.find(q=>(q.x!==from.x||q.z!==from.z)&&costs(from,q)) || null;
   }
-  return { terrainAt, status, plan, onRoad, recoveryPoint, groundTarget, manualStep, canWalk(a, b) { return costs(a, b) !== null; } };
+  return { terrainAt, status, plan, onRoad, groundTarget, manualStep, canWalk(a, b) { return costs(a, b) !== null; } };
 }
 
 export function moveAlongRoute(navigation, party, seconds, weather) {

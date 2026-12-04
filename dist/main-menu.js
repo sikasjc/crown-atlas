@@ -1,7 +1,7 @@
 import {icon,crest} from './art.js';
 import {getLesson} from './academy.js';
 import {courseHandbook,readCourseBook,resumeLesson} from './academy-ui.js';
-import {createGame} from './simulation.js';
+import {createGame,GAME_VERSION} from './simulation.js';
 import {campaignSlots,campaignFile,readCampaign,writeCampaign,screenHash,visitScreen,setting,setSetting} from './campaign-files.js';
 import {drawCover} from './cover-art.js';
 
@@ -11,6 +11,7 @@ const pages={new:['NEW CAMPAIGN','新游戏'],load:['CAMPAIGN ARCHIVE','加载�
 const menuIcons={new:'flag',load:'scroll',tutorial:'book',settings:'settings'};
 function slotDetails(file){
   if(file.status==='empty')return '<strong>空存档</strong>';
+  if(file.status==='outdated')return '<strong>存档版本与当前版本不符</strong><small>存档版本 '+esc(file.version)+' · 当前版本 '+esc(GAME_VERSION)+' · 无法加载</small><small>可以导出原文件，或选择这个位置开始新战役。</small>';
   if(file.status==='damaged')return '<strong>暂时无法读取</strong><small>可以导出原文件，或选择这个位置开始新战役。</small>';
   const s=file.game.state;
   return '<strong>'+esc(file.mission)+'</strong><small>'+esc(s.season)+' · 第 '+s.day+' 日 · '+esc(file.place)+'</small><small>'+esc(s.player.faction||'自由骑手')+' · '+s.player.troops+' 名随从 · '+s.player.silver+' 银币</small>';
@@ -41,7 +42,7 @@ function settingsPanel(){
   }).join('')+'<details class="menu-help"><summary>地图操作指南</summary><p>点击聚落可查看详情并率队前往，点击空地可自由行军。拖动平移地图，用滚轮或双指缩放，右键拖动可旋转视角。按空格暂停或继续，按 E 与所在地交互，按 Esc 打开设置。</p></details></section>';
 }
 
-export function openMainMenu(firstPage){
+export function openMainMenu(firstPage,notice=''){
   const dialog=$('#ledger'),body=$('#ledger-body'),title=$('#ledger-title');
   const nav=[...document.querySelectorAll('.cover-nav button')];
   let page,files=[],book,selected,imported=null,overwrite=null,opener=null;
@@ -61,11 +62,11 @@ export function openMainMenu(firstPage){
     if(message){const status=document.createElement('p');status.className='modal-status';status.setAttribute('role','status');status.textContent=message;body.prepend(status);}
     dialog.scrollTop=0;
   }
-  function open(id){
+  function open(id,message=''){
     page=id;overwrite=null;
     if(page==='tutorial'){book=readCourseBook();selected=resumeLesson(book);}
     else if(page!=='settings')files=campaignSlots.map(campaignFile);
-    render();if(!dialog.open)dialog.showModal();title.focus({preventScroll:true});
+    render(message);if(!dialog.open)dialog.showModal();title.focus({preventScroll:true});
   }
   function start(slot,expected){
     try{
@@ -81,7 +82,7 @@ export function openMainMenu(firstPage){
     const file=campaignFile(slot);
     if(page==='load'){
       if(file.status==='ready')visitScreen(screenHash(slot));
-      else{files=campaignSlots.map(campaignFile);render('这份战役已经无法读取，请选择其他存档。');}
+      else{files=campaignSlots.map(campaignFile);render(file.status==='outdated'?'存档 '+slot+' 的版本与当前版本不符，无法加载。':'这份战役已经无法读取，请选择其他存档。');}
     }else if(file.status==='empty')start(slot,null);
     else{overwrite=file;render();$('[data-choice="cancel"]').focus();}
   }
@@ -117,7 +118,7 @@ export function openMainMenu(firstPage){
     try{
       const data=await file.text();if(!input.isConnected||!dialog.open)return;
       imported=readCampaign(data);open('import');
-    }catch{if(input.isConnected&&dialog.open)render('无法导入这个文件。请选择《王冠纪年》导出的正式战役 JSON 存档。');}
+    }catch(error){if(input.isConnected&&dialog.open)render(error.name==='SaveVersionMismatch'?error.message:'无法导入这个文件。请选择《王冠纪年》导出的正式战役 JSON 存档。');}
   };
   $('#close-ledger').onclick=()=>dialog.close();
   dialog.addEventListener('click',e=>{
@@ -135,6 +136,6 @@ export function openMainMenu(firstPage){
     e.preventDefault();nav[(nav.indexOf(document.activeElement)+(e.key==='ArrowUp'?-1:1)+nav.length)%nav.length].focus();
   };
   window.addEventListener('hashchange',()=>location.reload());
-  if(firstPage)open(firstPage);
+  if(firstPage)open(firstPage,notice);
   drawCover($('#cover-art'));
 }

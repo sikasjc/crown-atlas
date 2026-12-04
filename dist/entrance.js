@@ -13,11 +13,13 @@ if(course||file?.status==='ready'){
   openCampaign(file);
 }else{
   let panel=['#load','#tutorial','#settings'].includes(location.hash)?location.hash.slice(1):null;
+  let notice='';
   if(slot){
     panel='load';
+    if(file?.status==='outdated')notice='存档 '+slot+'：存档版本（'+file.version+'）与当前版本（'+version+'）不符，无法加载。';
     const url=new URL(location.href);url.hash='load';history.replaceState(history.state,'',url);
   }
   document.title+=' '+version;
   const {openMainMenu}=await import('./main-menu.js');
-  openMainMenu(panel);
+  openMainMenu(panel,notice);
 }

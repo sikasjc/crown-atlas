@@ -66,7 +66,8 @@ export function createPortraitScene(T,holder){
     if(!visible)return;
     const width=holder.clientWidth,height=holder.clientHeight;if(!width||!height)return;
     const wide=width/height>1.38,span=wide?1.15:1.76;
-    const target=wide?new T.Vector3(-.25,1.54,0):new T.Vector3(0,1.43,0);
+    // Children stand lower, so the camera follows the head rather than a fixed height.
+    const lift=(model?.userData.headY??1.737)-1.737,target=wide?new T.Vector3(-.25,1.54+lift,0):new T.Vector3(0,1.43+lift,0);
     camera.position.set(target.x+.74,target.y+.22,3.9);camera.lookAt(target);
     camera.top=span/2;camera.bottom=-span/2;camera.right=span*width/height/2;camera.left=-camera.right;camera.updateProjectionMatrix();
     renderer.setSize(width,height,false);renderer.render(scene,camera);

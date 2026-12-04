@@ -1,8 +1,8 @@
 // Paint the expression on one sculpted surface so eyelids, cheeks and lips share the head's lighting.
 export function residentFace(T,person,portrait){
-  const aged=['regent','keeper','watchman','warden'].includes(person.look);
-  const broad=['miller','warden','watchman','shipwright'].includes(person.look);
-  const young=person.look==='courier'||person.look==='pilot';
+  const aged=person.aged??['regent','keeper','watchman','warden'].includes(person.look);
+  const broad=['miller','warden','watchman','shipwright','knight'].includes(person.look);
+  const young=person.look==='courier'||person.look==='pilot'||person.look==='youth';
   const canvas=document.createElement('canvas');canvas.width=portrait?768:192;canvas.height=portrait?384:96;
   const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,top=.258,bottom=-.258;
   c.fillStyle=person.skin;c.fillRect(0,0,w,h);

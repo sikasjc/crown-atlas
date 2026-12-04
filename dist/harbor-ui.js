@@ -2,6 +2,7 @@ import { factionThemes, independentTheme } from './faction-themes.js';
 import { PORTS, SHIP_TYPES, REEFS, fleetFaction } from './maritime.js';
 import { coastDepth } from './terrain-geography.js';
 import { icon } from './art.js';
+import { VOYAGE_STEPS, VOYAGE_PATRON, rewardText, voyageProgress, voyageCurrent } from './voyage.js';
 
 const escape = value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const roles = {merchant:'商船队',navy:'水师',pirate:'海盗'};
@@ -77,4 +78,20 @@ export function fleetContent(game,id){
     (sea.aboard&&!close?button('seaPursue:'+id,fleet.role==='pirate'?'追截海盗':'接近船队','沿航道追踪这支船队','port'):'')+
     (close?button('seaEvade','驶离船队','','route'):'')+(close?'':button('seaLocate:'+id,'在地图上定位船队','','locate'));
   return '<div class="fleet-heading">'+icon(glyphs[fleet.role],29)+'<div><small>'+roles[fleet.role]+'</small><h3>'+escape(fleet.name)+'</h3></div></div><p>'+escape(fleet.task)+' · 相距 '+distance+' 里'+(portName(fleet.target)?' · 目的港为'+portName(fleet.target):'')+'。已完成 '+fleet.trips+' 趟航程。</p>'+shipList(fleet.ships)+actions;
+}
+
+// The Eastern Waters chain as it appears in the campaign journal. Its links open the sailing pages.
+export function voyageChain(game){
+  const s=game.state,{sea}=s,done=id=>Object.hasOwn(s.voyage.done,id),count=voyageProgress(s),current=voyageCurrent(s),finished=!current;
+  const where=sea.aboard?(sea.destination&&portName(sea.destination)?'船队正驶向'+portName(sea.destination):'船队正航行于东境海'):
+    sea.claimed?'家族船队停泊在'+portName(sea.moored)+' · '+sea.ships.length+' 艘':'尚未拥有船只';
+  const steps='<ul class="quest-list voyage-steps">'+VOYAGE_STEPS.map(step=>'<li class="'+(done(step.id)?'done':step===current?'current':'')+'"><i></i><span><strong>'+escape(step.title)+(done(step.id)?'（已完成）':'')+'</strong>'+
+    '<small>'+escape(step.text)+'</small><small class="voyage-reward">奖励：'+escape(rewardText(step.reward))+'</small></span></li>').join('')+'</ul>';
+  const links='<div class="voyage-links">'+[['chart','沿岸海图','map'],['fleet','船队与船坞','port'],['traffic','海上船讯','route']].map(([page,label,symbol])=>
+    '<button class="row-button'+(current?.page===page?' suggested':'')+'" data-command="voyage:'+page+'"><span>'+label+'</span>'+icon(symbol,15)+'</button>').join('')+'</div>';
+  return '<article class="story-entry voyage-chain"><header>'+icon('port',16)+'<strong>东境航海</strong><small>'+(finished?'已全部完成':'任务链 · '+count+' / '+VOYAGE_STEPS.length)+'</small></header>'+
+    '<div class="story-meta">委托方：'+VOYAGE_PATRON+'（潮汐商盟）· '+escape(where)+'</div>'+
+    '<p>'+(finished?'五段航程都已走完。往后仍可在三港之间贩运货物、添置战船，或出海截击卷土重来的海盗。':
+      '塞拉在潮汐港船坞替你留了一条圆帆商船，托你把鸦旗的船队带出海。五段航程不分先后，每段奖励只发一次；下方高亮的是建议先走的一段。')+'</p>'+
+    (finished?'<details class="story-notes"><summary>回顾五段航程</summary>'+steps+'</details>':steps)+links+'</article>';
 }
