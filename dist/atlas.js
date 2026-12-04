@@ -10,6 +10,7 @@ import { PORTS, fleetFaction } from './maritime.js';
 import { createShip, animateShip, setShipTheme } from './naval-art.js';
 import { createMapView } from './map-view.js';
 import { createMapLife } from './map-life.js';
+import { createWilds } from './atlas-wilds.js';
 import { settlementInfo } from './settlement-economy.js';
 import { factionThemes, independentTheme } from './faction-themes.js';
 export { factionColors } from './faction-themes.js';
@@ -214,7 +215,8 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
   const location = new T.Vector3();
   const raycaster=new T.Raycaster();
   raycaster.params.Line.threshold=.36;
-  const selectable=[...siteModels.values(),...units.values(),...residents.values(),...peers.values(),...[...fleets.values()].map(f=>f.model)];
+  const wilds=createWilds(T,scene,labelsLayer,(id,tag)=>onNpc(id,tag));
+  const selectable=[...siteModels.values(),...units.values(),...residents.values(),...peers.values(),...[...fleets.values()].map(f=>f.model),...wilds.roots];
   function pick(event) {
     const rect=canvas.getBoundingClientRect();
     raycaster.setFromCamera({x:2*(event.clientX-rect.left)/rect.width-1,y:1-2*(event.clientY-rect.top)/rect.height},camera);
@@ -469,6 +471,7 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
         if(!tag.hidden)project(tag,npc.x,heightAt(npc.x,npc.z)+4.4,npc.z,-2);
       }
     }
+    wilds.update(state,project);
     drawTrail(p,elapsed);
     for(const f of state.sea.fleets)updateFleet(f.id,f,f.x,f.z,f.heading,true,elapsed);
     playerLand.visible=!state.sea.aboard;

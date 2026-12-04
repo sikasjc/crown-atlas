@@ -11,6 +11,13 @@ import { startingTroops, validTroopBands, enlistTroops, deployTroops, lockTroopP
 import { PORTS, createMaritime } from './maritime.js';
 import { createNobility, nobilityDay, marshalBonus, scoutCover, grantSeat } from './nobility.js';
 import { restoreVoyage, completeVoyage } from './voyage.js';
+import { restoreChains, witnessChainBattle } from './chains.js';
+import { restoreLore } from './lore.js';
+import { restoreLandmarks, discoverLandmarks, landmarkView, landmarkAct } from './landmarks.js';
+import { restoreHappenings, dawnHappening, happeningView, happeningAct } from './happenings.js';
+import { restoreOutposts, dawnOutposts, outpostView, outpostAct } from './outposts.js';
+import { restoreTalk } from './talk.js';
+import { buyPrice, sellPrice, clothBar, tradeNote, musterBar, volunteers, renownNeed, restoreFame, witnessFame, fameView, audienceBar } from './renown.js';
 
 // Every save records the release that wrote it. A campaign from any other release is refused, not migrated.
 // Keep this in step with #release-version in index.html.
@@ -195,6 +202,8 @@ function dailyTurn(s) {
     record(s, seasonNote);
   }
   nobilityDay(s, record);
+  dawnHappening(s, record);
+  dawnOutposts(s, record, byId);
 }
 
 const otherSite = (current, ids, score) => ids.filter(id => id !== current).sort((a, b) => score(b) - score(a))[0];
@@ -416,17 +425,19 @@ function options(s, siteId) {
       buy += unitPrice(siteId, { ...market, [ware]: market[ware] - i }, ware);
       saleValue += unitPrice(siteId, { ...market, [ware]: market[ware] + i + 1 }, ware);
     }
-    const sell = Math.floor(saleValue * .8);
-    add('buy-' + ware, '市集', '购买' + name, units + ' ' + name + ' · ' + buy + ' 银币',
-      market[ware] < units ? '本地库存不足' : p.silver < buy && '银币不足', () => {
+    // The lord's standing bends the quote: a stranger pays over the odds and is offered less.
+    buy = buyPrice(s, buy);
+    const sell = sellPrice(s, saleValue), wary = ware === 'cloth' ? clothBar(s) : '';
+    add('buy-' + ware, '市集', '购买' + name, units + ' ' + name + ' · ' + buy + ' 银币' + (tradeNote(s) && ' · ' + tradeNote(s)),
+      wary || (market[ware] < units ? '本地库存不足' : p.silver < buy && '银币不足'), () => {
         p.silver -= buy;
         p[resource] += units;
         market[ware] -= units;
         recordTrade(market,units);
         return '用 ' + buy + ' 银币购入 ' + units + ' ' + name + '。';
       });
-    add('sell-' + ware, '市集', '出售' + name, units + ' ' + name + ' · 收入 ' + sell + ' 银币',
-      p[resource] < units && '需要 ' + units + ' ' + name, () => {
+    add('sell-' + ware, '市集', '出售' + name, units + ' ' + name + ' · 收入 ' + sell + ' 银币' + (tradeNote(s) && ' · ' + tradeNote(s)),
+      wary || (p[resource] < units && '需要 ' + units + ' ' + name), () => {
         p[resource] -= units;
         p.silver += sell;
         market[ware] += units;
@@ -454,19 +465,20 @@ function options(s, siteId) {
       p.silver<15||p.food<10?'需 15 银币与 10 粮草':'',()=>{changeFavor(s,house,4);return resettle(s,site);});
   if (!allies) add('conquer','军务',fortificationLevel(site,market)?'围攻城池':'攻占领地','守军 '+market.garrison+' 人 · '+(fortificationLevel(site,market)?'破防须备冲车或云梯':'将在聚落外与守军交战')+'。得胜后归属'+(p.faction||'新建的'+FREE_BANNER)+'，原主好感 −45 并可能发兵收复。',
     p.troops<6 && '至少需要 6 名随从（当前 '+p.troops+' 人）');
-  const recruitCost = 36;
-  add('recruit', '军务', '招募当地随从', '新募 6 名一阶乡勇 · 耗 ' + recruitCost + ' 银币（从本方驻军调拨）',
-    recruitmentReason(s,siteId) || (p.silver < recruitCost ? '尚缺 '+(recruitCost-p.silver)+' 银币（需 '+recruitCost+' 银币）' : market.garrison < 6 && '当地可供招募的驻军不足 6 人'), () => {
+  const recruitCost = 36, extra = Math.max(0, Math.min(volunteers(s), market.garrison - 6));
+  add('recruit', '军务', '招募当地随从', '新募 6 名一阶乡勇 · 耗 ' + recruitCost + ' 银币（从本方驻军调拨）' + (extra ? ' · 慕名另有 ' + extra + ' 人自愿相随' : ''),
+    recruitmentReason(s,siteId) || (p.silver < recruitCost ? '尚缺 '+(recruitCost-p.silver)+' 银币（需 '+recruitCost+' 银币）' : market.garrison < 6 ? '当地可供招募的驻军不足 6 人' : musterBar(s,6)), () => {
+      const join = 6 + (musterBar(s,6+extra) ? 0 : extra);
       p.silver -= recruitCost;
-      enlistTroops(s,'levy',6);
-      market.garrison -= 6;
-      return '六名乡勇响应号召，从'+house+'的驻军编入你的队伍。';
+      enlistTroops(s,'levy',join);
+      market.garrison -= join;
+      return (join>6?join+' 名':'六名')+'乡勇响应号召，从'+house+'的驻军编入你的队伍。'+(join>6?'其中 '+(join-6)+' 人是冲着你的名声来的，没有要安家钱。':'');
     });
   if (site.type==='capital'||site.type==='port'||(site.type==='village'&&market.level>=2)) {
     const landless=p.faction===null||(p.faction===FREE_BANNER&&!Object.values(s.sites).some(m=>m.faction===FREE_BANNER));
     const hiringBar=p.faction!==house&&!landless?'已效忠势力的队伍须在本方市镇补员':standing(s,house)<=-25?'当地营地拒绝接待敌军':'';
     add('hire','军务','雇用独立佣兵','3 名二阶剑盾步兵 · 耗 39 银币（独立受雇，每镇每日一队）',
-      hiringBar||(market.lastHired===s.day?'今日佣兵已被雇走':p.silver<39?'尚缺 '+(39-p.silver)+' 银币（需 39 银币）':''),()=>{
+      hiringBar||(market.lastHired===s.day?'今日佣兵已被雇走':p.silver<39?'尚缺 '+(39-p.silver)+' 银币（需 39 银币）':musterBar(s,3)),()=>{
         market.lastHired=s.day;p.silver-=39;enlistTroops(s,'swordsman',3);
         return '三名游历至此的独立剑盾步兵接受雇佣，编入你的队伍。';
       });
@@ -495,8 +507,8 @@ function options(s, siteId) {
         p.silver-=30;market.lastGift=s.day;changeFavor(s,house,18);
         return house+'收下礼物，当前好感升至 '+standing(s,house)+'。';
       });
-    if (!s.relations[house]) add('alliance','领地','与'+house+'缔结盟约','需 '+house+'好感达 30 · 结盟后互不敌对，可安置流民并参与家族议政',
-      standing(s,house)<30?'当前好感 '+standing(s,house)+'，需达 30 才可结盟':'',()=>{
+    if (!s.relations[house]) add('alliance','领地','与'+house+'缔结盟约','需 '+house+'好感达 30、威望 20 · 结盟后互不敌对，可安置流民并参与家族议政',
+      standing(s,house)<30?'当前好感 '+standing(s,house)+'，需达 30 才可结盟':renownNeed(s,20,'，诸侯才肯与你对等立约'),()=>{
         makeAlliance(s,house);return '你与'+house+'正式缔结盟约。';
     });
   }
@@ -616,6 +628,7 @@ export function createGame(saved) {
   restoreStories(state,FACTIONS);
   expireStories(state,record);
   restoreVoyage(state);
+  restoreLore(state);restoreChains(state);restoreLandmarks(state);restoreHappenings(state);restoreOutposts(state,FACTIONS);restoreTalk(state);restoreFame(state);
   const p = state.player;
   restoreSiegeTrain(p);
   if(p.troopBands!==undefined&&!validTroopBands(p.troopBands,p.roster,p.troops))throw new Error('兵种名册数据无效。');
@@ -757,7 +770,8 @@ export function createGame(saved) {
     let remaining = Math.min(seconds,120) * state.speed;
     while (remaining > .00001) {
       const dt = Math.min(.5,remaining);
-      if (!state.sea.aboard) marchPlayer(dt);
+      if (!state.sea.aboard) { marchPlayer(dt); discoverLandmarks(state,record); }
+      witnessFame(state,record);
       sea.tick(dt);
       for (const npc of state.npcs) marchNpc(npc,dt);
       if (state.encounter && (!closeEnough(npcById(state.encounter.npcId)) || !hostile(state,npcById(state.encounter.npcId)))) {
@@ -868,7 +882,8 @@ export function createGame(saved) {
     const win = result.outcome === 'victory', field = !!pendingBattle.enemyId;
     const loss = Object.values(lossByArm(result)).reduce((sum,n) => sum+n,0);
     delta.troops = loss ? -loss : 0;
-    delta.renown = win ? (field ? 3 : pendingBattle.conquest ? 4 : state.stage === 5 ? 9 : 6) : 0;
+    // A lost field is talked about for as long as a won one; an orderly retreat is not.
+    delta.renown = win ? (field ? 3 : pendingBattle.conquest ? 4 : state.stage === 5 ? 9 : 6) : result.outcome === 'defeat' ? -Math.min(2,p.renown) : 0;
     delta.silver = field && win ? Math.min(npcById(pendingBattle.enemyId).silver,18 + pendingBattle.enemies) : 0;
     delta.food = field && win ? 5 : 0;
     const shift = win ? 7 : result.outcome === 'retreat' ? -3 : -10;
@@ -928,6 +943,7 @@ export function createGame(saved) {
       message = result.outcome === 'retreat' ? '你收拢队伍撤离战场。' : '你的部队退回营地，可以招募援军后再次出阵。';
     }
     message += witnessBattle(state,battle,result,record);
+    message += witnessChainBattle(state,battle,result,record);
     message += consumeSiegeEngines(p,battle,result);
     message += ' 本战折损 ' + (-delta.troops) + ' 兵。';
     record(state,message,win && !battle.enemyId && !battle.conquest ? 'quest' : 'war');
@@ -967,6 +983,17 @@ export function createGame(saved) {
     },
     actions: siteId => options(state, siteId).map(({ run, ...view }) => view),
     quest: () => currentQuest(state),
+    fame: () => fameView(state),
+    // Landmarks, road happenings and outposts are settled where the lord stands; each writes its own line in the chronicle.
+    landmarks:{view:id=>landmarkView(state,id),act:(id,key)=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:landmarkAct(state,id,key,record)},
+    happenings:{view:()=>happeningView(state),act:key=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:happeningAct(state,key,record)},
+    outposts:{view:id=>outpostView(state,id,marchStatus().power),
+      act(id,key){
+        if(pendingBattle||state.encounter)return {ok:false,message:'请先处理眼前的交锋。'};
+        const result=outpostAct(state,id,key,record,marchStatus().power);
+        if(result.ok&&key==='storm')stopPlayer();
+        return result;
+      }},
     save() {playerRoster(state);return JSON.stringify(state);}
   };
   game.nobility=createNobility(game,record);

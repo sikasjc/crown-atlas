@@ -59,7 +59,7 @@ for(const [stage,action] of ['audience','provision','council','pact','muster','p
   assert.equal(crown.state.stage,before+1);
 }
 assert.ok(crown.state.won);
-const bounty=createGame();ok(bounty.act('audience','ravenhold'));ok(bounty.act('swear','ravenhold'));
+const bounty=createGame();ok(bounty.act('audience','ravenhold'));ok(bounty.act('swear','ravenhold'));bounty.state.player.renown=40;
 for(let i=0;i<4;i++)ok(bounty.act('recruit','ravenhold'));
 visit(bounty,'westgate');offer(bounty,'riders','patrol');assert.equal(objective('riders',bounty.state.stories.riders).party,'redlance');
 assert.equal(bounty.dialogue.choose('bounty').ok,false);

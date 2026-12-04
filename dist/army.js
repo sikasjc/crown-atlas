@@ -1,4 +1,5 @@
 import { TROOP_TREE, RECRUITS, enlistTroops } from './troop-tree.js';
+import { musterBar } from './renown.js';
 export { playerRoster, applyRosterLosses } from './troop-tree.js';
 export const PLAYER_HOUSE = '瓦伦家族';
 export const FREE_BANNER = '鸦旗领';
@@ -28,7 +29,8 @@ export function recruitDetail(state, kind) {
   if (reason) return reason;
   if (state.sites[state.player.at].garrison < unit.batch) return '当地可供招募的驻军不足 '+unit.batch+' 人。';
   if (state.player.silver < unit.price) return '尚缺 '+(unit.price-state.player.silver)+' 银币（需 '+unit.price+' 银币）。';
-  return '';
+  const full = musterBar(state,unit.batch);
+  return full ? full+'。' : '';
 }
 
 export function recruitArm(state, kind) {

@@ -1,5 +1,10 @@
 import {RESIDENTS,MAIN_SPEAKERS,postalClerk,traveler} from './residents.js';
 import {STORIES,storyScene,storiesFor,rememberedLine,objective} from './personal-quests.js';
+import {CHAINS,chainTopics,chainScene,chainGoal} from './chains.js';
+import {greetingFor,hasMet,markMet,extraTopics,hearTopic,rumour} from './talk.js';
+import {applyEffects} from './effects.js';
+import {audienceBar} from './renown.js';
+import {CHARACTERS} from './nobles.js';
 
 const chapterTalk=[
   ['我可以给你一道敕令，不过它不是封地，也不是官衔。金穗庄园还有十五户人家等粮。把粮交到玛尔塔手里，她才肯拿出庄园的盟印。',
@@ -35,7 +40,7 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
       value>-10?'我还看不清你。诸领的人我见得多了，开头都说得好听。':value>-30?'恕我直言，我对你没什么好感。':'我们之间没什么可谈的。');
   }
   const s=game.state;
-  let id=null,page='greeting',lastReply='',receipt=null;
+  let id=null,page='greeting',lastReply='',receipt=null,stranger=false;
   const npc=()=>s.npcs.find(n=>n.id===id);
   // Peers of the great houses speak through the same window. Their ids carry a peer- prefix.
   const peerId=actor=>typeof actor==='string'&&actor.startsWith('peer-')?actor.slice(5):null;
@@ -45,7 +50,7 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
     if(occupied()||s.encounter||s.sea.encounter)return '请先处理眼前的交锋。';
     if(s.sea.aboard)return '请先下船，再与岸上的人会面。';
     const noble=peerId(actor);
-    if(noble)return game.nobility.profile(noble)?game.nobility.presence(noble):'眼前没有可以交谈的人。';
+    if(noble)return game.nobility.profile(noble)?game.nobility.presence(noble)||audienceBar(s,noble):'眼前没有可以交谈的人。';
     if(Object.hasOwn(RESIDENTS,actor)){
       const site=RESIDENTS[actor].site;
       return s.player.at===site?'':'请先前往'+sites[site].name+'。';
@@ -56,10 +61,31 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
     return Math.hypot(s.player.x-n.x,s.player.z-n.z)<=9?'':'请先率队靠近'+n.name+'。';
   }
   const link=(key,label,next,note='')=>({key,label,next,note});
+  // Chains, once-only questions and hearsay are offered by residents, peers and road parties alike.
+  const actor=()=>peer()||id;
+  function chainLinks(){
+    return chainTopics(s,actor()).map(({id:chain,kind})=>{
+      const q=CHAINS[chain],goal=chainGoal(s,chain).text;
+      return link('chain-'+chain,kind==='offer'?'打听「'+q.title+'」':kind==='closed'?'回访「'+q.title+'」':'关于「'+q.title+'」','chain-'+chain,
+        kind==='offer'?'任务链 · '+q.tag:kind==='closed'?'已了结 · '+goal:kind==='step'?'任务链 · '+goal:'进行中 · '+goal);
+    }).sort((a,b)=>a.note.startsWith('已了结')-b.note.startsWith('已了结'));
+  }
+  function onceLinks(kind){
+    return extraTopics(s,actor(),kind).map(o=>({key:o.key,label:o.label,note:o.note,reason:o.reason,once:true,act:()=>{
+      const {fx,cost}=hearTopic(s,actor(),o.topic),notice=applyEffects(s,fx,cost);
+      if(notice)record(s,'与'+profile().name+'交谈：'+notice+'。','council');
+      return {ok:true,changed:true,line:o.topic.line,notice};
+    }}));
+  }
+  const grownPeer=()=>{const c=CHARACTERS[peer()];return !c||!!c.edu;};
   function topicList(){
     const person=profile(),n=npc(),options=[];
     if(peer()){
+      options.push(...chainLinks().filter(o=>!o.note.startsWith('已了结')));
       options.push(link('lore',person.question,'lore'),link('house',houseLine(peer())?'说说你的家族。':'说说你的来历。','house'),link('mind','你怎么看我？','mind'));
+      options.push(...onceLinks('peer'));
+      if(grownPeer())options.push(link('rumour','近来诸领有什么消息？','rumour'));
+      options.push(...chainLinks().filter(o=>o.note.startsWith('已了结')));
       for(const it of game.nobility.interactions(peer()))if(it.key!=='dismiss')options.push({key:'peer-'+it.key,label:it.label,note:it.note,reason:it.reason,act:()=>{
         const r=game.nobility.interact(it.key,peer());return {...r,changed:r.ok,notice:r.message};
       }});
@@ -71,6 +97,7 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
       options.push({key:'service',label:service[0],note:service[1],reason:meetingRequirement(s,n),act:()=>{
         const r=game.interactNpc(id);return {...r,changed:r.ok,notice:r.message,line:n.job==='trader'?'袋口我给你绑紧了。一路上别让雨淋着。':n.job==='steward'?'拿着吧，路上能吃一顿热乎的，比赶快半天都有用。':'你说的这段路我记下了。下次碰见斥候，我会让他也留意。'};
       }});
+      options.push(...onceLinks('traveler'),link('rumour','路上有什么风声？','rumour'));
     }else{
       if(!s.won&&MAIN_SPEAKERS[s.stage]===id)options.push(link('main','商议主线「'+game.quest().title+'」','main','主线 · '+game.quest().objective));
       const priority=story=>{const entry=s.stories[story];return entry?(entry.phase==='closed'?2:0):1;};
@@ -81,6 +108,7 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
         const note=!r?'人物委托 · '+q.tag:r.phase==='closed'?'已结案 · '+objective(story,r).text:'进行中 · '+objective(story,r).text;
         options.push(link('story-'+story,label,'story-'+story,note));
       }
+      options.push(...chainLinks());
       if(postalClerk(person.site)===id){
         const postAct=game.actions(person.site).find(a=>a.group==='委托');
         if(postAct){
@@ -92,7 +120,7 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
       if(game.nobility.profile(id))for(const it of game.nobility.interactions(id))if(it.key!=='dismiss')options.push({key:'peer-'+it.key,label:it.label,note:it.note,reason:it.reason,act:()=>{
         const r=game.nobility.interact(it.key,id);return {...r,changed:r.ok,notice:r.message};
       }});
-      options.push(link('lore',person.question,'lore'));
+      options.push(link('lore',person.question,'lore'),...onceLinks('resident'),link('rumour','近来有什么消息？','rumour'));
     }
     return options;
   }
@@ -100,13 +128,14 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
     const person=profile(),n=npc();
     if(peer()){
       const regard=game.nobility.opinion(peer());
-      return regard<=-30?'……你来做什么？有话就说，我没有多少工夫。':person.opening;
+      return regard<=-30?'……你来做什么？有话就说，我没有多少工夫。':greetingFor(s,peer(),person,{peer:true,regard,stranger});
     }
     if(!n){
       const closed=storiesFor(s,id).filter(k=>s.stories[k]?.phase==='closed').sort((a,b)=>s.stories[b].ended-s.stories[a].ended);
       if(closed.length)return rememberedLine(s,closed[0],id);
       const m=s.sites[person.site];
       if(m.counterclaim)return m.counterclaim.faction+'要把这里夺回去。门口刚有人来问，今夜还能不能在家里点灯。你来找我，是有事要谈？';
+      return greetingFor(s,id,person,{stranger});
     }else if(n.greetedDay===s.day)return '刚才说好的事情已经办妥了。你若还想打听路上的事，我还有一会儿工夫。';
     return person.opening;
   }
@@ -138,6 +167,18 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
       title='驿站文书';line=s.contract?'你带的是从'+sites[s.contract.from].name+'发出的密封公文。蜡封完整的话，我这就在驿册上签收结算。':'今日正有一封公文待送邻镇。报酬写在递送单上，收信人验过火漆便当面结清。';
       options.push(...originalActions('委托'));
     }else if(page==='lore')line=person.answer;
+    else if(page==='rumour'){title='风闻';line=rumour(s,actor(),sites);}
+    else if(page.startsWith('chain-')||page.startsWith('askc-')){
+      const detail=page.startsWith('askc-'),chain=page.slice(detail?5:6),q=CHAINS[chain];
+      title=q.title;
+      if(detail){line=q.answer;options.push(link('continue','说说要我做什么。','chain-'+chain));}
+      else{
+        const chainPage=chainScene(s,chain,actor(),record);
+        line=chainPage.line;
+        if(chainPage.question)options.push(link('ask',chainPage.question,'askc-'+chain));
+        options.push(...chainPage.options);
+      }
+    }
     else if(page==='house'){title='家世';line=houseLine(peer())||'我没有可以夸口的姓氏。走到哪里，哪里就算是家；跟着谁，就替谁把活干好。';}
     else if(page==='mind'){title='看法';line=regardLine(peer());}
     else if(page==='road'){
@@ -156,7 +197,7 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
         options.push(...storyPage.options);
       }
     }
-    options.push(link('back',page.startsWith('story-')&&!s.stories[page.slice(6)]?'我先想想。':'换个话题。','greeting'));
+    options.push(link('back',(page.startsWith('story-')&&!s.stories[page.slice(6)])||(page.startsWith('chain-')&&!s.chains[page.slice(6)])?'我先想想。':'换个话题。','greeting'));
     return {title,line,options};
   }
   function view(){
@@ -164,15 +205,19 @@ export function createDialogue(game,sites,{record,occupied,meetingRequirement}){
     const person=profile(),available=topicList();
     if(page==='main'||page==='main-lore'){if(!available.some(o=>o.next==='main'))page='greeting';}
     if(page==='post'&&!available.some(o=>o.next==='post'))page='greeting';
+    if((page.startsWith('chain-')||page.startsWith('askc-'))&&!available.some(o=>o.next==='chain-'+page.slice(page.indexOf('-')+1)))page='greeting';
     const data=scene();
     return {id,person,location:person.site?sites[person.site].name:npc()?.name||'随行营地',day:s.day,season:s.season,page,lastReply,
-      ...data,options:data.options.map(({key,label,note,reason})=>({key,label,note,reason}))};
+      stranger,...data,options:data.options.map(({key,label,note,reason,once})=>({key,label,note,reason,once:!!once,chain:key.startsWith('chain-')}))};
   }
-  function close(){id=null;page='greeting';lastReply='';receipt=null;}
+  function close(){id=null;page='greeting';lastReply='';receipt=null;stranger=false;}
   function open(actor,topic='greeting'){
     const reason=unavailable(actor);
     if(reason)return {ok:false,message:reason};
     close();id=actor;
+    // The first meeting is remembered as soon as the two stand face to face.
+    const known=peerId(actor)||actor;
+    if(!npc()){stranger=!hasMet(s,known);markMet(s,known);}
     if(topicList().some(o=>o.next===topic))page=topic;
     return {ok:true,view:view()};
   }

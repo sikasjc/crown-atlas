@@ -2,6 +2,7 @@
 // Everything that changes during play lives in state.nobility. A damaged entry is dropped rather than refusing the save.
 import {CHARACTERS,HOUSES,REALMS,REALM_ORDER,COUNCIL,TRAITS,SKILLS,CANDIDATES,CHILD_NAMES,SEATS,PLACES} from './nobles.js';
 import {standing,changeFavor,makeAlliance} from './diplomacy.js';
+import {audienceBar} from './renown.js';
 
 export const BASE_YEAR=1124,YEAR_DAYS=28,SEASON_DAYS=7,ADULT_AGE=16;
 const CROWN='瓦伦家族',NORTH='灰杉家族',LEAGUE='潮汐商盟',CHURCH='晨钟教团',BANNER='鸦旗领';
@@ -173,7 +174,7 @@ export function kinLabel(s,id,from='player'){
   }
   return r.path.includes('W')?'姻亲':'远亲';
 }
-function kinClass(path){
+export function kinClass(path){
   if(!path)return null;
   if(path==='W')return 'spouse';
   if(['P','C','S'].includes(path))return 'close';
@@ -459,7 +460,7 @@ export function marriageOffer(s,id,{reason:outside=''}={}){
 export function interactions(s,id){
   const c=person(s,id);
   if(!c||id==='player'||!alive(s,id))return [];
-  const n=N(s),here=presence(s,id),season=seasonOf(s.day),opinion=opinionOf(s,id).value,grown=adult(s,id);
+  const n=N(s),here=presence(s,id)||audienceBar(s,id),season=seasonOf(s.day),opinion=opinionOf(s,id).value,grown=adult(s,id);
   const list=[{key:'chat',label:grown?'闲谈叙旧':'陪孩子说说话',note:'好感 +'+chatGain(c),reason:here||(n.talked[id]===season?'本季已经叙谈过':'')}];
   if(!grown)return list;
   const realm=realmOf(s,id),cost=realm?RULER_GIFT_COST:GIFT_COST;

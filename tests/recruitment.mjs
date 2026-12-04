@@ -49,6 +49,7 @@ blocked(createGame(game.save()),house);
 
 transferSettlement(s,local,PLAYER_HOUSE,20,false);
 assert.equal(action('recruit','reedmoor').disabled,false);
+s.player.renown=Math.max(s.player.renown,34);
 assert.equal(recruitDetail(s,'archer'),'');
 const troops=s.player.troops,silver=s.player.silver;
 assert.ok(game.act('recruit','reedmoor').ok);

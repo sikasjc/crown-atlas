@@ -65,7 +65,7 @@ success(promoteTroops(s,'levy','bowman',2));assert.equal(p.silver,cash-2*q.price
 assert.equal(troopSummary(s,'bowman').count,2);assert.equal(troopSummary(s,'bowman').maxXp,0);
 assert.ok(game.marchStatus().power>=initialPower);
 const remainingReady=troopSummary(s,'levy').ready;
-visit(game,'ravenhold');success(recruitArm(s,'infantry'));assert.equal(troopSummary(s,'levy').ready,remainingReady);
+p.renown=Math.max(p.renown,40);visit(game,'ravenhold');success(recruitArm(s,'infantry'));assert.equal(troopSummary(s,'levy').ready,remainingReady);
 const occupied=game.save();assert.deepEqual(createGame(occupied).state,s);
 assert.equal(promoteTroops(s,'levy','crossbow').ok,false);
 assert.equal(promoteTroops(s,'levy','bowman',Math.max(999,remainingReady+1)).ok,false);

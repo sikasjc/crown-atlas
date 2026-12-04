@@ -43,6 +43,8 @@ assert.ok(join.act('envoy','ravenhold').ok);
 assert.equal(standing(j,'瓦伦家族'),18);
 assert.equal(join.act('envoy','ravenhold').ok,false);assert.equal(join.act('alliance','ravenhold').ok,false);
 visit(join,'goldfield');assert.ok(join.act('envoy','goldfield').ok);
+// A treaty between equals also asks for a name: 20 renown.
+assert.equal(join.act('alliance','goldfield').ok,false);j.player.renown=20;
 assert.ok(join.act('alliance','goldfield').ok);assert.ok(j.relations['瓦伦家族']);
 assert.equal(join.act('recruit', 'goldfield').ok,false);
 assert.deepEqual(createGame(join.save()).state,j);

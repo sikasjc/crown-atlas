@@ -2,6 +2,7 @@ import {icon} from './art.js';
 import {MAIN_SPEAKERS,RESIDENTS,postalClerk,residentsAt} from './residents.js';
 import {STORIES,storiesFor,objective,deadlineText,agreementTerms,storyItem} from './personal-quests.js';
 import {createPortraitScene} from './portrait-scene.js';
+import {CHAINS,chainTopics} from './chains.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function roleIcon(p){
@@ -14,12 +15,16 @@ export function peopleList(s,site,local){
     const available=related.find(k=>!s.stories[k]&&STORIES[k].giver===id);
     const ongoing=related.find(k=>s.stories[k]&&s.stories[k].phase!=='closed');
     const postDue=s.contract?.target===site&&postalClerk(site)===id;
+    const chains=chainTopics(s,id),chainStep=chains.find(c=>c.kind==='step'),chainOffer=chains.find(c=>c.kind==='offer');
     const topic=!s.won&&MAIN_SPEAKERS[s.stage]===id?'主线 · 等待会面':
       activeTurnIn?'委托待交 · 「'+STORIES[activeTurnIn].title+'」':
+      chainStep?'任务链待办 · 「'+CHAINS[chainStep.id].title+'」':
       postDue?'驿站公文待交付':
       available?'可打听委托 · 「'+STORIES[available].title+'」':
+      chainOffer?'可打听任务链 · 「'+CHAINS[chainOffer.id].title+'」':
       ongoing?'委托进行中 · 「'+STORIES[ongoing].title+'」':p.place;
-    return '<button class="resident-row" data-talk-person="'+id+'" '+(local?'':'disabled')+'><i style="--coat:'+p.coat+'">'+icon(roleIcon(p),20)+'</i><span><strong>'+p.name+'</strong><small>'+p.role+' · '+esc(topic)+'</small></span>'+icon('right',15)+'</button>';
+    const mark=topic===p.place?'':/待交|待办|主线/.test(topic)?'due':/可打听/.test(topic)?'offer':'busy';
+    return '<button class="resident-row'+(mark?' has-topic':'')+'" data-topic="'+mark+'" data-talk-person="'+id+'" '+(local?'':'disabled')+'><i style="--coat:'+p.coat+'">'+icon(roleIcon(p),20)+'</i><span><strong>'+p.name+'</strong><small>'+p.role+' · '+esc(topic)+'</small></span>'+icon('right',15)+'</button>';
   }).join('')+(local?'':'<p class="resident-distance">'+(s.sea.aboard?'请先在港口下船，再与岸上居民面谈。':'率队抵达后可与当地居民面谈。')+'</p>')+'</div>';
 }
 function storyProgress(s,id,r){
@@ -69,19 +74,30 @@ export function createDialogueWindow(game,getThree,{changed,closed,battle,notice
     dialog.style.setProperty('--speaker-color',p.coat);
     q('.talk-location').textContent=v.location;q('.talk-date').textContent=v.season+' · 战役第 '+v.day+' 日';
     q('#speaker-name').textContent=p.name;q('.talk-role').textContent=p.role;q('.talk-place').textContent=p.place;
-    q('.talk-topic').textContent=v.title;
+    q('.talk-topic').textContent=v.page==='greeting'&&v.stranger?'初次会面':v.title;
     const preceding=q('.talk-previous');preceding.hidden=!v.lastReply;preceding.textContent=v.lastReply?'你：“'+v.lastReply.replace(/。$/,'')+'”':'';
     q('.talk-line').textContent=v.line;
     const receipt=q('.talk-receipt');receipt.hidden=!v.notice;receipt.textContent=v.notice||'';
     choices.replaceChildren();
+    // Business first, then courtesies side by side, then small talk: the eye finds what matters without reading every line.
+    const kind=o=>o.key==='back'?'back':o.key.startsWith('peer-')?'social':o.once||['rumour','lore','house','mind','road'].includes(o.key)?'talk':'matter';
+    const titles={social:'往来',talk:'闲话'},groups=v.page==='greeting'&&v.options.length>5;
+    let last='';
     for(const option of v.options){
+      const group=kind(option);
+      if(groups&&group!==last&&titles[group]){const head=document.createElement('h6');head.textContent=titles[group];head.className='talk-group';choices.append(head);}
+      last=group;
       const btn=document.createElement('button');btn.type='button';btn.dataset.reply=option.key;
+      if(groups&&group==='social')btn.dataset.group='social';
       btn.disabled=!!option.reason;
       if(option.key==='abandoned'||option.key==='bribe')btn.className='costly';
       if(option.key==='back')btn.className='conversation-back';
+      if(option.once)btn.classList.add('once');
+      if(option.key==='rumour')btn.classList.add('rumour');
+      if(option.chain)btn.classList.add('chain');
       const words=document.createElement('span'),label=document.createElement('strong');
       label.textContent=option.label;words.append(label);
-      if(option.note||option.reason){const note=document.createElement('small');note.textContent=[option.note,option.reason].filter(Boolean).join(' · ');words.append(note);}
+      if(option.note||option.reason){const note=document.createElement('small');note.textContent=[option.once?option.note.replace(/^仅此一次(?: · )?/,''):option.note,option.reason].filter(Boolean).join(' · ');if(!note.textContent)note.hidden=true;words.append(note);}
       const arrow=document.createElement('i');arrow.setAttribute('aria-hidden','true');arrow.innerHTML=icon(option.key==='back'?'feather':'right',15);
       btn.append(words,arrow);choices.append(btn);
     }

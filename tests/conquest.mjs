@@ -75,7 +75,7 @@ visit(game,'ravenhold');assert.ok(game.act('crown','ravenhold').ok);assert.ok(s.
 
 const diplomacy=createGame();visit(diplomacy,'reedmoor');
 assert.ok(diplomacy.act('envoy','reedmoor').ok);assert.equal(diplomacy.act('alliance','reedmoor').ok,false);
-diplomacy.tick(24);assert.ok(diplomacy.act('envoy','reedmoor').ok);assert.ok(diplomacy.act('alliance','reedmoor').ok);assert.equal(diplomacy.act('conquer','reedmoor').ok,false);
+diplomacy.tick(24);assert.ok(diplomacy.act('envoy','reedmoor').ok);diplomacy.state.player.renown=20;assert.ok(diplomacy.act('alliance','reedmoor').ok);assert.equal(diplomacy.act('conquer','reedmoor').ok,false);
 
 const frontier=createGame();let occupied=false,recovered=false;
 for(let i=0;i<65&&!recovered;i++){

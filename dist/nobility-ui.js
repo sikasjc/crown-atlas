@@ -1,5 +1,6 @@
 // Ledger pages for the peers: the great houses, a character sheet, a dynasty roll and the player's own council.
 import {icon} from './art.js';
+import {audienceNeed,audienceBar} from './renown.js';
 import {HOUSES,REALMS,REALM_ORDER,TRAITS,SKILLS,SEATS,PLACES,CANDIDATES} from './nobles.js';
 import {person,alive,ageOf,everyone,kinLabel,opinionOf,opinionLabel,titleOf,whereIs,whereLabel,rulerOf,heirOf,officeOf,officesOf,
   fiefsOf,houseMembers,houseHead,educationOf,interactions,presence,councilView,councilCandidates,courtList,guests,playerHeir,
@@ -79,7 +80,8 @@ function family(s,id){
 function dealings(s,id){
   const c=person(s,id),here=presence(s,id),at=whereIs(s,id);
   let html='<h4>往来</h4>';
-  if(!here)html+='<button class="game-action primary" data-command="'+(c.resident?'talk:'+id:'peertalk:'+id)+'"><span><strong>当面交谈</strong><small>'+esc(c.name)+'就在近旁</small></span>'+icon('feather',14)+'</button>';
+  const barred=c.resident?'':audienceBar(s,id);
+  if(!here)html+='<button class="game-action primary" data-command="'+(c.resident?'talk:'+id:'peertalk:'+id)+'" '+(barred?'disabled':'')+'><span><strong>'+(barred?'求见':'当面交谈')+'</strong><small>'+esc(barred||c.name+'就在近旁')+'</small></span>'+icon('feather',14)+'</button>';
   else if(at?.site)html+=row('site:'+at.site,'前往'+PLACES[at.site],here,'locate');
   else if(at?.party&&at.party!=='player')html+=row('npc:'+at.party,'追寻其队伍',here,'horse');
   html+=interactions(s,id).map(o=>'<button class="game-action" data-command="peeract:'+o.key+':'+esc(id)+'" '+(o.reason?'disabled':'')+'><span><strong>'+esc(o.label)+'</strong><small>'+esc(o.note)+'</small>'+
@@ -170,7 +172,8 @@ export function peerRows(s,site,local){
   if(!here.length)return '';
   return '<div class="residents-list peers-list"><h5>在此的贵族</h5>'+here.map(id=>{
     const c=person(s,id),crest=crestOf(s,id),office=officeOf(s,id);
-    const sub=[titleOf(s,id),office&&!office.own?office.faction+office.name:'',kinLabel(s,id),'好感 '+opinionOf(s,id).value].filter(Boolean).join(' · ');
+    const need=audienceNeed(s,id);
+    const sub=[titleOf(s,id),office&&!office.own?office.faction+office.name:'',kinLabel(s,id),'好感 '+opinionOf(s,id).value,s.player.renown<need?'须 '+need+' 威望方肯接见':''].filter(Boolean).join(' · ');
     return '<button class="resident-row" data-talk-person="peer-'+esc(id)+'"><i style="--coat:'+crest.field+';color:'+crest.charge+'">'+icon(crest.mark,18)+'</i><span><strong>'+esc(c.name)+'</strong><small>'+
       esc(sub)+(local?'':' · 查看人物')+'</small></span>'+icon('right',15)+'</button>';
   }).join('')+'</div>';

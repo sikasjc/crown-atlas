@@ -1,6 +1,7 @@
 import { enlistTroops } from './troop-tree.js';
 import { SITES } from './simulation.js';
 import { recruitmentReason } from './army.js';
+import { musterBar } from './renown.js';
 import { changeFavor } from './diplomacy.js';
 import { CANDIDATES, CHARACTERS } from './nobles.js';
 import { marriageOffer } from './nobility.js';
@@ -30,7 +31,7 @@ export function createCourt(game){
     const councilReason=homeReason||(season()===court.lastCouncil?'本季已经颁布政令':'');
     if(id==='levy'){
       const quotas=levy(),count=quotas.reduce((n,[,v])=>n+v,0);
-      return {id,title:'征召领地守军',detail:'从本家各处驻地共征调 '+count+' 名乡勇 · 耗 24 银币',reason:recruitmentReason(s)||councilReason||(s.player.silver<24?'尚缺 '+(24-s.player.silver)+' 银币（需 24 银币）':count===0?'本家驻军兵力不足，暂不可征调':''),
+      return {id,title:'征召领地守军',detail:'从本家各处驻地共征调 '+count+' 名乡勇 · 耗 24 银币',reason:recruitmentReason(s)||councilReason||(s.player.silver<24?'尚缺 '+(24-s.player.silver)+' 银币（需 24 银币）':count===0?'本家驻军兵力不足，暂不可征调':musterBar(s,count)),
         apply(){s.player.silver-=24;enlistTroops(s,'levy',count);for(const [key,n] of quotas)s.sites[key].garrison-=n;court.lastCouncil=season();return '诸领应召发兵，'+count+' 名乡勇在'+siteName(s.player.at)+'编入麾下。';}};
     }
     if(id==='relief'){
