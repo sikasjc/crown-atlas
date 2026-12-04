@@ -17,11 +17,12 @@ import { restoreLandmarks, discoverLandmarks, landmarkView, landmarkAct } from '
 import { restoreHappenings, dawnHappening, happeningView, happeningAct } from './happenings.js';
 import { restoreOutposts, dawnOutposts, outpostView, outpostAct } from './outposts.js';
 import { restoreTalk } from './talk.js';
+import { restoreHouses, housesDay, backFeud } from './houses.js';
 import { buyPrice, sellPrice, clothBar, tradeNote, musterBar, volunteers, renownNeed, restoreFame, witnessFame, fameView, audienceBar } from './renown.js';
 
 // Every save records the release that wrote it. A campaign from any other release is refused, not migrated.
 // Keep this in step with #release-version in index.html.
-export const GAME_VERSION = 'v1.2.0';
+export const GAME_VERSION = 'v1.3.0';
 const versionLabel = value => typeof value === 'string' && /^v\d+(\.\d+){0,3}$/.test(value) ? value : typeof value === 'number' ? '旧版' : '未知版本';
 function versionMismatch(value) {
   const found = versionLabel(value), error = new Error('存档版本（' + found + '）与当前版本（' + GAME_VERSION + '）不符，无法加载。');
@@ -202,6 +203,7 @@ function dailyTurn(s) {
     record(s, seasonNote);
   }
   nobilityDay(s, record);
+  housesDay(s, record);
   dawnHappening(s, record);
   dawnOutposts(s, record, byId);
 }
@@ -628,7 +630,7 @@ export function createGame(saved) {
   restoreStories(state,FACTIONS);
   expireStories(state,record);
   restoreVoyage(state);
-  restoreLore(state);restoreChains(state);restoreLandmarks(state);restoreHappenings(state);restoreOutposts(state,FACTIONS);restoreTalk(state);restoreFame(state);
+  restoreLore(state);restoreChains(state);restoreLandmarks(state);restoreHappenings(state);restoreOutposts(state,FACTIONS);restoreTalk(state);restoreFame(state);restoreHouses(state);
   const p = state.player;
   restoreSiegeTrain(p);
   if(p.troopBands!==undefined&&!validTroopBands(p.troopBands,p.roster,p.troops))throw new Error('兵种名册数据无效。');
@@ -985,6 +987,7 @@ export function createGame(saved) {
     quest: () => currentQuest(state),
     fame: () => fameView(state),
     // Landmarks, road happenings and outposts are settled where the lord stands; each writes its own line in the chronicle.
+    houses:{back:(faction,side)=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:backFeud(state,faction,side,record)},
     landmarks:{view:id=>landmarkView(state,id),act:(id,key)=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:landmarkAct(state,id,key,record)},
     happenings:{view:()=>happeningView(state),act:key=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:happeningAct(state,key,record)},
     outposts:{view:id=>outpostView(state,id,marchStatus().power),

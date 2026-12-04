@@ -34,6 +34,7 @@ const glyphs = {
   check:'<path d="m4 12 5 5L20 6"/>',pause:'<path d="M8 5v14m8-14v14" stroke-width="3.2"/>',play:'<path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/>',
   feather:'<path d="M3 21 18 5m-11 12c-1.6-4.4-.1-8.6 3.8-11.8 3-2.4 6.4-3.1 10.1-3.5-.8 4.5-2.5 8.9-5.9 11.4-2.5 2-4.9 3.1-8 3.9Zm3.1-5.7.2-4.2m2.7 2.8 4.8-.6"/>',
   pin:'<path d="M12 21c-4-5-7.1-8.4-7.1-12.3a7.1 7.1 0 0 1 14.2 0C19.1 12.6 16 16 12 21Z"/><circle cx="12" cy="8.5" r="2.5"/>',
+  realms:'<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/><path d="M5.5 12.5c2-1 3 1 5 0s3-2.5 5-1.5 2 .5 3 0" stroke-dasharray="1.6 1.6"/>',
   layers:'<path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/>',
   horse:'<path d="m3 19 3-9 4-3 1-4 3 3 3-2 2 5 3 4-2 3-6-2-2 6M8 14l3-3m6-2h.5"/>',
   mouse:'<rect x="6" y="2" width="12" height="20" rx="6"/><path d="M12 2v7"/>',

@@ -29,6 +29,7 @@ import { OUTPOST_SLOTS } from './outposts.js';
 import { HAPPENINGS } from './happenings.js';
 import { loreCount, LORE_TOTAL } from './lore.js';
 import { RANKS } from './renown.js';
+import { seatStyle, realmLegend } from './houses.js';
 
 const $ = selector => document.querySelector(selector);
 const sites = Object.fromEntries(SITES.map(s=>[s.id,s]));
@@ -180,6 +181,31 @@ function showLabels(visible){
   $('#map-labels').classList.toggle('no-labels',!visible);
   $('[data-map="layers"]').setAttribute('aria-pressed',String(visible));
 }
+// The political map: territory is tinted by owner and a legend names each power, its ruling house and its seat.
+let realmKey='';
+function renderRealms(force){
+  const legend=$('#realm-legend');
+  if(legend.hidden)return;
+  const rows=realmLegend(s),key=JSON.stringify(rows);
+  if(!force&&key===realmKey)return;
+  realmKey=key;
+  legend.innerHTML='<div class="view-heading"><strong>'+icon('realms',14)+' 势力范围</strong><button class="paper-close" data-realms-close aria-label="关闭势力范围">'+icon('close',14)+'</button></div>'+
+    rows.map(r=>{const t=factionThemes[r.faction]||{};
+      return '<button class="realm-key'+(r.mine?' mine':'')+'" data-realm-site="'+(r.capital||'')+'" style="--house:'+(t.primary||'#63685f')+';--trim:'+(t.metal||'#e4d9bc')+'" title="在地图上查看'+r.title+'"><i>'+icon(t.mark||'banner',13)+'</i><span><strong>'+r.title+
+        '<em>'+r.tier+'</em></strong><small>'+[r.house?'执政 '+r.house:r.ruler,r.capitalName?r.style+' '+r.capitalName:''].filter(Boolean).join(' · ')+'</small></span><b>'+r.seats+'<small>领地'+(r.posts?'+'+r.posts:'')+'</small></b></button>';}).join('')+
+    '<p>疆域按各家据点所及着色，深色为边界，未着色处是无主的荒野。点一行可把地图移到该势力的治所。</p>';
+}
+function showRealms(on){
+  const legend=$('#realm-legend');
+  legend.hidden=!on;atlas?.realms(on);
+  $('[data-map="realms"]').setAttribute('aria-pressed',String(!!on));
+  if(on)renderRealms(true);
+}
+$('#realm-legend').onclick=e=>{
+  if(e.target.closest('[data-realms-close]'))return showRealms(false);
+  const site=e.target.closest('[data-realm-site]')?.dataset.realmSite,spot=site&&SITES.find(x=>x.id===site);
+  if(spot){atlas?.setFollow(false);atlas?.center(spot.x,spot.z);}
+};
 function toggleLabels(){
   const visible=$('#map-labels').classList.contains('no-labels');
   showLabels(visible);
@@ -252,6 +278,7 @@ function questOverview(){
   }).join('')+'</div>';
 }
 function renderHud(){
+  renderRealms();
   const allegiance=p.faction||'无势力 · 自由骑手';
   if($('#allegiance').textContent!==allegiance)$('#allegiance').textContent=allegiance;
   resourceTypes.forEach(([key])=>{const el=$('#r-'+key),value=String(p[key]);if(el.textContent!==value)el.textContent=value;});
@@ -337,14 +364,15 @@ function renderSite(force=false){
   const actions=atSea?[]:game.actions(selected);
   const groups=['人物',...new Set(actions.map(a=>a.group))];
   if(!groups.includes(siteTab))siteTab=groups[0];
-  const stateKey=[selected,siteTab,course&&Object.keys(s.tutorial.marks).length,s.contract?.target||'',...Object.entries(s.stories).map(([id,r])=>id+r.phase),...Object.entries(s.chains).map(([id,r])=>id+r.step),local,going,atSea,s.stage,market.faction,market.level,market.population,market.prosperity,market.tradeHistory.join(','),standing(s,market.faction),market.stock,market.garrison,...actions.map(a=>a.id+a.detail+a.reason),siteTab==='人物'?peersAt(s,selected).join(','):''].join('|');
+  const stateKey=[selected,siteTab,course&&Object.keys(s.tutorial.marks).length,s.contract?.target||'',...Object.entries(s.stories).map(([id,r])=>id+r.phase),...Object.entries(s.chains).map(([id,r])=>id+r.step),local,going,atSea,s.stage,market.faction,s.tutorial?'':seatStyle(s,selected)?.note,market.level,market.population,market.prosperity,market.tradeHistory.join(','),standing(s,market.faction),market.stock,market.garrison,...actions.map(a=>a.id+a.detail+a.reason),siteTab==='人物'?peersAt(s,selected).join(','):''].join('|');
   if(!force&&stateKey===lastPanelKey)return;
   lastPanelKey=stateKey;
   $('#site-panel').dataset.site=selected;
+  const seat=s.tutorial?null:seatStyle(s,selected);
   const tabs=groups.map(g=>'<button class="'+(g===siteTab?'selected':'')+'" data-group="'+g+'">'+g+'</button>').join('');
   const services=siteTab==='人物'?peopleList(s,selected,local&&!atSea)+peerRows(s,selected,local&&!atSea):actions.filter(a=>a.group===siteTab).map(a=>buttonAction(a.id,a.label,a.disabled&&local?a.reason:a.detail,a.group==='主线',a.disabled)).join('');
   $('#site-panel').innerHTML='<div class="panel-top"><span class="eyebrow">'+icon('pin',14)+' 领地详情</span><button class="paper-close" data-close-site aria-label="关闭地点详情">'+icon('close',15)+'</button></div>'+
-    siteMasthead(site,market,romanNames[selected])+(course?courseNote(s):'')+estateSummary(site,market)+
+    siteMasthead(site,market,romanNames[selected],seat)+(seat?'<p class="seat-note">'+icon(seat.capital?'crown':'banner',13)+'<span>'+seat.note+'</span></p>':'')+(course?courseNote(s):'')+estateSummary(site,market)+
     '<div class="site-facts"><span>'+site.product+'</span><span>驻军 '+market.garrison+'</span><span>'+(fortificationLevel(site,market)?'城防 '+fortificationLevel(site,market)+' 级':'无城墙')+'</span><span>好感 '+standing(s,market.faction)+'</span></div>'+
     (local?'<div class="site-arrival">'+icon(atSea?'port':'horse',15)+(atSea?' 船队已抵达泊位':' 你的队伍已抵达')+'</div>':atSea&&site.type!=='port'?'<p>请先到港口下船，再率队前往此地。</p>':buttonAction('travel',going?'正在前往'+site.name:(atSea?'驶向':'率队前往')+site.name,atSea?'沿沿岸航道前往泊位':'沿可通行的路线行军，到达后即可交互',true,going))+
     (site.type==='port'&&local?buttonAction(atSea?'dock':'harbor',atSea?'下船进港':'港务与船坞',atSea?'系好缆绳，进入港口市集':'登船出海、购买船只或修理船体',true):'')+
@@ -701,6 +729,11 @@ $('#ledger-body').addEventListener('click',async e=>{
     if(!result.ok||cmd==='postact')notify(result.message);
     renderHud();renderLedger();$('#ledger').scrollTop=0;return;
   }
+  if(cmd==='feud'){
+    const result=game.houses.back(id,choice);
+    if(result.ok){save();chime();}
+    notify(result.message);renderHud();renderLedger();return;
+  }
   if(cmd==='talkchain')return speak(id,'chain-'+choice,button);
   if(cmd==='voyage'&&['chart','fleet','traffic'].includes(id))return visitLedger('harbor',()=>{harborPage=id;});
   if(cmd==='peer'&&peerOf(s,id))return visitLedger('peer',()=>{peerId=id;});
@@ -764,6 +797,7 @@ $('#map-tools').onclick=e=>{
   if(b.dataset.map==='locate'){atlas.locate();learn({type:'locate'});renderHud();}
   if(b.dataset.map==='orbit')showViewControls($('#view-controls').hidden);
   if(b.dataset.map==='layers')toggleLabels();
+  if(b.dataset.map==='realms')showRealms($('#realm-legend').hidden);
 };
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
 window.addEventListener('keydown',e=>{

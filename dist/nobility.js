@@ -205,7 +205,12 @@ export function capitalOf(s,faction){
 export function holderOf(s,site){
   const seat=SEATS[site],market=s.sites?.[site];
   if(!seat||!market)return null;
-  if(market.faction===seat.faction)return seat.holder&&alive(s,seat.holder)?seat.holder:rulerOf(s,market.faction);
+  if(market.faction===seat.faction){
+    // A fief won in a struggle between houses stays with the winner (see houses.js).
+    const won=s.houses?.seats?.[site];
+    if(won&&alive(s,won)&&person(s,won)?.faction===seat.faction)return won;
+    return seat.holder&&alive(s,seat.holder)?seat.holder:rulerOf(s,market.faction);
+  }
   if(market.faction===BANNER||(market.faction===s.player.faction&&N(s).grants[site]==='player'))return 'player';
   return rulerOf(s,market.faction);
 }
@@ -273,6 +278,7 @@ export function titleOf(s,id){
   const realm=alive(s,id)&&realmOf(s,id);
   if(realm&&realm!==CROWN)return REALMS[realm].rulerTitle;
   if(id==='isolde'&&s.won)return '宰相';
+  if(alive(s,id)&&REALMS[c.faction]?.ruler===id&&c.faction!==CROWN&&rulerOf(s,c.faction)!==id)return '前'+REALMS[c.faction].rulerTitle;
   if(landless(s,id))return '失地的'+c.title;
   return c.title;
 }

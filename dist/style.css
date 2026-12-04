@@ -257,3 +257,34 @@ dialog#ledger{position:fixed;width:min(570px,calc(100% - 28px));max-height:min(7
 .favor-gauge u{position:absolute;top:0;bottom:0;background:#8a7a45}.favor-gauge[data-tone=warm] u{background:#5f7150}.favor-gauge[data-tone=cold] u{background:#9a4a3d}
 .diplomatic-house .favor-gauge small{grid-column:1/-1;margin:0;font:11px var(--sans);color:#786a4f}.favor-gauge[data-tone=warm] small{color:#4c6040;font-weight:600}.favor-gauge[data-tone=cold] small{color:#9a4a3d}
 @media(max-width:560px){.favor-gauge{grid-template-columns:auto 70px}}
+
+/* Houses of a realm: ruling and vassal houses ranked by power, and the struggle between them */
+.house-board{margin:8px 0 6px;display:grid;gap:4px}.board-title{display:flex;align-items:center;gap:5px;color:#6d5a37;font:600 10.5px/1.4 var(--serif);letter-spacing:.08em}
+.house-rank{position:relative;display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:8px;padding:5px 9px 6px 6px;border:1px solid #b6a37e9c;border-left:3px solid var(--house);background:#fbf4e2;text-align:left;color:#33291c;cursor:pointer;transition:background-color .12s,border-color .12s}
+.house-rank:hover{background:#fdf6e4;border-color:#8a6d3e;border-left-color:var(--house)}.house-rank.ruling{background:linear-gradient(90deg,color-mix(in srgb,var(--house) 13%,#fbf4e2),#fbf4e2 70%);border-color:#a48a55}
+.house-rank>i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--house);color:var(--trim);box-shadow:inset 0 0 0 1px #ffffff30}
+.house-rank>span{display:grid;gap:1px;min-width:0}.house-rank strong{display:flex;align-items:center;gap:6px;font:600 13px/1.25 var(--serif)}.house-rank em{font:normal 10px/1.5 var(--serif);padding:0 5px;border:1px solid #a48a5580;color:#6d5a37;background:#f3e7c6;white-space:nowrap}
+.house-rank.ruling em{background:var(--house);border-color:var(--house);color:var(--trim)}.house-rank span>small{color:#6a5d47;font-size:10.5px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.house-rank u,.house-standing u{display:block;height:3px;margin-top:3px;background:#d9cba6;text-decoration:none;position:relative}.house-rank u:after,.house-standing u:after{content:"";position:absolute;inset:0 auto 0 0;width:var(--power);background:var(--house)}
+.house-rank>b{display:grid;justify-items:center;font:700 16px/1 var(--serif);color:#3a2e1d;min-width:30px}.house-rank>b small{font:9px/1.3 var(--serif);color:#7a6a4c;font-weight:400}
+.house-feud{margin-top:4px;padding:8px 10px;border:1px solid #9b5a48;border-left:3px solid #8c3b2e;background:#f8e9da}.house-feud>strong{display:flex;align-items:center;gap:6px;color:#7a2f25;font:600 12.5px/1.4 var(--serif)}.house-feud p{margin:3px 0 7px;font-size:11.5px;line-height:1.55;color:#4a3a2b}
+.feud-sides{display:grid;grid-template-columns:1fr 1fr;gap:6px}.feud-sides .game-action{margin:0}
+.house-standing{margin:8px 0 10px;padding:8px 11px;border:1px solid #b6a37e;border-left:3px solid var(--house);background:#fbf4e2;display:grid;gap:3px}.house-standing header{display:flex;align-items:baseline;gap:8px}.house-standing header strong{font:600 13px/1.3 var(--serif);color:#33291c}.house-standing header span{flex:1;color:#6a5d47;font-size:11px}.house-standing header b{font:700 18px/1 var(--serif);color:#3a2e1d}.house-standing small{color:#6a5d47;font-size:11px;line-height:1.5}
+.seat-style{font-weight:600;letter-spacing:.06em}.seat-style.capital{color:var(--house-metal,#e9c27b)}
+.seat-note{display:flex;align-items:center;gap:6px;margin:6px 0 0;padding:4px 8px;border-left:2px solid #a48a55;background:#f3e7c680;color:#5a4a30;font-size:11px;line-height:1.5}.seat-note svg{flex:none;color:#8a6d3e}
+.town-label.seat-capital{border-color:#a8873e;box-shadow:0 1px 2px #3e321d3d,inset 0 0 0 1px #f7ebca,0 0 0 1px #d8b96a}
+@media(max-width:600px){.feud-sides{grid-template-columns:1fr}}
+@media(max-height:540px){#realm-legend{top:74px;max-height:calc(100% - 150px)}#realm-legend>p{display:none}}
+
+/* Political map legend */
+#realm-legend{position:absolute;left:clamp(12px,1.6vw,26px);top:clamp(132px,19vh,168px);max-height:calc(100% - 300px);overflow:auto;z-index:6;width:min(268px,calc(100vw - 24px));padding:9px 10px 8px;display:grid;gap:4px}
+#realm-legend[hidden]{display:none}#realm-legend .view-heading strong{display:flex;align-items:center;gap:6px}
+#realm-legend>p{margin:3px 0 0;color:#6a5d47;font-size:10.5px;line-height:1.5}
+.realm-key{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:7px;padding:4px 7px 4px 5px;border:1px solid #b6a37e9c;border-left:4px solid var(--house);background:#fbf4e2;color:#33291c;text-align:left;cursor:pointer;transition:background-color .12s,border-color .12s}
+.realm-key:hover{background:#fdf7e6;border-color:#8a6d3e;border-left-color:var(--house)}.realm-key.mine{box-shadow:inset 0 0 0 1px #c9a85a}
+.realm-key>i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--house);color:var(--trim)}
+.realm-key>span{display:grid;min-width:0}.realm-key strong{display:flex;align-items:center;gap:5px;font:600 12.5px/1.3 var(--serif)}.realm-key em{font:normal 9.5px/1.5 var(--serif);padding:0 4px;border:1px solid #a48a5580;color:#6d5a37;background:#f3e7c6}
+.realm-key span>small{color:#6a5d47;font-size:10.5px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.realm-key>b{display:grid;justify-items:center;font:700 14px/1 var(--serif)}.realm-key>b small{font:9px/1.3 var(--serif);color:#7a6a4c;font-weight:400}
+.map-tools button[data-map="realms"][aria-pressed="true"]{background:#7b3340;color:#f3dfae;border-color:#5a2530}
+@media(max-width:600px){#realm-legend{left:auto;right:58px;top:64px;max-height:calc(100% - 150px);width:min(236px,calc(100vw - 72px));padding:7px 8px}.realm-key span>small{display:none}#realm-legend>p{display:none}}

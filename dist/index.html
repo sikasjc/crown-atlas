@@ -22,7 +22,7 @@
         <button type="button" data-menu="settings"><i></i><span>设置</span><b></b></button>
       </nav>
     </div>
-    <footer class="cover-foot"><span>游戏版本</span><strong id="release-version">v1.2.0</strong></footer>
+    <footer class="cover-foot"><span>游戏版本</span><strong id="release-version">v1.3.0</strong></footer>
   </div>
 </main>
 <div id="game" hidden>
@@ -38,7 +38,8 @@
     <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div class="region-title"><div class="eyebrow"><b></b> 战役地图 <span>CAMPAIGN MAP</span></div><h2>鸦境诸领</h2><div class="region-en">THE RAVEN MARCHES</div><div class="title-ornament"><i></i><b></b><i></i></div></div>
     <div class="compass-wrap"><div id="compass"></div><div class="scale"><span></span><small id="scale-text">50 里</small></div></div>
-    <div id="map-tools" class="map-tools"><button data-map="plus" title="放大地图" aria-label="放大地图"></button><button data-map="minus" title="缩小地图" aria-label="缩小地图"></button><i></i><button data-map="locate" title="定位领主" aria-label="定位领主"></button><button data-map="orbit" title="调整视角" aria-label="调整地图视角" aria-controls="view-controls" aria-expanded="false"></button><button data-map="layers" title="地图标记" aria-label="切换地图标记" aria-pressed="true"></button></div>
+    <div id="map-tools" class="map-tools"><button data-map="plus" title="放大地图" aria-label="放大地图"></button><button data-map="minus" title="缩小地图" aria-label="缩小地图"></button><i></i><button data-map="locate" title="定位领主" aria-label="定位领主"></button><button data-map="orbit" title="调整视角" aria-label="调整地图视角" aria-controls="view-controls" aria-expanded="false"></button><button data-map="layers" title="地图标记" aria-label="切换地图标记" aria-pressed="true"></button><button data-map="realms" title="势力范围" aria-label="查看势力范围" aria-controls="realm-legend" aria-pressed="false"></button></div>
+    <aside id="realm-legend" class="parchment" aria-label="势力范围图例" hidden></aside>
     <section id="view-controls" class="parchment" aria-label="地图视角" hidden>
       <div class="view-heading"><strong>地图视角</strong><button id="close-view" class="paper-close" aria-label="关闭地图视角">×</button></div>
       <label for="map-yaw">环绕方位 <output id="yaw-readout" for="map-yaw">0°</output></label><input id="map-yaw" type="range" min="-180" max="180" value="0">

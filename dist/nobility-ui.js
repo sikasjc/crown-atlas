@@ -6,6 +6,7 @@ import {person,alive,ageOf,everyone,kinLabel,opinionOf,opinionLabel,titleOf,wher
   fiefsOf,houseMembers,houseHead,educationOf,interactions,presence,councilView,councilCandidates,courtList,guests,playerHeir,
   crownElection,spouseOf,parentsOf,childrenOf,siblingsOf,realmOf,capitalOf,yearOf,peersAt,COURT_LIMIT} from './nobility.js';
 import {factionThemes} from './faction-themes.js';
+import {capitalName,tierOf,houseBoard,standingOf,seatStyle,headOf,HOUSE_REALMS,BACK_COST} from './houses.js';
 import {standing} from './diplomacy.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -93,11 +94,31 @@ function dealings(s,id){
 function chip(command,label,value){
   return '<button class="council-chip" '+(command?'data-command="'+esc(command)+'"':'disabled')+'><small>'+esc(label)+'</small><span>'+esc(value)+'</span></button>';
 }
+// The houses of one realm ranked by power, with the struggle now under way between two of them.
+function boardHtml(s,f){
+  const board=houseBoard(s,f);
+  if(board.houses.length<2)return '';
+  const lost=key=>Object.values(SEATS).some(seat=>seat.faction===f&&seat.holder&&person(s,seat.holder)?.house===key);
+  let html='<div class="house-board"><small class="board-title">'+icon('banner',12)+' 家族格局 · 按权势排列</small>'+board.houses.map(h=>{
+    const house=HOUSES[h.key],kind=h.ruling?'执政家族':h.fiefs.length?'封臣家族':lost(h.key)?'失地家族':'廷臣家族';
+    const lands=h.fiefs.map(site=>PLACES[site]+'（'+(seatStyle(s,site)?.style||'封地')+'）').join('、')||'无封地';
+    return '<button class="house-rank'+(h.ruling?' ruling':'')+'" data-command="dynasty:'+esc(h.key)+'" style="--house:'+house.colors[0]+';--trim:'+house.colors[1]+';--power:'+Math.round(h.power.total/board.top*100)+'%" title="'+esc(house.dynasty+' · 权势 '+h.power.total)+'">'+
+      '<i>'+icon(house.mark,15)+'</i><span><strong>'+esc(house.dynasty)+'<em>'+kind+'</em></strong><small>'+esc((h.head?'家主 '+person(s,h.head).name:'无人主事')+' · '+lands)+'</small><u></u></span><b>'+h.power.total+'<small>权势</small></b></button>';
+  }).join('');
+  const q=board.feud;
+  if(q){
+    const side=(key,x,odds)=>'<button class="game-action" data-command="feud:'+esc(f)+':'+key+'" '+(q.reason?'disabled':'')+'><span><strong>支持'+esc(x.name)+'</strong><small>'+esc(person(s,x.head).name+' · 眼下胜算 '+odds+'%')+'</small>'+
+      (q.back===key?'<small>你已公开支持这一方</small>':q.reason&&!q.back?'<small>'+esc(q.reason)+'</small>':'')+'</span>'+icon(key==='a'?'swords':'shield',14)+'</button>';
+    html+='<div class="house-feud"><strong>'+icon('swords',13)+' 家族之争 · '+esc(q.title)+'</strong><p>'+esc(q.text)+(q.left?'约 '+q.left+' 天后见分晓。':'即将见分晓。')+(q.back?'':'出 '+BACK_COST+' 银币公开支持一方，可使其胜算 +20%。')+'</p>'+
+      '<div class="feud-sides">'+side('a',q.a,q.odds)+side('b',q.b,100-q.odds)+'</div></div>';
+  }
+  return html+'</div>';
+}
 function realmCard(s,f){
   const r=REALMS[f],theme=themeOf(f)||{},ruler=rulerOf(s,f),heir=heirOf(s,f),seats=officesOf(s,f),home=capitalOf(s,f);
   const title=f===CROWN&&s.won?r.title+' · 国王 埃德里克':r.title,regard=f!==BANNER&&f!==s.player.faction&&f!=='赤枪佣兵团'?'<b>'+standing(s,f)+'<small>好感</small></b>':'';
   let html='<article class="realm-card" style="--house:'+(theme.primary||'#6d6455')+';--trim:'+(theme.metal||'#e6d8b4')+'"><header><i>'+icon(theme.mark||'banner',19)+'</i><div><strong>'+esc(title)+'</strong><small>'+
-    esc([f,r.government,LAWS[r.law],home?'都城 '+PLACES[home]:r.capital?'失去都城':'无固定居所'].join(' · '))+'</small></div>'+regard+'</header>';
+    esc([f,tierOf(s,f),r.government,LAWS[r.law],home?capitalName(s,f)+' '+PLACES[home]:r.capital?'失去'+capitalName(s,f):'无固定居所'].join(' · '))+'</small></div>'+regard+'</header>';
   html+=ruler?personRow(s,ruler,f===CROWN&&s.won?'鸦境之王':r.rulerTitle):'<p class="realm-note">宝座空悬，各方正在争夺继承。</p>';
   if(f===CROWN&&!s.won){
     const {candidates}=crownElection(s);
@@ -107,9 +128,7 @@ function realmCard(s,f){
   else if(ruler&&ruler!=='player')html+='<p class="realm-note">尚无合适的继承人。</p>';
   const council=r.law==='mercenary'?[]:Object.entries(seats);
   if(council.length)html+='<div class="council-chips">'+council.map(([seat,k])=>chip(k?'peer:'+k:'',({chancellor:'宰相',marshal:'元帅',steward:'总管',spymaster:'密探总管',chaplain:'司铎'})[seat],k?person(s,k).name:'空缺')).join('')+'</div>';
-  const vassals=Object.keys(SEATS).filter(site=>SEATS[site].faction===f&&SEATS[site].holder);
-  if(vassals.length)html+='<div class="council-chips vassals">'+vassals.map(site=>{const k=SEATS[site].holder,held=s.sites?.[site]?.faction===f&&alive(s,k);
-    return chip('peer:'+k,PLACES[site],person(s,k).name+(held?'':alive(s,k)?' · 失地':' · 已故'));}).join('')+'</div>';
+  if(HOUSE_REALMS.includes(f))html+=boardHtml(s,f);
   html+='<details class="story-notes"><summary>继承法与近况</summary><p>'+esc(r.succession)+'</p><p>'+esc(r.note)+'</p></details></article>';
   return html;
 }
@@ -134,6 +153,13 @@ export function housePage(s,key){
   const living=members.filter(k=>alive(s,k)),dead=members.filter(k=>!alive(s,k));
   let html='<header class="peer-head" style="--house:'+h.colors[0]+';--trim:'+h.colors[1]+'"><i>'+icon(h.mark,24)+'</i><div><h3>'+esc(h.dynasty)+'</h3><p>家训“'+esc(h.motto)+'”</p><small>'+
     esc(['立于王历 '+h.founded+' 年',h.faction||'无主',living.length+' 位在世成员'].join(' · '))+'</small></div></header><p>'+esc(h.note)+'</p>';
+  const rank=standingOf(s,key);
+  if(rank){
+    const p=rank.power,parts=[['封地',p.fiefs*10],['议席',p.offices*4],['人才',p.talent],['执政',p.ruling],['声势',p.influence]].filter(([,v])=>v);
+    html+='<div class="house-standing" style="--house:'+h.colors[0]+';--power:'+Math.round(p.total/rank.top*100)+'%"><header><strong>'+(rank.ruling?'执政家族':rank.fiefs.length?'封臣家族':'无地家族')+
+      '</strong><span>'+esc(REALMS[rank.faction].title)+'诸家权势第 '+rank.place+' / '+rank.count+'</span><b>'+p.total+'</b></header><u></u><small>'+
+      esc(parts.map(([k,v])=>k+' '+signed(v)).join(' · ')||'尚无根基')+'</small><small>'+esc(rank.fiefs.length?'封地：'+rank.fiefs.map(site=>PLACES[site]+'（'+(seatStyle(s,site)?.style||'封地')+'）').join('、'):'名下没有封地')+'</small></div>';
+  }
   if(head)html+='<h4>家主</h4>'+personRow(s,head,'家主');
   html+='<h4>在世成员</h4>'+living.filter(k=>k!==head).map(k=>personRow(s,k,titleOf(s,k))).join('');
   if(dead.length)html+='<h4>先人</h4>'+dead.map(k=>personRow(s,k,titleOf(s,k))).join('');

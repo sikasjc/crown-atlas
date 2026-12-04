@@ -13,10 +13,10 @@ function houseShield(faction,size=17){
   return '<span class="house-shield" style="--house:'+t.primary+';--house-metal:'+t.metal+'" aria-hidden="true">'+icon(t.mark,size)+'</span>';
 }
 
-export function siteMasthead(site,market,latin){
+export function siteMasthead(site,market,latin,seat){
   const info=settlementInfo(site,market),t=factionThemes[market.faction];
   return '<div class="estate-masthead" style="--house:'+t.primary+';--house-metal:'+t.metal+'">'+
-    '<div class="estate-house">'+houseShield(market.faction,23)+'</div><div class="estate-name"><small>'+escape(latin)+'</small><h2>'+escape(site.name)+'</h2><span>'+escape(market.faction)+'</span></div>'+
+    '<div class="estate-house">'+houseShield(market.faction,23)+'</div><div class="estate-name"><small>'+escape(latin)+'</small><h2>'+escape(site.name)+'</h2><span>'+escape(market.faction)+(seat?' · <b class="seat-style'+(seat.capital?' capital':'')+'">'+escape(seat.style)+'</b>':'')+'</span></div>'+
     '<div class="estate-rank"><strong>'+numerals[info.level]+'</strong><span>'+info.title+'</span></div></div>';
 }
 

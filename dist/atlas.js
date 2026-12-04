@@ -11,7 +11,9 @@ import { createShip, animateShip, setShipTheme } from './naval-art.js';
 import { createMapView } from './map-view.js';
 import { createMapLife } from './map-life.js';
 import { createWilds } from './atlas-wilds.js';
+import { createRealmOverlay } from './atlas-realms.js';
 import { settlementInfo } from './settlement-economy.js';
+import { seatStyle } from './houses.js';
 import { factionThemes, independentTheme } from './faction-themes.js';
 export { factionColors } from './faction-themes.js';
 
@@ -19,6 +21,7 @@ export const siteKinds = {
   capital: ['王城', 'crown'], village: ['村庄', 'village'], manor: ['庄园', 'manor'],
   pass: ['关隘', 'castle'], port: ['港口', 'port'], fort: ['城堡', 'castle'], abbey: ['修院', 'abbey']
 };
+let seatTick=0;
 const playfield = document.querySelector('#world');
 const labelsLayer = document.querySelector('#map-labels');
 
@@ -216,6 +219,7 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
   const raycaster=new T.Raycaster();
   raycaster.params.Line.threshold=.36;
   const wilds=createWilds(T,scene,labelsLayer,(id,tag)=>onNpc(id,tag));
+  const realmOverlay=createRealmOverlay(T,scene);
   const selectable=[...siteModels.values(),...units.values(),...residents.values(),...peers.values(),...[...fleets.values()].map(f=>f.model),...wilds.roots];
   function pick(event) {
     const rect=canvas.getBoundingClientRect();
@@ -406,17 +410,20 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
     terrain.update?.(state.season,state.weather,elapsed);
     life.update(elapsed,state.weather);
     let measure=false;
+    seatTick=(seatTick+1)%45;
     const wind={'晴天':.12,'阴天':.3,'细雨':.45,'暴雨':.85,'雷电':1}[state.weather]??.2;
     for(const town of towns){
       const {site,label,model}=town,market=state.sites[site.id];
-      if(updateSettlementModel(T,model,site,market)){
+      const seat=seatTick?town.seat:(town.seat=state.tutorial?'':seatStyle(state,site.id)?.capital?seatStyle(state,site.id).style:'');
+      if(updateSettlementModel(T,model,site,market)||town.seatShown!==seat){
+        town.seatShown=seat;label.classList.toggle('seat-capital',!!seat);
         measure=true;
         const info=settlementInfo(site,market),theme=factionThemes[market.faction];
         label.dataset.faction=market.faction;label.dataset.level=String(info.level);
         label.style.setProperty('--sigil',theme.primary);label.style.setProperty('--heraldic-metal',theme.metal);
         label.querySelector('.site-sigil').innerHTML=icon(theme.mark,12);
-        label.querySelector('.settlement-rank').textContent=info.title+' '+['','Ⅰ','Ⅱ','Ⅲ'][info.level];
-        label.title=label.ariaLabel=site.name+'，'+market.faction+'，'+info.title+'，'+info.level+' 级';
+        label.querySelector('.settlement-rank').textContent=(seat&&seat!==info.title?seat+' · ':'')+info.title+' '+['','Ⅰ','Ⅱ','Ⅲ'][info.level];
+        label.title=label.ariaLabel=site.name+'，'+market.faction+(seat?'的'+seat:'')+'，'+info.title+'，'+info.level+' 级';
       }
       model.children[0].userData.animate?.(elapsed+site.x,wind);
       const offset=site.type==='capital'?5.4:site.type==='village'&&market.level===3?4.8:site.type==='fort'?4.1:3.25;
@@ -472,6 +479,7 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
       }
     }
     wilds.update(state,project);
+    realmOverlay.update(state);
     drawTrail(p,elapsed);
     for(const f of state.sea.fleets)updateFleet(f.id,f,f.x,f.z,f.heading,true,elapsed);
     playerLand.visible=!state.sea.aboard;
@@ -498,5 +506,5 @@ export function createAtlas(T, game, onSelect, onNpc, onWalk) {
     }
     renderer.render(scene,camera);
   }
-  return {draw,select,center,zoomBy:view.zoomBy,facing:view.facing,rotate:view.rotate,north:view.north,locate(){follow=true;center(game.state.player.x,game.state.player.z);},reset(){follow=false;view.reset();},setFollow(value){follow=value;}};
+  return {realms(on){realmOverlay.show(on);return realmOverlay.visible;},draw,select,center,zoomBy:view.zoomBy,facing:view.facing,rotate:view.rotate,north:view.north,locate(){follow=true;center(game.state.player.x,game.state.player.z);},reset(){follow=false;view.reset();},setFollow(value){follow=value;}};
 }
