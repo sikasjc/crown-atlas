@@ -50,7 +50,7 @@ function scoutPage(game) {
 function rosterPage(game) {
   const s=game.state, army=playerRoster(s), status=game.marchStatus();
   const barred=recruitmentReason(s);
-  return '<div class="training-overview"><strong>军中编制</strong><span>'+s.player.troops+' 人</span></div>'+
+  return '<div class="training-overview"><strong>军中编制</strong><span>'+s.player.troops+(s.tutorial?'':' / '+game.fame().cap)+' 人'+(s.tutorial?'':' · '+game.fame().rank.name)+'</span></div>'+
     '<div class="train-count">'+icon('castle',16)+' 攻城辎重 · 冲车 '+(s.player.siegeEngines?.ram||0)+' 架 · 云梯 '+(s.player.siegeEngines?.ladder||0)+' 架</div><div class="army-grid">'+Object.entries(ARMS).map(([id,a])=>'<div class="arm-count" title="'+a.role+'">'+icon(a.icon,22)+'<small>'+a.formation+'</small><strong>'+army[id]+'</strong></div>').join('')+'</div>'+
     orderButton('milpage:training','查看兵种晋升','选择晋升方向，查看个人经验和训练费用')+
     '<div class="training-overview recruit-heading"><strong>当地募兵</strong><span>'+(s.player.at?escape(s.sites[s.player.at].faction)+' · 驻军 '+s.sites[s.player.at].garrison+' 人':'部队在外')+'</span></div>'+

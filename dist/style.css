@@ -249,3 +249,11 @@ dialog#ledger{position:fixed;width:min(570px,calc(100% - 28px));max-height:min(7
 @media(max-width:640px){.talk-options>[data-group=social]{grid-column:1/-1}}
 @media(max-width:760px){dialog#ledger{max-height:min(84dvh,720px)}}
 @media(max-width:560px){.military-tabs{flex-wrap:nowrap}.military-tabs button{flex:1 1 auto;padding:8px 4px 9px;font-size:14px;letter-spacing:.5px;white-space:nowrap}.journal-tabs b{margin-left:3px}#site-panel{width:auto}}
+/* —— 势力外交：好感刻度 —— */
+.diplomatic-house{align-items:center;padding:12px 4px}.diplomatic-house strong{font-size:16px;letter-spacing:1px}
+.favor-gauge{margin-left:auto;display:grid;grid-template-columns:auto 120px;align-items:center;gap:2px 10px;text-align:right}
+.diplomatic-house .favor-gauge b{all:unset;font:600 20px var(--latin);font-variant-numeric:tabular-nums;color:#3b382d;min-width:38px;text-align:right}
+.diplomatic-house .favor-gauge i{all:unset;position:relative;display:block;height:8px;background:#d9cba6;border:1px solid #a8946c}.favor-gauge i:after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:#6b5733}
+.favor-gauge u{position:absolute;top:0;bottom:0;background:#8a7a45}.favor-gauge[data-tone=warm] u{background:#5f7150}.favor-gauge[data-tone=cold] u{background:#9a4a3d}
+.diplomatic-house .favor-gauge small{grid-column:1/-1;margin:0;font:11px var(--sans);color:#786a4f}.favor-gauge[data-tone=warm] small{color:#4c6040;font-weight:600}.favor-gauge[data-tone=cold] small{color:#9a4a3d}
+@media(max-width:560px){.favor-gauge{grid-template-columns:auto 70px}}

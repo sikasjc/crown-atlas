@@ -33,6 +33,10 @@ export function createWilds(T,scene,layer,onPick){
   }
   function update(state,project){
     const p=state.player,aboard=state.sea.aboard;
+    // Lessons keep the map to what they teach.
+    const lesson=!!state.tutorial;
+    for(const root of roots)root.visible=!lesson;
+    if(lesson){for(const e of [...marks.values(),...posts.values()])e.tag.hidden=true;return;}
     for(const [id,entry] of marks){
       const mark=LANDMARKS[id],found=state.landmarks?.[id],seen=!aboard&&Math.hypot(mark.x-p.x,mark.z-p.z)<=SIGHT;
       const key=found?(found.done?'done':'found'):seen?'veiled':'';
