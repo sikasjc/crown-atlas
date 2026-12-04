@@ -1,4 +1,5 @@
 import {createGame,SITES} from './simulation.js';
+import {seaName} from './maritime.js';
 
 export const campaignSlots=[1,2,3];
 export function campaignKey(slot){
@@ -54,7 +55,7 @@ export function readCampaign(raw){
   const game=createGame(raw),s=game.state;
   if(s.tutorial)throw Error('这是一份教程进度，请在新手教程中继续。');
   const here=SITES.find(site=>site.id===s.player.at);
-  const place=s.sea.aboard?'东境海':here?.name||'行军途中';
+  const place=s.sea.aboard?seaName(s.player.x,s.player.z):here?.name||'行军途中';
   const mission=s.won?'诸领加冕':game.quest().title;
   return {game,place,mission};
 }

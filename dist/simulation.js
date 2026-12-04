@@ -7,7 +7,8 @@ import { createNavigation, moveAlongRoute, distance as dist, clamp } from './mar
 import { PLAYER_HOUSE as CROWN, FREE_BANNER, claimantFaction, playerRoster, recruitmentReason } from './army.js';
 import { fortificationLevel, siegeWorkshop, restoreSiegeTrain, siegeBreachValid, consumeSiegeEngines } from './siege-campaign.js';
 import { standing, changeFavor, makeAlliance, mobilizeCounters, marchCounter, resolveCounterBattle } from './diplomacy.js';
-import { startingTroops, validTroopBands, enlistTroops, deployTroops, lockTroopPromotion, settleTroopBattle, troopStrength } from './troop-tree.js';
+import { startingTroops, validTroopBands, enlistTroops, deployTroops, lockTroopPromotion, settleTroopBattle, troopStrength, homeMen } from './troop-tree.js';
+import { homeGround, ENEMY_HOME, regionView } from './regions.js';
 import { PORTS, createMaritime } from './maritime.js';
 import { createNobility, nobilityDay, marshalBonus, scoutCover, grantSeat } from './nobility.js';
 import { restoreVoyage, completeVoyage } from './voyage.js';
@@ -53,7 +54,7 @@ export const SITES = [
   { id: 'frostwatch', name: '霜峭堡', type: 'fort', x: 21, z: -44, faction: NORTH, product: '守备', description: '筑于北境峭壁之上的石堡，俯瞰通往王城的北道。先王失落的王冠，至今仍秘藏于堡中印玺室。' },
   { id: 'reedmoor', name: '芦泽村', type: 'village', x: -8, z: 45, faction: LEAGUE, product: '谷物', description: '毗邻艾尔河畔芦苇荡的水磨村落，盛产谷物与河鲜。往来旅人常在此歇脚，顺道捎带寄往邻镇的驿信。' },
   { id: 'dawnabbey', name: '晨钟修院', type: 'abbey', x: 61, z: 43, faction: CHURCH, product: '织布', description: '南境山麓的修院。修士们织造细布、抄录往来名册并照料旅人，赠礼与护助可赢得教团敬重。' },
-  ...PORTS.slice(1),
+  PORTS[1], PORTS[2],
   // The lands opened by the northern survey, and the new holdings on the western and southern marches.
   { id: 'ironvale', name: '铁炉镇', type: 'village', x: -42, z: -90, faction: NORTH, product: '守备', description: '霜齿山脉南麓的矿镇。山腹里的赤铁矿由铁桦家的工头看管，炉火昼夜不熄，北境的枪头与马掌大半出自这里。' },
   { id: 'cedarfall', name: '雪松集', type: 'village', x: 2, z: -88, faction: NORTH, product: '守备', description: '两片针叶林之间的伐木集镇。雪松顺着冰封的溪谷拖下山，在这里锯成梁木，再由车队运往霜峭堡与各处船坞。' },
@@ -73,7 +74,15 @@ export const SITES = [
   { id: 'lampabbey', name: '长明修院', type: 'abbey', x: -72, z: 200, faction: SOUTH, product: '织布', description: '金脊山南麓的修院，院里有一盏据说点了三百年的灯。修女们种药、养蜂，也替南方的贵族保管遗嘱。' },
   { id: 'amberhall', name: '琥珀城', type: 'capital', x: -18, z: 160, faction: SOUTH, product: '织布', description: '琥珀王国的王都。城墙用蜜色的砂岩砌成，傍晚的时候整座城像是从里面亮起来的。' },
   { id: 'oliveford', name: '橄榄渡', type: 'village', x: 24, z: 138, faction: SOUTH, product: '谷物', description: '琥珀海峡南岸的渡口村。老橄榄树比村里最老的人家还老，榨油的石磨一年里只歇两个月。' },
-  { id: 'sunmarch', name: '朝阳堡', type: 'fort', x: 72, z: 170, faction: SOUTH, product: '守备', description: '王国最东边的海防堡垒。守军每天第一个看见日出，也第一个看见从东境海上来的船。' }
+  { id: 'sunmarch', name: '朝阳堡', type: 'fort', x: 72, z: 170, faction: SOUTH, product: '守备', description: '王国最东边的海防堡垒。守军每天第一个看见日出，也第一个看见从东境海上来的船。' },
+  { id: 'pinehold', name: '松岭镇', type: 'village', x: -196, z: -88, faction: WEST, product: '谷物', description: '云顶高原北坡下的伐木镇。松脂的气味顺风能飘到鹰巢城，镇上的人说话也像锯木头，一句是一句。' },
+  { id: 'manefold', name: '霜鬃牧场', type: 'manor', x: -156, z: -8, faction: WEST, product: '谷物', description: '界岭西麓的王家牧场。高原马在这里过冬，开春时鬃毛上还挂着霜，牧场因此得名。' },
+  { id: 'stonecrown', name: '石冠堡', type: 'fort', x: -200, z: 104, faction: WEST, product: '守备', description: '高沼南缘的一圈旧石垒，远看像一顶扣在坡顶的王冠。高沼公爵在这里盯着南边的海湾。' },
+  { id: 'reedmere', name: '苇泊村', type: 'village', x: -98, z: 158, faction: SOUTH, product: '谷物', description: '银苇湖边的渔村。屋子都架在木桩上，家家门口拴着一条平底船，孩子先学会撑篙再学会走路。' },
+  { id: 'twinmoon', name: '双月镇', type: 'village', x: -62, z: 153, faction: SOUTH, product: '织布', description: '双月湖南岸的集镇。满月的夜里湖上有两个月亮，镇上的染坊就照着那个颜色染布。' },
+  { id: 'mistmere', name: '晓雾堡', type: 'fort', x: 46, z: 190, faction: SOUTH, product: '守备', description: '晓雾湖与金脊山之间的湖堡，三面是水。清晨起雾的时候，守军只能听桨声辨认来的是谁。' },
+  // The harbours opened on the West Wind Sea, the Amber Strait, the far east coast and the pine coast.
+  ...PORTS.slice(3)
 ];
 
 export const ROADS = [
@@ -87,7 +96,11 @@ export const ROADS = [
   // The road over the Marchwall, the king's roads of Cangling, the border road and the Amber highways.
   ['westmead','thornpass'], ['thornpass','eyrie'], ['eyrie','stonewell'], ['thornpass','stonewell'], ['eyrie','millbrook'], ['eyrie','highmoor'],
   ['millbrook','highmoor'], ['highmoor','larkfield'], ['larkfield','honeyvale'], ['honeyvale','thornwick'], ['thornwick','amberhall'],
-  ['thornwick','lampabbey'], ['lampabbey','amberhall'], ['amberhall','oliveford'], ['amberhall','sunmarch'], ['oliveford','sunmarch']
+  ['thornwick','lampabbey'], ['lampabbey','amberhall'], ['amberhall','oliveford'], ['amberhall','sunmarch'], ['oliveford','sunmarch'],
+  ['eyrie','pinehold'], ['stonewell','pinehold'], ['thornpass','manefold'], ['manefold','highmoor'], ['larkfield','stonecrown'], ['highmoor','stonecrown'],
+  ['honeyvale','reedmere'], ['reedmere','thornwick'], ['reedmere','twinmoon'], ['twinmoon','amberhall'], ['sunmarch','mistmere'], ['amberhall','mistmere'],
+  ['whitesail','ashford'], ['whitesail','reedmoor'], ['staghaven','larkfield'], ['staghaven','manefold'], ['goldsail','oliveford'], ['goldsail','amberhall'],
+  ['pearlhaven','sunmarch'], ['pinehaven','pinehold']
 ];
 
 const byId = Object.fromEntries(SITES.map(site => [site.id, site]));
@@ -635,7 +648,7 @@ function restore(saved) {
   // Holdings added to the chart after a save was written start from their founding state.
   if (s.sites && typeof s.sites === 'object') for (const site of SITES.slice(10)) s.sites[site.id] ??= baseline.sites[site.id];
   if (s.sea === undefined && s.sites) {
-    for (const port of PORTS.slice(1)) s.sites[port.id] ??= baseline.sites[port.id];
+    for (const port of PORTS.slice(1,3)) s.sites[port.id] ??= baseline.sites[port.id];
   }
   if (!positiveInt(s.battleSerial) || !positiveInt(s.stage) || s.stage > allSteps.length || s.won !== (s.stage === allSteps.length)
       || !positiveInt(s.day) || s.day < 1 || !Number.isFinite(s.time) || s.time < 0 || s.time >= DAY_SECONDS
@@ -725,9 +738,14 @@ export function createGame(saved) {
       playerRoster(state);
       // A marshal on the family council drills the household troops.
       const kit=gearBonus(state),drill=(1+marshalBonus(state))*(1+kit.command/100);status.combat*=drill;status.powerFactor*=drill;
-      status.power=Math.round(troopStrength(p.troopBands)*status.powerFactor)+kit.power;status.gearPower=kit.power;
+      status.power=Math.round(troopStrength(p.troopBands,status.biome)*status.powerFactor)+kit.power;status.gearPower=kit.power;
+      status.homeMen=homeMen(p.troopBands,status.biome);
     }
-    else if(state.npcs.includes(party)&&['marshal','raider'].includes(party.job)){const lead=leaderPower(state,party);status.power+=lead;status.gearPower=lead;}
+    else if(state.npcs.includes(party)&&['marshal','raider'].includes(party.job)){
+      // A realm's own companies fight harder on the ground their country is made of.
+      if(homeGround(party.faction,status.biome)){status.combat*=ENEMY_HOME;status.powerFactor*=ENEMY_HOME;status.power=Math.round(status.troops*status.powerFactor);status.homeGround=true;}
+      const lead=leaderPower(state,party);status.power+=lead;status.gearPower=lead;
+    }
     return status;
   };
   function stopPlayer() {
@@ -914,7 +932,9 @@ export function createGame(saved) {
     const available=market?.guardRoster&&countRoster(market.guardRoster);
     const garrisonReady=market?Math.min(market.garrison,available||40):0;
     const enemyParty=npc||{...site,job:'marshal',strength:garrisonReady,morale:walls?84:76};
-    const enemy=marchStatus(enemyParty),allies=Math.min(40,p.troops),enemies=Math.min(40,enemyParty.strength);
+    const enemy=marchStatus(enemyParty);
+    if(!npc&&market&&homeGround(market.faction,ally.biome)){enemy.combat*=ENEMY_HOME;enemy.powerFactor*=ENEMY_HOME;enemy.homeGround=true;}
+    const allies=Math.min(40,p.troops),enemies=Math.min(40,enemyParty.strength);
     const allyRoster=playerRoster(state,allies),allyDeployment=deployTroops(state,allyRoster);
     const opposition=fitEnemyRoster(npc?npc.battleRoster:market.guardRoster,enemies,npc?.job==='raider');
     const factors=profile=>({speed:profile.speedFactor,combat:profile.combat,morale:profile.morale});
@@ -926,7 +946,7 @@ export function createGame(saved) {
       settlement:site?{...site,faction:market.faction,level:market.level}:null,title,enemyName:npc?npc.name:site.name+'守备军',
       enemyId:npc?.id??null,terrain:ally.biome,routeTerrain:ally.terrain,enemies,allies,troops:p.troops,
       allyRoster,allyDeployment,enemyRoster:opposition,playerFactors:factors(ally),enemyFactors:factors(enemy),
-      playerPower:Math.round(troopStrength(allyDeployment)*ally.powerFactor)+(ally.gearPower||0),enemyPower:Math.round(enemies*enemy.powerFactor)+(npc?leaderPower(state,npc):0),weather:state.weather,season:state.season,
+      homeMen:homeMen(allyDeployment,ally.biome),enemyHome:!!enemy.homeGround,playerPower:Math.round(troopStrength(allyDeployment,ally.biome)*ally.powerFactor)+(ally.gearPower||0),enemyPower:Math.round(enemies*enemy.powerFactor)+(npc?leaderPower(state,npc):0),weather:state.weather,season:state.season,
       enemyJob:npc?.job||null,hero:state.tutorial?null:heroStats(state)};
     lockTroopPromotion(state,true);
     return {ok:true,message:'部队准备列阵。',battle:structuredClone(pendingBattle)};

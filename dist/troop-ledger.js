@@ -1,7 +1,8 @@
 import { icon } from './art.js';
 import { ARMS } from './army.js';
 import { TROOPS } from './battle-rules.js';
-import { TROOP_TREE, promotionQuote, troopSummary } from './troop-tree.js';
+import { TROOP_TREE, promotionQuote, troopSummary, HOME_GROUND } from './troop-tree.js';
+import { REGIONS } from './regions.js';
 
 const troops=Object.entries(TROOP_TREE);
 const tiers=[...new Set(troops.map(([,unit])=>unit.tier))].sort((a,b)=>a-b);
@@ -34,7 +35,7 @@ function tree(selected,stats){
   const nodes=troops.map(([id,unit])=>{
     const {x,y}=chart.positions[id],{count,ready}=stats[id],active=id===selected;
     const title=unit.name+'，'+rank(unit.tier)+'，在编 '+count+' 人'+(ready?'，'+ready+' 人经验达标':'');
-    return '<button class="troop-node'+(ready?' trained':'')+'" data-command="milpage:training-'+id+'" aria-pressed="'+active+'" aria-label="'+title+'" title="'+title+'" style="--x:'+100*x/chart.width+'%;--y:'+y+'px">'+
+    return '<button class="troop-node'+(ready?' trained':'')+(unit.region?' regional':'')+'" data-command="milpage:training-'+id+'" aria-pressed="'+active+'" aria-label="'+title+'" title="'+title+'" style="--x:'+100*x/chart.width+'%;--y:'+y+'px">'+
       '<span>'+unit.name+'</span><small>'+count+' 人'+(ready?' · 达标':'')+'</small></button>';
   }).join('');
   return '<div class="troop-tiers" style="--tiers:'+tiers.length+'">'+tiers.map(tier=>'<span>'+rank(tier)+'</span>').join('')+'</div>'+
@@ -47,7 +48,9 @@ function trainingCard(state,id,stats){
   const unit=TROOP_TREE[id],{count,ready,maxXp,xpNeeded}=stats[id],next=unit.next;
   const xp=next.length&&count?'<span class="troop-xp">最高个人经验 <b>'+maxXp+' / '+xpNeeded+'</b>'+(ready?' · '+ready+' 人经验达标':' · 还需 '+Math.max(0,xpNeeded-maxXp)+' 点')+'</span>':next.length?'<span class="troop-xp">个人经验需要 '+xpNeeded+' 点 · 队中暂无此兵种</span>':'';
   const predecessors=troops.filter(([,t])=>t.next.includes(id)).map(([,t])=>t.name);
-  const training=predecessors.length?'可由'+predecessors.join('、')+'晋升。':'可从本家领地招募。';
+  const region=unit.region&&REGIONS[unit.region];
+  const training=predecessors.length?'可由'+predecessors.join('、')+'晋升。':region?'只能在'+region.name+'的领地（由本家持有时）招募。':'可从本家领地招募。';
+  const ground=region?'<p class="home-ground">'+icon('flag',13)+' '+region.name+'特色兵种 · 在'+unit.terrain.join('、')+'上作战：生命 +'+Math.round((HOME_GROUND.hp-1)*100)+'%、伤害 +'+Math.round((HOME_GROUND.damage-1)*100)+'%、移速 +'+Math.round((HOME_GROUND.speed-1)*100)+'%，并带动全队行军加快。</p>':'';
   const routes=next.map(targetId=>{
     const target=TROOP_TREE[targetId],q=promotionQuote(state,id,targetId);
     const delta=attributes.map(([k,label])=>[k,label,round(stat(target,k)-stat(unit,k))]).filter(([,label,d])=>d!==0)
@@ -60,7 +63,7 @@ function trainingCard(state,id,stats){
   }).join('');
   const currentStats=attributes.map(([key,label])=>'<div><small>'+label+'</small><strong>'+stat(unit,key)+(key==='reload'?' 秒':'')+'</strong></div>').join('');
   return '<section class="troop-focus"><header><i>'+icon(ARMS[unit.arm].icon,24)+'</i><div><small>'+rank(unit.tier)+' · '+ARMS[unit.arm].formation+'编队</small><h3 tabindex="-1">'+unit.name+'</h3></div><button class="troop-tree-link" data-command="troopmap">返回路线图</button><div class="troop-headcount"><strong>'+count+'</strong><small>在编人数</small></div></header>'+
-    '<p>'+unit.role+training+'</p><div class="troop-stats">'+currentStats+'</div>'+xp+
+    '<p>'+unit.role+training+'</p>'+ground+'<div class="troop-stats">'+currentStats+'</div>'+xp+
     (routes?'<h4>晋升方向</h4>'+routes:'<p class="troop-terminal">已达到此路线的最高兵阶。</p>')+'</section>';
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createGame, SITES } from '../dist/simulation.js';
-import { PORTS, REEFS, SHIP_TYPES, seaRoute, fleetFaction } from '../dist/maritime.js';
+import { PORTS, REEFS, SHIP_TYPES, seaRoute, fleetFaction, seaName, SEA_EN } from '../dist/maritime.js';
 import { isNavigableSea } from '../dist/terrain-geography.js';
 
 const succeeds=r=>assert.equal(r.ok,true,r.message);
@@ -38,10 +38,41 @@ assert.equal(restored.state.player.silver,409);assert.deepEqual(restored.state.c
 assert.ok(SITES.every(site=>restored.state.sites[site.id]));
 landTravel(restored,'saltport');succeeds(restored.sea.buyShip('carrack'));
 assert.deepEqual(restored.state.sea.ships.map(u=>u.kind),['cog','carrack']);
+// A save written before the western harbours keeps its four eastern flotillas and gains the new ones at their home waters.
+{
+  const before=JSON.parse(createGame().save());
+  before.sea.fleets=before.sea.fleets.filter(f=>['gull','barley','lantern','blackfin'].includes(f.id));
+  for (const id of ['whitesail','staghaven','goldsail','pearlhaven','pinehaven']) delete before.sites[id];
+  const later=createGame(before),ids=later.state.sea.fleets.map(f=>f.id);
+  assert.deepEqual(ids.slice(0,4),['gull','barley','lantern','blackfin']);assert.equal(ids.length,13);
+  assert.ok(SITES.every(site=>later.state.sites[site.id]));
+  const heron=later.state.sea.fleets.find(f=>f.id==='heron'),port=PORTS.find(v=>v.id==='whitesail');
+  assert.deepEqual([heron.x,heron.z],[port.berth.x,port.berth.z]);
+  assert.deepEqual(createGame(later.save()).state.sea,later.state.sea);
+  const forged=JSON.parse(later.save());forged.sea.fleets.push(structuredClone(forged.sea.fleets[0]));
+  assert.throws(()=>createGame(forged),/航海存档数据无效/);
+}
+// Every harbour sits on dry ground a short row from its berth, and each kingdom with a coast keeps merchants and a navy afloat.
+{
+  for (const port of PORTS) {
+    assert.ok(port.reach>=6.5&&port.reach<=8.5,port.name);
+    assert.ok(SITES.some(site=>site.id===port.id&&site.type==='port'));
+  }
+  const fleets=createGame().state.sea.fleets;
+  for (const realm of ['潮汐商盟','瓦伦家族','苍岭王国','琥珀王国'])
+    assert.ok(fleets.some(f=>f.role==='merchant'&&fleetFaction(f)===realm),realm+'应有商船');
+  for (const realm of ['灰杉家族','瓦伦家族','苍岭王国','琥珀王国'])
+    assert.ok(fleets.some(f=>f.role==='navy'&&fleetFaction(f)===realm),realm+'应有水师');
+  assert.equal(fleets.filter(f=>f.role==='pirate').length,2);
+  assert.deepEqual(PORTS.map(port=>seaName(port.berth.x,port.berth.z)),['东境海','东境海','东境海','西风海','西风海','琥珀海峡','东境海','北海']);
+  for (let x=-268;x<=148;x+=6) for (let z=-156;z<=230;z+=6) if (isNavigableSea(x,z)) assert.ok(SEA_EN[seaName(x,z)]);
+}
 succeeds(restored.sea.embark());assert.equal(restored.state.sea.ships.length,2);
 const g=createGame(),s=g.state,p=s.player,sea=s.sea;
 assert.deepEqual(Object.fromEntries(sea.fleets.map(f=>[f.id,fleetFaction(f)])),{
-  gull:'潮汐商盟',barley:'潮汐商盟',lantern:'灰杉家族',blackfin:null
+  gull:'潮汐商盟',barley:'潮汐商盟',lantern:'灰杉家族',blackfin:null,
+  heron:'瓦伦家族',fleece:'苍岭王国',amberjar:'琥珀王国',pearl:'琥珀王国',pinelog:'苍岭王国',
+  ravenwing:'瓦伦家族',antler:'苍岭王国',straitguard:'琥珀王国',redsail:null
 });
 assert.equal(g.sea.embark().ok,false);
 landTravel(g,'saltport');succeeds(g.sea.embark());
@@ -100,7 +131,7 @@ assert.equal(sea.aboard,false);assert.equal(p.at,sea.moored);assert.equal(sea.sh
 assert.equal(g.sea.embark().ok,false);succeeds(g.sea.buyShip('cog'));assert.equal(sea.ships.length,1);
 const world=createGame(),w=world.state;
 let bought=false,delivered=false;
-for (let i=0;i<1200 && !(bought && delivered && w.sea.clashes);i++) {
+for (let i=0;i<2400 && !(bought && delivered && w.sea.clashes && w.sea.fleets.every(f=>f.trips>0));i++) {
   const f=w.sea.fleets[0],trips=f.trips,amount=f.cargo,id=f.target,ware=f.ware,local=w.sites[id][ware];
   world.tick(.5);
   if (f.trips>trips) {
@@ -110,4 +141,4 @@ for (let i=0;i<1200 && !(bought && delivered && w.sea.clashes);i++) {
   for (const n of w.sea.fleets) assert.ok(isNavigableSea(n.x,n.z));
 }
 assert.ok(w.sea.fleets.every(f=>f.trips>0));assert.ok(w.sea.clashes>0);assert.ok(bought&&delivered);
-console.log('三港海路、岛礁避让、旧档迁移、登岸行军、海运交易、舰船结算与修复、水师巡逻及海盗交锋均通过。');
+console.log('八港海路、岛礁避让、旧档迁移、登岸行军、海运交易、舰船结算与修复、水师巡逻及海盗交锋均通过。');

@@ -19,16 +19,16 @@ const own=(s,id)=>{s.sites[id].faction=s.player.faction;};
 // The chart reaches west and south: two more crowns on their own land, every county on dry ground and inside one duchy.
 {
   assert.ok(extent.west<=-260&&extent.south>=230);
-  assert.equal(SITES.length,28);
+  assert.equal(SITES.length,39);
   assert.ok(REALM_ORDER.includes(WEST)&&REALM_ORDER.includes(SOUTH));
   for(const f of [WEST,SOUTH]){
     assert.equal(REALMS[f].tier,'王国');
-    assert.equal(SITES.filter(x=>x.faction===f).length,6);
+    assert.equal(SITES.filter(x=>x.faction===f).length,11);
     assert.equal(SITES.find(x=>x.id===REALMS[f].capital).type,'capital');
   }
   for(const x of SITES){assert.notEqual(biomeAt(x.x,x.z),'海域',x.name);assert.ok(DUCHY_OF[x.id],x.name+' 应属于一个公爵领');}
   const counties=Object.values(DUCHIES).flatMap(d=>d.counties);
-  assert.equal(counties.length,28);assert.equal(new Set(counties).size,28);
+  assert.equal(counties.length,39);assert.equal(new Set(counties).size,39);
   for(const [key,k] of Object.entries(KINGDOMS))for(const d of k.duchies)assert.equal(DUCHIES[d].kingdom,key);
   assert.equal(Object.keys(KINGDOMS).length,3);assert.equal(Object.keys(DUCHIES).length,9);
 }
@@ -60,9 +60,9 @@ const own=(s,id)=>{s.sites[id].faction=s.player.faction;};
   assert.deepEqual(branchesOf('highmoor').sort(),[SOUTH,WEST].sort());
   assert.ok(housesOf(WEST).includes('frostrock')&&housesOf(NORTH).includes('frostrock'),'霜岩家在北境与苍岭都有封地');
   assert.ok(housesOf(SOUTH).includes('silveranchor')&&housesOf(LEAGUE).includes('silveranchor'));
-  assert.deepEqual(houseFiefs(s,'highmoor').sort(),['highmoor','larkfield']);
+  assert.deepEqual(houseFiefs(s,'highmoor').sort(),['highmoor','larkfield','stonecrown']);
   assert.deepEqual(houseFiefs(s,'highmoor',SOUTH),['honeyvale']);
-  assert.deepEqual(houseLands(s,'highmoor').sort(),['highmoor','honeyvale','larkfield']);
+  assert.deepEqual(houseLands(s,'highmoor').sort(),['highmoor','honeyvale','larkfield','stonecrown']);
   assert.equal(headOf(s,'highmoor'),'aldric');assert.equal(headOf(s,'highmoor',SOUTH),'ysolt');
   assert.deepEqual(houseFiefs(s,'frostrock'),['westgate']);assert.deepEqual(houseFiefs(s,'frostrock',WEST),['stonewell']);
   for(const f of [WEST,SOUTH]){
@@ -164,10 +164,10 @@ const own=(s,id)=>{s.sites[id].faction=s.player.faction;};
   assert.equal(liegeOf(s,'player'),'hadwin');
   assert.equal(liegeOf(s,'wynn'),'player','同一王国里的伯爵改奉新公爵为封君');
   const due=tributeOf(s);
-  assert.deepEqual(due.rows.map(r=>r.id).sort(),['aldric','wynn']);assert.equal(due.total,TRIBUTE*2);assert.equal(liegeOf(s,'aldric'),'player');
+  assert.deepEqual(due.rows.map(r=>r.id).sort(),['aldric','wynn']);assert.equal(due.total,TRIBUTE*3);assert.equal(liegeOf(s,'aldric'),'player');
   const silver=p.silver,log=[];
   for(let i=0;i<7;i++){s.day++;titlesDay(s,(_,text)=>log.push(text));}
-  assert.equal(p.silver,silver+TRIBUTE*2);assert.ok(log.some(t=>t.startsWith('封臣贡赋')));
+  assert.equal(p.silver,silver+TRIBUTE*3);assert.ok(log.some(t=>t.startsWith('封臣贡赋')));
   assert.match(duchyOffer(s,'eyrie').reason,/封君|实际控制/);
 }
 console.log('三顶王冠与九个公爵领的法理、封臣阶梯、跨国家族、伯爵领继承、法理战争、创建与篡夺头衔、宣称与贡赋均已通过。');

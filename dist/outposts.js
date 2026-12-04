@@ -6,7 +6,7 @@ import {enlistTroops,playerRoster} from './troop-tree.js';
 import {learnLore} from './lore.js';
 import {musterBar} from './renown.js';
 
-const FREE='鸦旗领',HOUSES=['瓦伦家族','灰杉家族','潮汐商盟','晨钟教团'];
+const FREE='鸦旗领',HOUSES=['瓦伦家族','灰杉家族','潮汐商盟','晨钟教团','苍岭王国','琥珀王国'];
 export const OUTPOST_KINDS={
   village:{name:'村落',model:'village',cost:{silver:90,food:20},cap:16,wall:1,yields:'每日向领主缴粮 3 份，可就地征募乡勇',rule:'村要傍水'},
   fort:{name:'堡垒',model:'fort',cost:{silver:160,food:30,renown:25},cap:40,wall:1.7,yields:'驻军最多 40 人，可就地征募并休整队伍',rule:'堡要踞丘'},
@@ -19,7 +19,13 @@ export const OUTPOST_SLOTS={
   ravenwatch:S('鸦望丘','fort',-16,-12,'西驿道北侧的一座孤丘，丘顶望得见鸦冠城的塔尖，也望得见西风关来的烟尘。'),
   riverbend:S('河湾台','fort',2,28,'艾尔河湾里一块三面环水的石台。守住这里，就守住了王城通往芦泽的驿道。'),
   wolfgap:S('狼牙隘','pass',-28,-18,'灰脊南麓两道石梁之间的窄口，西风关下来的车马都得从这里过。'),
-  frostroad:S('霜道口','pass',30,-34,'北道在峡谷与山脊之间收成一线。在这里立一道门，霜峭堡南下的人马一览无余。')
+  frostroad:S('霜道口','pass',30,-34,'北道在峡谷与山脊之间收成一线。在这里立一道门，霜峭堡南下的人马一览无余。'),
+  skymere:S('天池畔','village',-214,-56,'云顶天池东岸的一片缓坡。高原上难得有不结冰的水，牧人年年在这里搭夏棚，就差一圈石墙。'),
+  heathtor:S('石楠岩','fort',-224,30,'高沼正中的一座孤岩，四面望出去全是石楠。在这里立堡，高沼堡与石冠堡之间就不再有看不见的路。'),
+  gulfwatch:S('望湾台','fort',-152,66,'西风海西岸的一块高台，海湾里的每一张帆都逃不过这里的眼睛。'),
+  islet:S('湖心屿','village',-78,144,'双月湖与银苇湖之间的一道沙埂，两边都是水。渔户说这里的鱼自己会跳上岸。'),
+  goldgap:S('金脊口','pass',-36,186,'金脊山西头的缺口，长明修院去琥珀城的香客都从这里过。'),
+  dawnford:S('晓渡','village',70,148,'朝阳堡以北的浅滩，退潮时能赶着牲口走到橄榄渡。')
 };
 export const slotIds=Object.keys(OUTPOST_SLOTS);
 const RANGE=3.6,BUILD_DAYS=3;

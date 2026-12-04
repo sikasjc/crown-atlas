@@ -20,7 +20,7 @@ export function createMapLife(T,scene,harbours){
   const flocks=[
     {x:-20,z:-6,rx:46,rz:30,rate:.05,height:11,turn:0},
     {x:28,z:22,rx:38,rz:26,rate:-.043,height:12.5,turn:2.4},
-    ...harbours.map((port,i)=>({x:port.x+2.5,z:port.z,rx:5.5,rz:4.2,rate:.21+i*.03,height:6,turn:i*2.1,gull:true}))
+    ...harbours.map((port,i)=>({x:port.x+(port.berth.x-port.x)*.35,z:port.z+(port.berth.z-port.z)*.35,rx:5.5,rz:4.2,rate:.21+i*.03,height:6,turn:i*2.1,gull:true}))
   ];
   flocks.forEach(flock=>{
     const count=flock.gull?3:6;

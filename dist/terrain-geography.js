@@ -43,9 +43,31 @@ export const lakes = [
   { name:'寒镜湖', x:10, z:-106, rx:7.4, rz:3.5, turn:-.2 },
   { name:'鹿饮潭', x:-70, z:-92, rx:3.6, rz:2.3, turn:.5 },
   { name:'鹰影湖', x:-206, z:-6, rx:7.6, rz:3.8, turn:.3 },
-  { name:'琥珀湖', x:-4, z:181, rx:6.4, rz:3, turn:-.15 }
+  { name:'琥珀湖', x:-4, z:181, rx:6.4, rz:3, turn:-.15 },
+  // The lake country of Amber: a chain of waters between the strait and the Goldspine.
+  { name:'双月湖', x:-62, z:146, rx:6.2, rz:2.9, turn:.25 },
+  { name:'银苇湖', x:-96, z:150, rx:4.6, rz:2.6, turn:-.4 },
+  { name:'灯影湖', x:-46, z:205, rx:4.6, rz:2.3, turn:.1 },
+  { name:'晓雾湖', x:46, z:182, rx:6, rz:2.8, turn:-.25 },
+  { name:'橄榄泊', x:2, z:140, rx:3.8, rz:2.2, turn:.5 },
+  { name:'云顶天池', x:-222, z:-58, rx:4.2, rz:2.4, turn:.2 }
 ].map(l => ({...l, cos:Math.cos(l.turn), sin:Math.sin(l.turn)}));
 export const SNOWLINE = -112;
+// Broad tablelands a company can cross: the high country of Cangling stands a full storey above the Marches.
+export const uplands = [
+  { name:'云顶高原', x:-200, z:-50, rx:56, rz:44 },
+  { name:'石楠高沼', x:-204, z:54, rx:46, rz:52 }
+];
+export function uplandAt(x,z) {
+  let rise = 0;
+  for (const u of uplands) {
+    const d = Math.sqrt(((x-u.x)/u.rx)**2+((z-u.z)/u.rz)**2)*(1+.05*Math.sin(x*.21+z*.13)+.04*Math.sin(z*.34-x*.11));
+    if (d < 1) rise = Math.max(rise, Math.min(1,(1-d)/.2));
+  }
+  return rise;
+}
+// The strip of reed and shingle round a lake.
+export const SHORE = 5;
 
 // The pass points along the local x axis. Roads, off-road travel and the cartographer
 // sample this same surface, including both rock ledges and the opening between them.
@@ -179,10 +201,12 @@ export function biomeAt(x,z) {
   if (p && p.level>.84) return '高原';
   if (ridge>.14 || p && p.level>.14) return '山地';
   if (forestAt(x,z) > .25) return '森林';
+  if (uplandAt(x,z) > .5) return '高原';
   if (((x+212)/8)**2+((z+84)/5)**2<1 || ((x-52)/8)**2+((z-136)/4)**2<1) return '沼泽';
   if (((x+26)/9)**2 + ((z-49)/8)**2 < 1 || ((x-54)/6)**2+((z-12)/5)**2<1 || ((x-22)/7)**2+((z+113)/4)**2<1) return '沼泽';
   if (flatAt(x,z)) return '盐滩';
   if (snowAt(x,z) > .5) return '雪原';
+  if (lakeDepth(x,z) < SHORE) return '湖畔';
   if (hillAt(x,z) > .12) return '丘陵';
   if (z > 50 && z < 62 && x > -36 && x < -16) return '地峡';
   if (z > -49 && z < -27 && Math.abs(x-riverX(z)) < 3.9) return '峡谷';
@@ -193,7 +217,7 @@ export function heightAt(x,z) {
   const land = Math.max(0, Math.min(1, coastDepth(x,z)/3, lakeDepth(x,z)/1.7));
   const bank = z > -58 ? Math.max(0,Math.min(1,(Math.abs(x-riverX(z))-.35*riverWidth(z))/2.1)) : 1;
   const rim = canyonRim(x,z);
-  return land * (.13 + bank*(.28 + .10*Math.sin(x*.15+z*.12) + .12*Math.cos(z*.22) + 1.55*ridgeAt(x,z) + .62*hillAt(x,z)) + rim*2.15 + (plateauAt(x,z)?.elevation || 0));
+  return land * (.13 + bank*(.28 + .10*Math.sin(x*.15+z*.12) + .12*Math.cos(z*.22) + 1.55*ridgeAt(x,z) + .62*hillAt(x,z)) + rim*2.15 + (plateauAt(x,z)?.elevation || 0) + 1.5*uplandAt(x,z));
 }
 
 export function canyonRim(x,z) {

@@ -1,4 +1,6 @@
-import { ARMS, playerRoster, recruitDetail, recruitmentReason } from './army.js';
+import { ARMS, playerRoster, recruitDetail, recruitmentReason, regionalDetail } from './army.js';
+import { regionView, REGIONAL_BATCH, REGIONAL_PRICE, ENEMY_HOME } from './regions.js';
+import { HOME_GROUND } from './troop-tree.js';
 import { icon } from './art.js';
 import { fortificationLevel } from './siege-campaign.js';
 import { SITES } from './simulation.js';
@@ -17,7 +19,8 @@ export function marchDetails(status) {
   const moraleRate=Math.round(status.moraleRate*60*10)/10;
   const moraleTrend=moraleRate>0?'缓慢回升（'+signed(moraleRate)+'/分）':moraleRate<0?'持续消耗（'+signed(moraleRate)+'/分）':'保持平稳';
   return metrics([['行军速度',status.speed.toFixed(1)],['士气',Math.round(status.morale)+' / 100'],['有效战力',Math.round(status.power)]])+
-    '<p>当前地形：'+escape(status.terrain)+' · 移速为基准 '+pct(status.speedFactor)+'，战力为基准 '+pct(status.powerFactor)+'；行军士气'+moraleTrend+'。</p>';
+    '<p>当前地形：'+escape(status.terrain)+' · 移速为基准 '+pct(status.speedFactor)+'，战力为基准 '+pct(status.powerFactor)+'；行军士气'+moraleTrend+'。</p>'+
+    (status.homeMen?'<p class="home-ground">'+icon('flag',13)+' 主场地形：队中 '+status.homeMen+' 名士兵熟悉'+escape(status.biome)+'，生命 +'+Math.round((HOME_GROUND.hp-1)*100)+'%、伤害 +'+Math.round((HOME_GROUND.damage-1)*100)+'%，全队行军随之加快。</p>':'');
 }
 
 const fieldDistance=d=>Math.round(d*4)+' 里';
@@ -34,6 +37,8 @@ export function contactContent(game,npc,encounter=false) {
     '<p class="contact-brief">'+escape(summary)+'</p>'+
     metrics([['敌我距离',fieldDistance(info.distance)],['敌军兵力',enemy.troops],['敌军战力',Math.round(enemy.power)]])+
     '<p>'+escape(npc.name)+'位于'+escape(enemy.terrain)+'，士气 '+Math.round(enemy.morale)+'。你的部队位于'+escape(own.terrain)+'，士气 '+Math.round(own.morale)+'，当前战力 '+Math.round(own.power)+'。</p>'+
+    (enemy.homeGround?'<p class="home-ground foe">'+icon('flag',13)+' '+escape(npc.faction)+'的部队熟悉'+escape(enemy.biome)+'，在这里战力 +'+Math.round((ENEMY_HOME-1)*100)+'%。把他们引到别的地形再打更有利。</p>':'')+
+    (own.homeMen?'<p class="home-ground">'+icon('flag',13)+' 你有 '+own.homeMen+' 名士兵在'+escape(own.biome)+'上是主场。</p>':'')+
     (info.canFight?orderButton('fight:'+npc.id,defend?(walled?'布防城墙':'出击迎敌'):'布阵迎战',defend?'亲自率队抵御收复军':'在交锋地点展开野战',true):
       orderButton('pursue:'+npc.id,info.cooldown>0?'敌军正在整编':'追踪并截击',info.canIntercept?'自动前往敌军所在位置':info.reason,true,!info.canIntercept))+
     (encounter?orderButton('evade',defend?'交由驻军守城':'避开交锋',defend?'驻军和收复军将按实际兵力决定胜负':'士气 −2，脱离接触并返回大地图'):orderButton('npcmap:'+npc.id,'定位敌军','',''));
@@ -58,7 +63,13 @@ function rosterPage(game) {
     '<div class="roster-recruit">'+Object.entries(ARMS).map(([id,a])=>{
       const reason=recruitDetail(s,id),cost=a.batch+' 人 · '+a.price+' 银币';
       return '<button class="game-action" data-command="muster:'+id+'" '+(reason?'disabled':'')+' title="'+escape(reason||cost)+'"><span><strong>'+escape(a.recruitName||a.name)+'</strong><small>'+(!barred&&reason?escape(reason):cost)+'</small></span>'+icon(a.icon,15)+'</button>';
-    }).join('')+'</div><details class="army-march"><summary>行军与战力</summary>'+marchDetails(status)+'</details>';
+    }).join('')+regionalButton(s,barred)+'</div><details class="army-march"><summary>行军与战力</summary>'+marchDetails(status)+'</details>';
+}
+function regionalButton(s,barred){
+  const region=s.tutorial||!s.player.at?null:regionView(s.player.at);
+  if(!region)return '';
+  const reason=regionalDetail(s),cost=REGIONAL_BATCH+' 人 · '+REGIONAL_PRICE+' 银币 · 二阶';
+  return '<button class="game-action regional" data-command="muster:regional" '+(reason?'disabled':'')+' title="'+escape(reason||cost)+'"><span><strong>'+escape(region.troopName)+'<em>'+escape(region.name)+'特色</em></strong><small>'+(!barred&&reason?escape(reason):cost+' · 擅长'+region.terrain.join('、'))+'</small></span>'+icon(region.icon,15)+'</button>';
 }
 function reportPage(state) {
   const last=state.fieldReport;

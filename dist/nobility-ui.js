@@ -9,6 +9,8 @@ import {person,alive,ageOf,everyone,kinLabel,opinionOf,opinionLabel,titleOf,wher
 import {factionThemes} from './faction-themes.js';
 import {capitalName,tierOf,houseBoard,standingOf,seatStyle,headOf,HOUSE_REALMS,BACK_COST,branchesOf,houseLands} from './houses.js';
 import {ladderSection} from './titles-ui.js';
+import {REGIONS,FACTION_REGION} from './regions.js';
+import {TROOP_TREE} from './troop-tree.js';
 import {standing} from './diplomacy.js';
 
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -123,6 +125,8 @@ function realmCard(s,f){
   const title=f===CROWN&&s.won?r.title+' · 国王 埃德里克':r.title,regard=f!==BANNER&&f!==s.player.faction&&f!=='赤枪佣兵团'?'<b>'+standing(s,f)+'<small>好感</small></b>':'';
   let html='<article class="realm-card" style="--house:'+(theme.primary||'#6d6455')+';--trim:'+(theme.metal||'#e6d8b4')+'"><header><i>'+icon(theme.mark||'banner',19)+'</i><div><strong>'+esc(title)+'</strong><small>'+
     esc([f,tierOf(s,f),r.government,LAWS[r.law],home?capitalName(s,f)+' '+PLACES[home]:r.capital?'失去'+capitalName(s,f):'无固定居所'].join(' · '))+'</small></div>'+regard+'</header>';
+  const land=REGIONS[FACTION_REGION[f]];
+  if(land)html+='<p class="realm-land" title="'+esc(land.note)+'">'+icon(land.icon,12)+'<b>'+esc(land.style)+'</b> '+esc(land.name)+' · 特色兵种 '+esc(TROOP_TREE[land.troop].name)+' · 主场地形 '+esc(land.terrain.join('、'))+'</p>';
   html+=ruler?personRow(s,ruler,f===CROWN&&s.won?'鸦境之王':r.rulerTitle):'<p class="realm-note">宝座空悬，各方正在争夺继承。</p>';
   if(f===CROWN&&!s.won){
     const {candidates}=crownElection(s);
@@ -140,7 +144,7 @@ export function realmsPage(s){
   const realms=[...REALM_ORDER,...(s.player.faction===BANNER?[BANNER]:[])];
   let html='<p>鸦境诸领各有统治者、继承法与议会。诸侯的好感取决于性格、亲缘、交情与你所属的阵营；可以当面叙谈、赠礼、结为挚友，也可以把游历之士请进你的宫廷。</p>'+
     row('court','你的家族议会','议会职位、宫廷成员与继承人','shield')+
-    (s.tutorial?'':row('titles','头衔谱牒','三顶王冠、九个公爵领、二十八个伯爵领 · 法理、宣称与封臣','crown'));
+    (s.tutorial?'':row('titles','头衔谱牒','三顶王冠、九个公爵领、三十四个伯爵领 · 法理、宣称与封臣','crown'));
   html+=realms.map(f=>realmCard(s,f)).join('');
   html+='<h4>诸领家族</h4>'+Object.entries(HOUSES).map(([key,h])=>{
     const head=houseHead(s,key),living=houseMembers(s,key).filter(k=>alive(s,k)).length;

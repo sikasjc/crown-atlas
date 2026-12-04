@@ -27,7 +27,9 @@ export const OUTPUTS={
   dawnabbey:['herbs'],northhaven:['fish'],southbay:['wine'],ironvale:['iron'],cedarfall:['timber'],icebay:['furs','fish'],
   westmead:['horses'],vinehill:['wine'],saltpans:['salt'],
   eyrie:[],stonewell:['stone','wool'],thornpass:[],millbrook:['fish','wool'],highmoor:['horses'],larkfield:['wool','timber'],
-  honeyvale:['honey'],thornwick:['iron'],lampabbey:['herbs','honey'],amberhall:['amber'],oliveford:['oil','wine'],sunmarch:['amber','salt']
+  honeyvale:['honey'],thornwick:['iron'],lampabbey:['herbs','honey'],amberhall:['amber'],oliveford:['oil','wine'],sunmarch:['amber','salt'],
+  pinehold:['timber','furs'],manefold:['horses','wool'],stonecrown:['stone'],reedmere:['fish','herbs'],twinmoon:['fish'],mistmere:['fish'],
+  whitesail:['fish'],staghaven:['wool','stone'],goldsail:['oil'],pearlhaven:['fish','amber'],pinehaven:['timber']
 };
 const STAPLES={谷物:'谷物',织布:'织布',守备:''};
 const CRAFT={ravenhold:'织布',westgate:'关税',frostwatch:'军械',thornpass:'关税',eyrie:'织布',amberhall:'织布'};

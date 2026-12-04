@@ -1,5 +1,6 @@
 import { marchPace } from './gear-data.js';
 import { biomeAt, roadPoint } from './terrain-geography.js';
+import { groundPace } from './troop-tree.js';
 import { riverX,riverWidth,riverBank,inRiver,alongBank,riverPassage } from './river.js';
 
 const IMPASSABLE = new Set(['海域', '湖泊', '河流', '山脉']);
@@ -8,7 +9,7 @@ const SPECS = {
   驿道: [1, 1, 1, .04], 草原: [.98, .94, .99, -.024], 森林: [.76, .66, .82, -.23],
   山地: [.67, .57, .77, -.34], 峡谷: [.72, .62, .79, -.27], 地峡: [.85, .76, .88, -.12],
   高原: [.82, .68, 1.07, -.21], 沼泽: [.48, .39, .63, -.55],
-  丘陵: [.88, .78, 1.04, -.11], 雪原: [.66, .52, .86, -.38], 盐滩: [.84, .7, .9, -.14]
+  丘陵: [.88, .78, 1.04, -.11], 湖畔: [.86, .74, .94, -.1], 雪原: [.66, .52, .86, -.38], 盐滩: [.84, .7, .9, -.14]
 };
 const WEATHER = { 晴天: [1, 1, 0], 阴天: [.98, .99, 0], 细雨: [.9, .95, -.05],
   暴雨: [.76, .87, -.14], 雷电: [.69, .82, -.2] };
@@ -107,7 +108,7 @@ export function createNavigation(sites, roads) {
     const climate = WEATHER[weather] || WEATHER.晴天;
     const morale = clamp(party.morale ?? 82, 0, 100);
     const troops = party.troops ?? party.strength;
-    const speedFactor = spec[cart(party) ? 1 : 0] * climate[0] * (.84 + .16 * morale / 100) * marchPace(party);
+    const speedFactor = spec[cart(party) ? 1 : 0] * climate[0] * (.84 + .16 * morale / 100) * marchPace(party) * groundPace(party, terrain === '驿道' ? biome : terrain);
     const combat = spec[2] * climate[1], powerFactor = combat * (.65 + .35 * morale / 100);
     return { biome, terrain: terrain || biome, passable: !!terrain, onRoad: terrain === '驿道',
       morale, moraleRate: spec[3] + climate[2], troops, speedFactor, speed: (BASE_SPEED[party.job] || 10) * speedFactor,

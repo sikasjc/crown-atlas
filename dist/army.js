@@ -1,4 +1,5 @@
 import { TROOP_TREE, RECRUITS, enlistTroops } from './troop-tree.js';
+import { regionView, REGIONAL_BATCH, REGIONAL_PRICE } from './regions.js';
 import { musterBar } from './renown.js';
 export { playerRoster, applyRosterLosses } from './troop-tree.js';
 export const PLAYER_HOUSE = '瓦伦家族';
@@ -41,6 +42,29 @@ export function recruitArm(state, kind) {
   p.silver -= unit.price;
   state.sites[p.at].garrison -= unit.batch;
   const message = unit.batch+' 名'+unit.recruitName+'加入了你的队伍。';
+  state.logs.unshift({id:state.nextLog++, day:state.day, kind:'army', text:message});
+  if (state.logs.length > 60) state.logs.pop();
+  return {ok:true, message};
+}
+
+// The soldiers a country is known for can be raised only in its own holdings, by whoever holds them.
+export function regionalDetail(state) {
+  const reason = recruitmentReason(state), region = regionView(state.player.at);
+  if (reason) return reason;
+  if (!region) return '此地没有自成一格的兵种。';
+  if (state.sites[state.player.at].garrison < REGIONAL_BATCH + 6) return '当地驻军太少，抽不出老兵（须多于 '+(REGIONAL_BATCH+6)+' 人）。';
+  if (state.player.silver < REGIONAL_PRICE) return '尚缺 '+(REGIONAL_PRICE-state.player.silver)+' 银币（需 '+REGIONAL_PRICE+' 银币）。';
+  const full = musterBar(state,REGIONAL_BATCH);
+  return full ? full+'。' : '';
+}
+export function recruitRegional(state) {
+  const reason = regionalDetail(state);
+  if (reason) return {ok:false, message:reason};
+  const p = state.player, region = regionView(p.at);
+  enlistTroops(state,region.troop,REGIONAL_BATCH);
+  p.silver -= REGIONAL_PRICE;
+  state.sites[p.at].garrison -= REGIONAL_BATCH;
+  const message = REGIONAL_BATCH+' 名'+region.troopName+'从'+region.name+'的驻军里应募，加入了你的队伍。';
   state.logs.unshift({id:state.nextLog++, day:state.day, kind:'army', text:message});
   if (state.logs.length > 60) state.logs.pop();
   return {ok:true, message};

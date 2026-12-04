@@ -10,7 +10,7 @@ assert.equal((training().match(/class="troop-node/g)||[]).length,Object.keys(TRO
 for(const id of TROOP_TREE.levy.next)assert.match(training(),new RegExp('data-command="promote:levy:'+id+'"[^>]* disabled'));
 const home=s.sites[s.player.at];
 home.faction='潮汐商盟';s.relations[home.faction]=true;
-assert.equal((militaryContent(game,'army').match(/data-command="muster:[^"]+" disabled/g)||[]).length,4);
+assert.equal((militaryContent(game,'army').match(/data-command="muster:[^"]+" disabled/g)||[]).length,5);
 const recruits=s.player.troopBands.find(b=>b.id==='levy');recruits.xp=TROOP_TREE.levy.xpNeeded;
 s.player.silver=TROOP_TREE.bowman.price*2;
 assert.match(training(),/data-command="promote:levy:bowman" data-count="2"/);

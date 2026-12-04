@@ -3,7 +3,7 @@
 
 export const SKILLS = [['dip','外交'],['mar','军事'],['ste','管理'],['int','谋略'],['lea','学识'],['pro','武艺']];
 export const EDUCATION = ['','平庸','良好','优秀','卓越'];
-export const PLACES = {eyrie:'鹰巢城',stonewell:'石泉镇',thornpass:'荆棘关',millbrook:'磨溪村',highmoor:'高沼堡',larkfield:'云雀庄园',honeyvale:'蜜谷庄园',thornwick:'棘堡',lampabbey:'长明修院',amberhall:'琥珀城',oliveford:'橄榄渡',sunmarch:'朝阳堡',ravenhold:'鸦冠城',ashford:'白桦村',goldfield:'金穗庄园',westgate:'西风关',saltport:'潮汐港',frostwatch:'霜峭堡',
+export const PLACES = {whitesail:'白帆港',staghaven:'鹿湾港',goldsail:'金帆港',pearlhaven:'朝珠港',pinehaven:'松涛港',pinehold:'松岭镇',manefold:'霜鬃牧场',stonecrown:'石冠堡',reedmere:'苇泊村',twinmoon:'双月镇',mistmere:'晓雾堡',eyrie:'鹰巢城',stonewell:'石泉镇',thornpass:'荆棘关',millbrook:'磨溪村',highmoor:'高沼堡',larkfield:'云雀庄园',honeyvale:'蜜谷庄园',thornwick:'棘堡',lampabbey:'长明修院',amberhall:'琥珀城',oliveford:'橄榄渡',sunmarch:'朝阳堡',ravenhold:'鸦冠城',ashford:'白桦村',goldfield:'金穗庄园',westgate:'西风关',saltport:'潮汐港',frostwatch:'霜峭堡',
   reedmoor:'芦泽村',dawnabbey:'晨钟修院',northhaven:'北灯港',southbay:'南湾港',
   ironvale:'铁炉镇',cedarfall:'雪松集',icebay:'冰湾站',westmead:'西牧庄园',vinehill:'圣藤酒庄',saltpans:'白盐村'};
 
@@ -100,7 +100,18 @@ export const SEATS = {
   lampabbey:{faction:'琥珀王国',holder:'petra'},
   amberhall:{faction:'琥珀王国',holder:null},
   oliveford:{faction:'琥珀王国',holder:'nerio'},
-  sunmarch:{faction:'琥珀王国',holder:'bohdan'}
+  sunmarch:{faction:'琥珀王国',holder:'bohdan'},
+  pinehold:{faction:'苍岭王国',holder:null},
+  manefold:{faction:'苍岭王国',holder:'garrick'},
+  stonecrown:{faction:'苍岭王国',holder:'aldric'},
+  reedmere:{faction:'琥珀王国',holder:null},
+  twinmoon:{faction:'琥珀王国',holder:'dragan'},
+  mistmere:{faction:'琥珀王国',holder:'bohdan'},
+  whitesail:{faction:'瓦伦家族',holder:null},
+  staghaven:{faction:'苍岭王国',holder:null},
+  goldsail:{faction:'琥珀王国',holder:null},
+  pearlhaven:{faction:'琥珀王国',holder:null},
+  pinehaven:{faction:'苍岭王国',holder:null}
 };
 
 export const HOUSES = {

@@ -1,4 +1,4 @@
-import { TROOP_TREE } from './troop-tree.js';
+import { TROOP_TREE, HOME_GROUND, atHome } from './troop-tree.js';
 
 // Positions use the same X/Z plane as the Three.js battlefield. A heading of zero faces +Z.
 export const ARENA = { x: 30, z: 24 };
@@ -102,8 +102,9 @@ export function createSkirmish(config = {}) {
         const rank = rankSlot(group.formation, i, count), slot = localPoint(group, rank.side, rank.front);
         const id=soldiers.length,entry=friendly?config.allyDeployment?.[id]:null;
         const troopId=entry&&TROOP_TREE[entry.id]?.arm===type?entry.id:null;
-        const stats=rankedStats[troopId]||TROOPS[type],hp=stats.hp;
-        const unit = { id, type, friendly, group, troopId, tier:troopId?TROOP_TREE[troopId].tier:2, stats, x: slot.x, z: slot.z, slot, heading: facing, hp, maxHp: hp,
+        const home=!!troopId&&atHome(troopId,config.terrain),base=rankedStats[troopId]||TROOPS[type];
+        const stats=home?{...base,hp:base.hp*HOME_GROUND.hp,damage:base.damage*HOME_GROUND.damage,speed:base.speed*HOME_GROUND.speed}:base,hp=stats.hp;
+        const unit = { id, type, friendly, group, troopId, home, tier:troopId?TROOP_TREE[troopId].tier:2, stats, x: slot.x, z: slot.z, slot, heading: facing, hp, maxHp: hp,
           morale: ownFactors(group).morale, routed: false, withdrawn: false, chargeRun: 0,
           flash: 0, swing: 0, walk: i, moving: 0, cooldown: .25 + (id % 7) * .1 };
         group.units.push(unit);

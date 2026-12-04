@@ -37,7 +37,18 @@ export const SHOPS={
   lampabbey:{name:'长明修院灯具房',kinds:['trinket','armor'],top:3,size:4,cut:{trinket:.95},blurb:'修女们把供过灯的小物件请给远行的人。'},
   amberhall:{name:'琥珀城匠人巷',kinds:ALL,top:3,size:9,cut:{trinket:.88},blurb:'整条巷子都在琢珀，巷尾才是卖刀剑的。'},
   oliveford:{name:'橄榄渡船货摊',kinds:['trinket','armor','offhand','weapon'],top:2,size:5,blurb:'海峡两岸的东西在这里换手，银锚家抽一成。'},
-  sunmarch:{name:'朝阳堡军械棚',arms:true,kinds:[...ARMS,'mount'],top:2,size:5,cut:{weapon:.93},blurb:'东墙下的棚子，守军把缴来的海盗兵器摆出来卖。'}
+  sunmarch:{name:'朝阳堡军械棚',arms:true,kinds:[...ARMS,'mount'],top:2,size:5,cut:{weapon:.93},blurb:'东墙下的棚子，守军把缴来的海盗兵器摆出来卖。'},
+  pinehold:{name:'松岭镇猎具铺',kinds:['weapon','armor','helm','trinket'],top:2,size:4,blurb:'伐木斧、猎弓和几顶皮盔，都带着松脂味。'},
+  manefold:{name:'霜鬃牧场马栏',kinds:['mount','trinket'],top:3,size:5,cut:{mount:.88},tend:.65,blurb:'王家牧场每年挑剩下的马，在别处仍是头一等。'},
+  stonecrown:{name:'石冠堡军械房',arms:true,kinds:ARMS,top:2,size:5,cut:{offhand:.92},blurb:'石垒里的一间矮房，长戟靠墙排了一整面。'},
+  reedmere:{name:'苇泊村船头摊',kinds:['weapon','armor','trinket'],top:1,size:3,blurb:'一条平底船就是铺面，鱼叉旁边摆着琥珀珠串。'},
+  twinmoon:{name:'双月镇染坊铺',kinds:['armor','trinket','offhand','mount'],top:2,size:5,cut:{armor:.94},blurb:'月白色的罩袍是这里的招牌，湖区的贵人都来订。'},
+  mistmere:{name:'晓雾堡水门库',arms:true,kinds:[...ARMS,'trinket'],top:2,size:5,blurb:'湖堡的库房，投矛按捆卖。'},
+  whitesail:{name:'白帆港渔具铺',kinds:['trinket','armor','weapon'],top:2,size:5,blurb:'渔网后面挂着几件旧皮甲，是过冬时渔民拿来抵账的。'},
+  staghaven:{name:'鹿湾港羊毛栈',kinds:['armor','helm','trinket','mount'],top:2,size:5,cut:{armor:.94},blurb:'厚呢斗篷堆到房梁。高原人说，海风比山风还冷。'},
+  goldsail:{name:'金帆港海关货栈',kinds:['trinket','armor','offhand','weapon'],top:3,size:7,cut:{trinket:.92},blurb:'按帆收来的抵税货，什么都有一点，价钱港务官说了算。'},
+  pearlhaven:{name:'朝珠港采珠棚',kinds:['trinket','offhand'],top:2,size:4,cut:{trinket:.9},blurb:'贝壳串、珠母扣和几面渔家圆盾，摆在晒网的竹架上。'},
+  pinehaven:{name:'松涛港斧具棚',kinds:['weapon','helm','armor'],top:2,size:4,blurb:'伐木斧磨得能刮胡子，放排工说上阵也用得上。'}
 };
 // Three pieces no dealer in the Marches made are sold only to a name that carries.
 export const TREASURE_RENOWN=55;

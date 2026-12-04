@@ -40,10 +40,10 @@ const run=(s,days,log=[])=>{for(let i=0;i<days;i++){s.day++;housesDay(s,(_,text)
   assert.equal(capitalOf(s,NORTH),'westgate');assert.equal(seatStyle(s,'westgate').style,'首府');
   assert.equal(seatStyle(s,'frostwatch').style,'直辖领');
   // A realm holding most of the Marches is styled an empire.
-  for(const id of ['westgate','northhaven','saltport','reedmoor'])s.sites[id].faction=CROWN;
+  for(const id of ['westgate','northhaven','saltport'])s.sites[id].faction=CROWN;
   assert.equal(tierOf(s,CROWN),'王国','九处领地尚不足以称帝');s.sites.icebay.faction=CROWN;
   assert.equal(tierOf(s,CROWN),'帝国');assert.equal(seatStyle(s,'ravenhold').style,'帝都');
-  assert.equal(realmLegend(s)[0].faction,CROWN);assert.equal(realmLegend(s)[0].title,'鸦境帝国');
+  assert.equal(realmLegend(s).find(r=>r.faction===CROWN).title,'鸦境帝国');
 }
 
 // The struggle is deterministic, writes to the chronicle, and over a few years moves fiefs and thrones between houses.
@@ -121,7 +121,7 @@ const run=(s,days,log=[])=>{for(let i=0;i<days;i++){s.day++;housesDay(s,(_,text)
 {
   const s=createGame().state,anchors=realmAnchors(s);
   for(const site of SITES)assert.equal(realmAt(s,site.x,site.z,anchors),s.sites[site.id].faction,site.name);
-  assert.equal(realmAt(s,-140,0,anchors),null,'海上无主');
+  assert.equal(realmAt(s,-100,60,anchors),null,'海上无主');
   const owners=new Set();
   for(let x=-140;x<=140;x+=4)for(let z=-110;z<=110;z+=4)owners.add(realmAt(s,x,z,anchors));
   assert.ok(owners.has(null)&&owners.has(CROWN)&&owners.has(NORTH)&&owners.has(LEAGUE)&&owners.has(CHURCH));

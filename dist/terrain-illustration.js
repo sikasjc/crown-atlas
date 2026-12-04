@@ -1,4 +1,4 @@
-import { extent, coastDepth, lakeDepth, riverX, riverWidth, ridgeAt, forestAt, roadPoint, canyonRim, plateauAt, plateaus, REEFS, hillAt, flatAt, snowAt, hills, flats, lakes } from './terrain-geography.js';
+import { extent, coastDepth, lakeDepth, riverX, riverWidth, ridgeAt, forestAt, roadPoint, canyonRim, plateauAt, plateaus, REEFS, hillAt, flatAt, snowAt, hills, flats, lakes , uplandAt, uplands } from './terrain-geography.js';
 import { OUTPUTS } from './produce.js';
 
 export function seeded(seed) {
@@ -61,6 +61,11 @@ function landscapeWash(ctx, rand) {
         r+=down*4+lee*46; g+=down*9+lee*40; b+=-down*12+lee*26;
         const snow=snowAt(x,z)*(.72+.28*n2), cold=clamp((-74-z)/40)*(1-snow);
         r+=(236-r)*snow-cold*13; g+=(237-g)*snow-cold*3; b+=(226-b)*snow+cold*9;
+        const moor=uplandAt(x,z)*(.7+.3*n2), brink=uplandAt(x,z)-uplandAt(x-.7,z-.9);
+        const heath=clamp((z-4)/30);
+        r+=moor*(-34+heath*14)+brink*120; g+=moor*(-30-heath*8)+brink*104; b+=moor*(-4+heath*16)+brink*80;
+        const tuft=moor*((.5+.5*Math.sin(x*1.7+n2*5))*(.5+.5*Math.cos(z*2.1+n1*4)))**3; r-=tuft*24; g-=tuft*20; b-=tuft*10;
+        const reed=clamp(1-lake/5)*(lake<90?1:0); r-=reed*26; g-=reed*6; b-=reed*14;
         if(flatAt(x,z)){ r+=(232-r)*.55; g+=(229-g)*.55; b+=(212-b)*.55; }
         const ink=clamp(1-coast/.4); r-=ink*51+rim*24; g-=ink*46+rim*25; b-=ink*37+rim*20;
         const mesa=plateauAt(x,z);
@@ -88,7 +93,7 @@ function chartLines(ctx,rand) {
   for(let j=0;j<m;j++)for(let i=0;i<n;i++){
     const x=xAt(i),z=zAt(j),idx=j*n+i;
     shores[idx]=Math.min(coastDepth(x,z),lakeDepth(x,z));
-    relief[idx]=ridgeAt(x,z)*2.24+hillAt(x,z)*.62+(plateauAt(x,z)?.elevation || 0)*.47+noise(x*.045,z*.045)*.81+noise(x*.12,z*.12)*.18;
+    relief[idx]=ridgeAt(x,z)*2.24+hillAt(x,z)*.62+(plateauAt(x,z)?.elevation || 0)*.47+uplandAt(x,z)*1.3+noise(x*.045,z*.045)*.81+noise(x*.12,z*.12)*.18;
   }
   function contour(field,level,color,pen,onLand) {
     ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=pen;
@@ -434,6 +439,7 @@ export function makeLandTexture(THREE,sites,routes) {
   landscapeWash(ctx,rand);chartLines(ctx,rand);stipple(ctx,rand);seaSwell(ctx,rand);river(ctx,rand);paintWetlands(ctx,rand);fields(ctx,sites,rand);highlandFarms(ctx);breakers(ctx,rand);
   const extra=seeded(440217);brooks(ctx);downsAndSnow(ctx,extra);industries(ctx,sites,extra);paintRoutes(ctx,routes);
   for(const p of plateaus)mapLettering(ctx,p.x-1,p.z-p.rz*.26,p.name,1.21,p.turn,'rgba(83,73,53,.82)');
+  mapLettering(ctx,-214,-70,'云顶高原',1.5,.08,'rgba(83,73,53,.74)');
   mapLettering(ctx,-66,45,'西 风 海',1.62,-.12,'rgba(65,98,93,.7)');
   mapLettering(ctx,79,6,'翡翠湾',1.4,.11,'rgba(65,98,93,.68)');
   mapLettering(ctx,-29,-22,'灰脊群山',1.27,-.22,'rgba(82,78,54,.72)');
@@ -450,7 +456,6 @@ export function makeLandTexture(THREE,sites,routes) {
   mapLettering(ctx,15,90.5,'白盐滩',1,.02,'rgba(96,92,74,.72)');
   mapLettering(ctx,48,77,'橡子林',1,.06,'rgba(74,92,66,.68)');
   mapLettering(ctx,-105,-110,'界岭',1.4,1.5,'rgba(82,78,54,.72)');
-  mapLettering(ctx,-200,-96,'苍 岭',1.7,.05,'rgba(82,78,54,.6)');
   mapLettering(ctx,-206,-12,'鹰影湖',1,-.1,'rgba(70,99,93,.77)');
   mapLettering(ctx,-214,62,'石楠高沼',1.2,.12,'rgba(90,84,62,.64)');
   mapLettering(ctx,-104,58,'西风海',1.5,1.2,'rgba(65,98,103,.72)');

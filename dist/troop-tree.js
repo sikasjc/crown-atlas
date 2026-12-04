@@ -18,8 +18,34 @@ export const TROOP_TREE={
   longbow:unit('长弓神射手','archer',3,24,[],'射程最远且连射迅捷，可在敌军接阵前持续倾泻箭雨。',{hp:1.10,damage:1.15,reach:1.27,reload:.84}),
   crossbow:unit('重弩手','archer',3,24,[],'装填虽缓，但弩矢穿透力极强，单发杀伤冠绝全军。',{hp:1.22,damage:1.63,reach:1.08,reload:1.23}),
   banneret:unit('掌旗骑士','knight',3,32,[],'披挂最厚重板甲的骑士，擅长硬撼敌阵核心并长久周旋。',{hp:1.48,damage:1.21,speed:.95}),
-  lancer:unit('枪骑队长','knight',3,30,[],'手持长骑枪、胯下骏马疾驰，兼具高移速、长刺距与凌厉爆发。',{hp:1.14,damage:1.35,reach:1.16,speed:1.12})
+  lancer:unit('枪骑队长','knight',3,30,[],'手持长骑枪、胯下骏马疾驰，兼具高移速、长刺距与凌厉爆发。',{hp:1.14,damage:1.35,reach:1.16,speed:1.12}),
+  // Regional soldiers are raised only in their own country and fight best on its ground.
+  outrider:unit('平原骠骑','knight',2,0,['marchlancer'],'河谷平原的轻甲骑手，马快甲薄，在开阔地上来去如风。',{hp:.94,damage:1.02,speed:1.1,region:'vale',terrain:['草原']}),
+  marchlancer:unit('鸦境游骑长','knight',3,30,[],'平原骠骑里的老手，冲锋的距离比别人长一倍。',{hp:1.18,damage:1.3,speed:1.17,reach:1.08,region:'vale',terrain:['草原']}),
+  axeman:unit('北地斧兵','infantry',2,0,['huscarl'],'使长柄斧的北地人，不带盾，一斧能劈开枪杆。',{hp:.98,damage:1.16,speed:.98,region:'north',terrain:['雪原','森林']}),
+  huscarl:unit('霜卫斧士','infantry',3,24,[],'北境公爵的亲卫，披熊皮、执双手斧，雪地里走得比别人在大路上还稳。',{hp:1.36,damage:1.44,speed:.96,region:'north',terrain:['雪原','森林']}),
+  marine:unit('潮汐弩手','archer',2,0,['tidearbalest'],'商盟船队的弩手，装填慢而矢重，惯于在泥滩和甲板上站稳。',{hp:1.06,damage:1.2,reload:1.12,region:'coast',terrain:['沼泽','盐滩','地峡']}),
+  tidearbalest:unit('潮卫重弩','archer',3,26,[],'带大盾的重弩手，一矢能穿两层甲。',{hp:1.28,damage:1.7,reload:1.2,reach:1.1,region:'coast',terrain:['沼泽','盐滩','地峡']}),
+  acolyte:unit('护教杖卫','spear',2,0,['templar'],'修院的武装杂役，一根包铁长杖守住坡道。',{hp:1.1,damage:.98,region:'abbey',terrain:['丘陵']}),
+  templar:unit('晨钟圣卫','spear',3,24,[],'发过誓的修院卫士，阵线不退半步。',{hp:1.42,damage:1.2,reach:1.1,region:'abbey',terrain:['丘陵']}),
+  halberdier:unit('高原长戟手','spear',2,0,['skyguard'],'苍岭的山民，长戟带钩，专把骑手从鞍上拉下来。',{hp:1.02,damage:1.12,reach:1.05,region:'highland',terrain:['高原','山地']}),
+  skyguard:unit('云顶戟卫','spear',3,25,[],'鹰巢城的王家戟卫，在高原的风里站得住，也追得上。',{hp:1.3,damage:1.38,reach:1.2,speed:1.03,region:'highland',terrain:['高原','山地']}),
+  javelin:unit('湖泽标枪手','archer',2,0,['lakewarden'],'湖区的投矛手，射程只有弓的六成，但每一支都够钉穿盾牌。',{hp:1.12,damage:1.45,reach:.62,reload:.9,speed:1.05,region:'lakes',terrain:['湖畔','沼泽']}),
+  lakewarden:unit('琥珀投矛卫','archer',3,26,[],'琥珀王室的湖卫，背三支重矛、一面藤盾，近了能当步兵用。',{hp:1.34,damage:1.85,reach:.7,reload:.88,speed:1.06,region:'lakes',terrain:['湖畔','沼泽']})
 };
+// On their own kind of ground regional soldiers hit harder, last longer and march faster.
+export const HOME_GROUND={hp:1.12,damage:1.15,speed:1.06,march:.1};
+export const atHome=(id,terrain)=>!!TROOP_TREE[id]?.terrain?.includes(terrain);
+export function homeMen(bands,terrain){
+  let men=0;
+  for(const b of bands||[])if(atHome(b.id,terrain))men+=b.count??1;
+  return men;
+}
+// A company moves as fast as its guides know the country.
+export function groundPace(party,terrain){
+  if(!Array.isArray(party?.troopBands)||!party.troops)return 1;
+  return 1+HOME_GROUND.march*Math.min(1,homeMen(party.troopBands,terrain)/party.troops);
+}
 export const RECRUITS={infantry:'levy',spear:'shaft',archer:'forest',knight:'rider'};
 const veterans={infantry:'swordsman',spear:'spearman',archer:'bowman',knight:'knight'};
 const arms=Object.keys(RECRUITS);
@@ -156,11 +182,11 @@ export function deployTroops(state,roster){
   }
   return deployed;
 }
-export function troopStrength(list){
+export function troopStrength(list,terrain){
   let strength=0;
   for(const b of list){
-    const u=TROOP_TREE[b.id];
-    strength+=(b.count??1)*Math.sqrt(u.hp*u.damage*u.reach/u.reload)*Math.sqrt(u.speed);
+    const u=TROOP_TREE[b.id],home=terrain&&u.terrain?.includes(terrain)?Math.sqrt(HOME_GROUND.hp*HOME_GROUND.damage):1;
+    strength+=(b.count??1)*Math.sqrt(u.hp*u.damage*u.reach/u.reload)*Math.sqrt(u.speed)*home;
   }
   return strength;
 }

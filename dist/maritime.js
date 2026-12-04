@@ -6,16 +6,35 @@ import { SHIP_TYPES } from './naval-ships.js';
 export { SHIP_TYPES };
 export { REEFS } from './terrain-geography.js';
 export const PORTS = [
-  {id:'saltport', name:'潮汐港', x:55, z:-19, berth:{x:60,z:-19}, product:'织布', faction:'潮汐商盟', description:'潮汐商盟的母港与织布集散地。河口船坞为领主留有一艘圆帆商船“晨潮号”，可由此开启东境海航路。'},
-  {id:'northhaven', name:'北灯港', x:79, z:-48, berth:{x:86,z:-48}, product:'守备', faction:'灰杉家族', description:'高耸的石灯塔俯瞰东境北海航道。灰杉家族的沿岸水师常驻于此，巡防南来北往的商船。'},
-  {id:'southbay', name:'南湾港', x:70, z:42, berth:{x:77,z:42}, product:'谷物', faction:'潮汐商盟', description:'温暖平缓的南岸良港。周边农庄的谷物汇聚于此装船，顺风北运至北方诸港。'}
-].map(port => ({...port,type:'port'}));
+  {id:'saltport', name:'潮汐港', x:53, z:-19, berth:{x:60,z:-19}, product:'织布', faction:'潮汐商盟', description:'潮汐商盟的母港与织布集散地。河口船坞为领主留有一艘圆帆商船“晨潮号”，可由此开启东境海航路。'},
+  {id:'northhaven', name:'北灯港', x:79, z:-48, berth:{x:86,z:-48}, product:'守备', faction:'灰杉家族', style:'beacon', description:'高耸的石灯塔俯瞰东境北海航道。灰杉家族的沿岸水师常驻于此，巡防南来北往的商船。'},
+  {id:'southbay', name:'南湾港', x:70, z:42, berth:{x:77,z:42}, product:'谷物', faction:'潮汐商盟', style:'grand', description:'温暖平缓的南岸良港。周边农庄的谷物汇聚于此装船，顺风北运至北方诸港。'},
+  // The harbours of the wider chart: both shores of the West Wind Sea, the Amber Strait, the far east coast and the pine coast.
+  {id:'whitesail', name:'白帆港', x:-49, z:37, berth:{x:-57,z:37}, product:'谷物', faction:'瓦伦家族', description:'白桦河谷的出海口，王廷在西风海上唯一的码头。河谷的新麦在这里装船，对岸鹿湾的羊毛和海峡的橄榄油也从这里上岸。'},
+  {id:'staghaven', name:'鹿湾港', x:-138, z:50, berth:{x:-131,z:50}, product:'织布', faction:'苍岭王国', style:'grand', description:'高沼脚下的深水湾，苍岭王国面向西风海的门户。牧场的羊毛和山里的石料顺坡运下来，巡湾舰队的长桨战舰就泊在外堤。'},
+  {id:'goldsail', name:'金帆港', x:-8, z:126, berth:{x:-8,z:118}, product:'织布', faction:'琥珀王国', style:'grand', description:'琥珀海峡南岸的大港，离王都不过半日路程。进出西风海的船都要从它的灯桩前经过，港务官按帆收税，海峡舰队在这里补给。'},
+  {id:'pearlhaven', name:'朝珠港', x:88, z:160, berth:{x:95,z:160}, product:'谷物', faction:'琥珀王国', description:'琥珀王国东岸的渔港，朝阳堡的粮船由此出海。天亮时退潮的滩上全是贝壳，采珠人说那是海替王国数的钱。'},
+  {id:'pinehaven', name:'松涛港', x:-192, z:-107, berth:{x:-192,z:-114}, product:'守备', faction:'苍岭王国', style:'beacon', description:'松岭北坡下的木材港，面朝北海。整根的雪松从滑道溜进水里，扎成木排，再由平底船拖往东边的船坞。'}
+].map(port => ({...port,type:'port',facing:-Math.atan2(port.berth.z-port.z,port.berth.x-port.x),reach:Math.hypot(port.berth.x-port.x,port.berth.z-port.z)}));
 const ports = Object.fromEntries(PORTS.map(port => [port.id,port]));
+// The waters of the chart, named as the pilots name them.
+export const SEA_EN = {'东境海':'THE EASTERN WATERS','西风海':'THE WEST WIND SEA','琥珀海峡':'THE AMBER STRAIT','北海':'THE NORTHERN SEA',
+  '南海':'THE SOUTHERN SEA','远西洋':'THE FAR WESTERN OCEAN','外海':'THE OPEN SEA'};
+export function seaName(x,z) {
+  if (z<-96 && x<56) return '北海';
+  if (z>205) return '南海';
+  if (x<-238) return '远西洋';
+  if (z>=84 && z<=132 && x>=-30 && x<=96) return '琥珀海峡';
+  // West of the old continent, whose coast bends eastward toward the strait.
+  if (x>-140 && x<56 && z>-10 && z<=132) return '西风海';
+  if (x>=56) return '东境海';
+  return '外海';
+}
 // Fleets keep their original allegiance when a harbour changes hands.
 export const fleetFaction=fleet=>fleet.role==='pirate'?null:ports[fleet.home]?.faction;
 const weatherSpeed = {'晴天':1,'阴天':.96,'细雨':.88,'暴雨':.69,'雷电':.59};
 const points = p => ({x:p.x,z:p.z});
-const wet = p => Number.isFinite(p?.x) && Number.isFinite(p.z) && p.x >= 48 && p.x <= 100.5 && Math.abs(p.z) <= 65 && isNavigableSea(p.x,p.z);
+const wet = p => Number.isFinite(p?.x) && Number.isFinite(p.z) && p.x >= -268 && p.x <= 148.5 && p.z >= -156 && p.z <= 231 && isNavigableSea(p.x,p.z);
 const ok = message => ({ok:true,message});
 const no = message => ({ok:false,message});
 const integer = v => Number.isSafeInteger(v) && v >= 0;
@@ -34,7 +53,7 @@ let channels;
 function chart() {
   if (channels) return channels;
   const nodes = [], lookup = new Map();
-  for (let x=48;x<=100;x+=3) for (let z=-64;z<=65;z+=3) {
+  for (let x=-266;x<=148;x+=3) for (let z=-154;z<=230;z+=3) {
     const n = {x,z,links:[]};
     if (!wet(n)) continue;
     const id=nodes.length;
@@ -84,20 +103,35 @@ function ship(id,kind,name) {
   return {id,kind,name:name || SHIP_TYPES[kind].name,hp:maxHp,maxHp};
 }
 
+// Each flotilla keeps to its own beat. Merchants trade among the ports on it, navies tour it, and
+// pirates cruise the open-water haunts that lie off those ports.
 const flotillas = [
-  ['gull','白鸥商队','merchant','saltport','northhaven',['cog','cog']],
-  ['barley','麦穗船团','merchant','southbay','saltport',['cog']],
-  ['lantern','灯塔水师','navy','northhaven','southbay',['galley','carrack']],
-  ['blackfin','黑鳍掠夺船团','pirate','saltport','southbay',['galley']]
+  {id:'gull',name:'白鸥商队',role:'merchant',home:'saltport',target:'northhaven',kinds:['cog','cog'],beat:['saltport','northhaven','southbay']},
+  {id:'barley',name:'麦穗船团',role:'merchant',home:'southbay',target:'saltport',kinds:['cog'],beat:['southbay','saltport','pearlhaven']},
+  {id:'lantern',name:'灯塔水师',role:'navy',home:'northhaven',target:'southbay',kinds:['galley','carrack'],beat:['northhaven','saltport','southbay','saltport']},
+  {id:'blackfin',name:'黑鳍掠夺船团',role:'pirate',home:'saltport',target:'southbay',kinds:['galley'],beat:['southbay','northhaven','saltport'],
+    haunts:{saltport:{x:94,z:-10},northhaven:{x:93,z:-43},southbay:{x:92,z:32}}},
+  {id:'heron',name:'白帆商队',role:'merchant',home:'whitesail',target:'staghaven',kinds:['cog','cog'],beat:['whitesail','staghaven','goldsail']},
+  {id:'fleece',name:'鹿湾羊毛船队',role:'merchant',home:'staghaven',target:'goldsail',kinds:['cog'],beat:['staghaven','goldsail','whitesail']},
+  {id:'amberjar',name:'金帆油船队',role:'merchant',home:'goldsail',target:'pearlhaven',kinds:['cog','cog'],beat:['goldsail','pearlhaven','southbay','whitesail']},
+  {id:'pearl',name:'朝珠粮船团',role:'merchant',home:'pearlhaven',target:'southbay',kinds:['cog'],beat:['pearlhaven','southbay','goldsail']},
+  {id:'pinelog',name:'松涛木船队',role:'merchant',home:'pinehaven',target:'northhaven',kinds:['cog','cog'],beat:['pinehaven','northhaven']},
+  {id:'ravenwing',name:'鸦翼水师',role:'navy',home:'whitesail',target:'goldsail',kinds:['galley','galley'],beat:['whitesail','goldsail']},
+  {id:'antler',name:'鹿角巡湾舰队',role:'navy',home:'staghaven',target:'whitesail',kinds:['galley','carrack'],beat:['staghaven','whitesail','staghaven','goldsail']},
+  {id:'straitguard',name:'琥珀海峡舰队',role:'navy',home:'goldsail',target:'pearlhaven',kinds:['carrack','galley'],beat:['goldsail','pearlhaven','goldsail','staghaven']},
+  {id:'redsail',name:'赤帆海寇',role:'pirate',home:'goldsail',target:'whitesail',kinds:['galley','galley'],beat:['whitesail','staghaven','goldsail'],
+    haunts:{whitesail:{x:-78,z:44},staghaven:{x:-112,z:72},goldsail:{x:-44,z:104}}}
 ];
+const templates = Object.fromEntries(flotillas.map(f=>[f.id,f]));
+export const FLEET_ROLES = Object.fromEntries(flotillas.map(f=>[f.id,f.role]));
+function muster({id,name,role,home,target,kinds,haunts}) {
+  const pos=role==='pirate' ? haunts[home] : ports[home].berth;
+  return {id,name,role,home,target:role==='merchant'?home:target,...pos,heading:0,route:[],trips:0,wait:0,grace:0,repath:0,chasing:false,
+    ships:kinds.map((kind,i)=>ship(id+'-'+i,kind)),ware:'stock',cargo:0,silver:165,
+    task:{merchant:'装载货物',navy:'巡查航线',pirate:'巡掠近海'}[role],tradedDay:0};
+}
 function initialSea() {
-  const fleets=flotillas.map(([id,name,role,home,target,kinds])=>{
-    const pos=role==='pirate' ? {x:94,z:-10} : ports[home].berth;
-    return {id,name,role,home,target:role==='merchant'?home:target,...pos,heading:0,route:[],trips:0,wait:0,grace:0,repath:0,chasing:false,
-      ships:kinds.map((kind,i)=>ship(id+'-'+i,kind)),ware:'stock',cargo:0,silver:165,
-      task:{merchant:'装载货物',navy:'巡查航线',pirate:'巡掠近海'}[role],tradedDay:0};
-  });
-  return {aboard:false,moored:'saltport',ships:[],fleets,serial:0,claimed:false,route:[],destination:null,
+  return {aboard:false,moored:'saltport',ships:[],fleets:flotillas.map(muster),serial:0,claimed:false,route:[],destination:null,
     waypoint:null,pursuit:null,encounter:null,grace:0,repath:0,clashes:0,lastBattle:null};
 }
 
@@ -115,13 +149,13 @@ function validRoute(list,from) {
   return true;
 }
 function validate(s,player) {
-  const ids=flotillas.map(f=>f[0]), elapsed=v=>Number.isFinite(v)&&v>=0;
+  const ids=Array.isArray(s?.fleets)?s.fleets.map(f=>f?.id):[], elapsed=v=>Number.isFinite(v)&&v>=0;
   if (!(typeof s?.aboard==='boolean' && typeof s.claimed==='boolean' && portId(s.moored) && integer(s.serial) && integer(s.clashes) &&
       validShips(s.ships) && (!s.aboard || (s.ships.length && wet(player))) && validRoute(s.route,player) &&
       (s.destination===null || portId(s.destination)) && (s.pursuit===null || ids.includes(s.pursuit)) && (s.waypoint===null || wet(s.waypoint)) &&
-      (s.encounter===null || s.encounter==='blackfin') && elapsed(s.grace) && elapsed(s.repath) &&
-      Array.isArray(s.fleets) && s.fleets.length===ids.length && s.fleets.every((f,i)=>f.id===ids[i] && f.name===flotillas[i][1] &&
-      f.role===flotillas[i][2] && f.home===flotillas[i][3] && portId(f.target) && wet(f) && validRoute(f.route,f) && validShips(f.ships) &&
+      (s.encounter===null || (ids.includes(s.encounter) && FLEET_ROLES[s.encounter]==='pirate')) && elapsed(s.grace) && elapsed(s.repath) &&
+      Array.isArray(s.fleets) && new Set(ids).size===ids.length && s.fleets.every(f=>Object.hasOwn(templates,f.id) && f.name===templates[f.id].name &&
+      f.role===templates[f.id].role && f.home===templates[f.id].home && portId(f.target) && (f.role!=='pirate' || Object.hasOwn(templates[f.id].haunts,f.target)) && wet(f) && validRoute(f.route,f) && validShips(f.ships) &&
       integer(f.trips) && elapsed(f.wait) && elapsed(f.grace) && elapsed(f.repath) && typeof f.chasing==='boolean' &&
       Number.isFinite(f.heading) && ['stock','cloth'].includes(f.ware) && integer(f.cargo) && integer(f.silver) &&
       typeof f.task==='string' && integer(f.tradedDay)))) throw new Error('航海存档数据无效。');
@@ -149,6 +183,8 @@ export function createMaritime(state,record,unitPrice,landBattle) {
   if (state.sea===undefined) state.sea=initialSea();
   const sea=state.sea,p=state.player;
   validate(sea,p);
+  // Flotillas commissioned after a save was written join it at their home waters.
+  for (const t of flotillas) if (!sea.fleets.some(f=>f.id===t.id)) sea.fleets.push(muster(t));
   if (sea.aboard) p.at=null;
   const fleet = id => sea.fleets.find(f=>f.id===id);
   const log=(message,kind='travel')=>record(state,message,kind);
@@ -247,8 +283,8 @@ export function createMaritime(state,record,unitPrice,landBattle) {
       f.cargo=0;
     }
     let best=null;
-    for (const port of PORTS) for (const ware of ['stock','cloth']) {
-      if (port.id===here) continue;
+    const beat=templates[f.id].beat.filter(id=>id!==here);
+    for (const port of beat.map(id=>ports[id])) for (const ware of ['stock','cloth']) {
       const price=unitPrice(here,market,ware),count=Math.min(13,Math.floor(market[ware]/2),Math.floor(f.silver/price));
       if (!count) continue;
       const score=(unitPrice(port.id,state.sites[port.id],ware)-price)*count - distance(ports[here],port)*.04;
@@ -256,17 +292,15 @@ export function createMaritime(state,record,unitPrice,landBattle) {
     }
     if (!best || best.score<=0) {
       f.task='驶往邻港询价';
-      return PORTS[(PORTS.findIndex(port=>port.id===here)+1+f.trips%2)%3].id;
+      return beat[f.trips%beat.length];
     }
     f.ware=best.ware;f.cargo=best.count;f.silver-=best.price*best.count;market[best.ware]-=best.count;
     recordTrade(market,best.count);
     f.task='运送'+(best.ware==='stock'?'谷物':'织布');return best.id;
   }
 
-  const pirateAnchorage={x:94,z:-10};
-  const patrolPoint=id=>id==='saltport'?pirateAnchorage:id==='northhaven'?{x:93,z:-43}:{x:92,z:32};
   function resumeRoute(f) {
-    const dest=f.role==='pirate' ? patrolPoint(f.target) : ports[f.target].berth;
+    const dest=f.role==='pirate' ? templates[f.id].haunts[f.target] : ports[f.target].berth;
     f.route=seaRoute(f,dest);
     return dest;
   }
@@ -274,7 +308,7 @@ export function createMaritime(state,record,unitPrice,landBattle) {
     const here=f.target;f.trips++;
     if (f.role==='merchant') f.target=freight(f,here);
     else {
-      const tour=f.role==='navy'?['northhaven','saltport','southbay','saltport']:['southbay','northhaven','saltport'];
+      const tour=templates[f.id].beat;
       f.target=tour[f.trips%tour.length];
       if (f.target===here) f.target=tour[(f.trips+1)%tour.length];
       f.task=f.role==='pirate'?'巡掠近海':'巡查航线';
@@ -292,8 +326,8 @@ export function createMaritime(state,record,unitPrice,landBattle) {
     f.grace=Math.max(0,f.grace-dt);f.repath=Math.max(0,f.repath-dt);
     if (f.wait>0) {f.wait=Math.max(0,f.wait-dt);return;}
     if (!f.ships.length) {
-      const template=flotillas.find(n=>n[0]===f.id);
-      f.ships=template[5].map((kind,i)=>ship(f.id+'-'+i,kind));Object.assign(f,f.role==='pirate'?pirateAnchorage:ports[f.home].berth);
+      const template=templates[f.id];
+      f.ships=template.kinds.map((kind,i)=>ship(f.id+'-'+i,kind));Object.assign(f,f.role==='pirate'?template.haunts[f.home]:ports[f.home].berth);
       f.route=[];f.grace=18;
     }
     if (f.role==='pirate') {
@@ -329,15 +363,19 @@ export function createMaritime(state,record,unitPrice,landBattle) {
       }
     }
     for (const f of sea.fleets) tickFleet(f,dt);
-    const pirate=fleet('blackfin'),navy=fleet('lantern');
-    if (!sea.encounter && !pirate.grace && !navy.grace && pirate.ships.length && navy.ships.length && distance(pirate,navy)<6 && clearPassage(pirate,navy)) {
-      const loss=fleetPower(navy.ships)>=fleetPower(pirate.ships)?pirate:navy,win=loss===pirate?navy:pirate;
-      for (const u of loss.ships) u.hp=Math.max(0,u.hp-28);
-      loss.ships=loss.ships.filter(u=>u.hp>0);
-      win.ships[0].hp=Math.max(1,win.ships[0].hp-10);
-      loss.grace=30;win.grace=15;loss.wait=loss.ships.length?4:45;sea.clashes++;
-      log(win.name+'在沿海击退'+loss.name+'，败方船体受损。','war');
-    } else if (!sea.encounter && !pirate.grace && pirate.ships.length) {
+    if (sea.encounter) return;
+    const afloat=role=>sea.fleets.filter(f=>f.role===role && f.ships.length && !f.grace);
+    for (const pirate of afloat('pirate')) {
+      const navy=afloat('navy').find(n=>distance(pirate,n)<6 && clearPassage(pirate,n));
+      if (navy) {
+        const loss=fleetPower(navy.ships)>=fleetPower(pirate.ships)?pirate:navy,win=loss===pirate?navy:pirate;
+        for (const u of loss.ships) u.hp=Math.max(0,u.hp-28);
+        loss.ships=loss.ships.filter(u=>u.hp>0);
+        win.ships[0].hp=Math.max(1,win.ships[0].hp-10);
+        loss.grace=30;win.grace=15;loss.wait=loss.ships.length?4:45;sea.clashes++;
+        log(win.name+'在沿海击退'+loss.name+'，败方船体受损。','war');
+        continue;
+      }
       const trader=sea.fleets.find(f=>f.role==='merchant' && f.ships.length && !f.grace && f.silver>15 &&
         distance(f,pirate)<5 && !portNear(f) && clearPassage(f,pirate));
       if (trader) {

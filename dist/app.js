@@ -11,11 +11,13 @@ import { SITES,CHAPTERS,createGame } from './simulation.js';
 import { createAtlas } from './atlas.js';
 import { icon,crest,compass,knight } from './art.js';
 import { createCourt } from './court.js';
-import { playerRoster, recruitArm } from './army.js';
+import { playerRoster, recruitArm, recruitRegional } from './army.js';
+import { regionView } from './regions.js';
 import { promoteTroops } from './troop-tree.js';
 import { militaryContent, contactContent, marchDetails, rememberBattle } from './military.js';
 
 import { harborContent, fleetContent, voyageChain } from './harbor-ui.js';
+import { seaName, SEA_EN } from './maritime.js';
 import { factionThemes, themePalettes, applyFactionColors } from './faction-themes.js';
 import { settlementInfo } from './settlement-economy.js';
 import { siteMasthead, estateSummary, estateReport, realmRegister, heraldryPage } from './settlement-ledger.js';
@@ -38,10 +40,10 @@ import { SHOPS } from './gear.js';
 const $ = selector => document.querySelector(selector);
 const sites = Object.fromEntries(SITES.map(s=>[s.id,s]));
 const numbers = ['零','一','二','三','四','五'];
-const romanNames = {ravenhold:'RAVENHOLD',ashford:'ASHFORD',goldfield:'GOLDFIELD',westgate:'WESTGATE',saltport:'SALTPORT',frostwatch:'FROSTWATCH',reedmoor:'REEDMOOR',dawnabbey:'DAWN ABBEY',northhaven:'NORTH HAVEN',southbay:'SOUTH BAY',ironvale:'IRONVALE',cedarfall:'CEDARFALL',icebay:'ICE BAY',westmead:'WESTMEAD',vinehill:'VINE HILL',saltpans:'SALT PANS',eyrie:'EYRIE',stonewell:'STONEWELL',thornpass:'THORN PASS',millbrook:'MILLBROOK',highmoor:'HIGHMOOR',larkfield:'LARKFIELD',honeyvale:'HONEYVALE',thornwick:'THORNWICK',lampabbey:'LAMP ABBEY',amberhall:'AMBERHALL',oliveford:'OLIVEFORD',sunmarch:'SUNMARCH'};
+const romanNames = {ravenhold:'RAVENHOLD',ashford:'ASHFORD',goldfield:'GOLDFIELD',westgate:'WESTGATE',saltport:'SALTPORT',frostwatch:'FROSTWATCH',reedmoor:'REEDMOOR',dawnabbey:'DAWN ABBEY',northhaven:'NORTH HAVEN',southbay:'SOUTH BAY',ironvale:'IRONVALE',cedarfall:'CEDARFALL',icebay:'ICE BAY',westmead:'WESTMEAD',vinehill:'VINE HILL',saltpans:'SALT PANS',eyrie:'EYRIE',stonewell:'STONEWELL',thornpass:'THORN PASS',millbrook:'MILLBROOK',highmoor:'HIGHMOOR',larkfield:'LARKFIELD',honeyvale:'HONEYVALE',thornwick:'THORNWICK',lampabbey:'LAMP ABBEY',amberhall:'AMBERHALL',oliveford:'OLIVEFORD',sunmarch:'SUNMARCH',pinehold:'PINEHOLD',manefold:'MANEFOLD',stonecrown:'STONECROWN',reedmere:'REEDMERE',twinmoon:'TWINMOON',mistmere:'MISTMERE',whitesail:'WHITESAIL',staghaven:'STAG HAVEN',goldsail:'GOLDSAIL',pearlhaven:'PEARL HAVEN',pinehaven:'PINE HAVEN'};
 const resourceTypes = [['silver','银币','coin'],['food','粮草','wheat'],['troops','兵力','swords'],['renown','威望','star']];
 const sections = [['map','王国地图','map'],['military','战场军情','swords'],['gear','行装','armor'],['quest','任务手记','book'],['realm','领地名册','castle'],['nobles','诸侯宫廷','crown'],['events','王国纪事','feather']];
-const chapters = {gear:['ARMS & HARNESS','行装与坐骑'],gearshop:['OUTFITTER','铺子'],diplomacy:['DIPLOMACY','势力外交'],estate:['ESTATE SURVEY','领地发展'],heraldry:['HOUSE HERALDRY','势力纹章'],harbor:['EASTERN WATERS','东境航海'],fleet:['FLEET INTELLIGENCE','海上船讯'],military:['FIELD COMMAND','战场军情'],contact:['FIELD ENCOUNTER','野外遭遇'],court:['DYNASTIC COUNCIL','家族议事'],lord:['HOUSE VALEN','领主与部队'],quest:['CAMPAIGN JOURNAL','任务手记'],realm:['GAZETTEER','领地名册'],events:['ROYAL CHRONICLE','王国纪事'],settings:['CAMPAIGN SETTINGS','战役设置'],npc:['ON THE ROAD','行军队伍'],victory:['THE CORONATION','鸦境加冕']};
+const chapters = {gear:['ARMS & HARNESS','行装与坐骑'],gearshop:['OUTFITTER','铺子'],diplomacy:['DIPLOMACY','势力外交'],estate:['ESTATE SURVEY','领地发展'],heraldry:['HOUSE HERALDRY','势力纹章'],harbor:['HARBOURS & SEAS','港务与航海'],fleet:['FLEET INTELLIGENCE','海上船讯'],military:['FIELD COMMAND','战场军情'],contact:['FIELD ENCOUNTER','野外遭遇'],court:['DYNASTIC COUNCIL','家族议事'],lord:['HOUSE VALEN','领主与部队'],quest:['CAMPAIGN JOURNAL','任务手记'],realm:['GAZETTEER','领地名册'],events:['ROYAL CHRONICLE','王国纪事'],settings:['CAMPAIGN SETTINGS','战役设置'],npc:['ON THE ROAD','行军队伍'],victory:['THE CORONATION','鸦境加冕']};
 chapters.academy=['FIELD MANUAL','新手教程'];
 Object.assign(chapters,{nobles:['GREAT HOUSES','诸侯宫廷'],peer:['CHARACTER','人物'],dynasty:['DYNASTY','家族谱系'],codex:['GAZETTEER OF THE MARCHES','鸦境志'],landmark:['OFF THE ROAD','野外地标'],happening:['ON THE MARCH','路途见闻'],outpost:['STRONGHOLD','据点'],titles:['TITLES & CLAIMS','头衔谱牒']});
 const route=screenRoute(location.hash),course=getLesson(route.lesson);
@@ -331,10 +333,11 @@ function renderHud(){
     const el=$(selector);if(el.dataset.value!==value){el.dataset.value=value;el.innerHTML=icon(glyph,13)+safe(value);}
   }
   const region=$('.region-title');
-  if(region.dataset.aboard!==String(aboard)){
-    region.dataset.aboard=String(aboard);
-    region.querySelector('h2').textContent=aboard?'东境海':'鸦境诸领';
-    region.querySelector('.region-en').textContent=aboard?'THE EASTERN WATERS':'THE RAVEN MARCHES';
+  const waters=aboard?seaName(s.player.x,s.player.z):'';
+  if(region.dataset.aboard!==String(aboard)||region.dataset.waters!==waters){
+    region.dataset.aboard=String(aboard);region.dataset.waters=waters;
+    region.querySelector('h2').textContent=aboard?waters:'鸦境诸领';
+    region.querySelector('.region-en').textContent=aboard?SEA_EN[waters]:'THE RAVEN MARCHES';
     $('#march-strip').ariaLabel=aboard?'查看船队与船坞':'查看行军状态与部队';
     $('#march-strip').title=$('#march-strip').ariaLabel;
   }
@@ -383,11 +386,11 @@ function renderSite(force=false){
   if(!force&&stateKey===lastPanelKey)return;
   lastPanelKey=stateKey;
   $('#site-panel').dataset.site=selected;
-  const seat=s.tutorial?null:seatStyle(s,selected),law=s.tutorial?null:game.titles.dejure(selected);
+  const seat=s.tutorial?null:seatStyle(s,selected),law=s.tutorial?null:game.titles.dejure(selected),region=s.tutorial?null:regionView(selected);
   const tabs=groups.map(g=>'<button class="'+(g===siteTab?'selected':'')+'" data-group="'+g+'">'+g+'</button>').join('');
   const services=siteTab==='人物'?peopleList(s,selected,local&&!atSea)+peerRows(s,selected,local&&!atSea):actions.filter(a=>a.group===siteTab).map(a=>buttonAction(a.id,a.label,a.disabled&&local?a.reason:a.detail,a.group==='主线',a.disabled)).join('');
   $('#site-panel').innerHTML='<div class="panel-top"><span class="eyebrow">'+icon('pin',14)+' 领地详情</span><button class="paper-close" data-close-site aria-label="关闭地点详情">'+icon('close',15)+'</button></div>'+
-    siteMasthead(site,market,romanNames[selected],seat)+(seat?'<p class="seat-note">'+icon(seat.capital?'crown':'banner',13)+'<span>'+seat.note+'</span></p>':'')+(law?'<button class="seat-note dejure'+(law.disputed?' disputed':'')+'" data-command="titles" title="查看头衔谱牒">'+icon('book',13)+'<span>法理 · '+safe(law.line)+'</span></button>':'')+(course?courseNote(s):'')+estateSummary(site,market)+
+    siteMasthead(site,market,romanNames[selected],seat)+(seat?'<p class="seat-note">'+icon(seat.capital?'crown':'banner',13)+'<span>'+seat.note+'</span></p>':'')+(region?'<p class="seat-note region" title="'+safe(region.note)+'">'+icon(region.icon,13)+'<span>风土 · '+region.style+' · 特色兵种 '+region.troopName+'（擅长'+region.terrain.join('、')+'）</span></p>':'')+(law?'<button class="seat-note dejure'+(law.disputed?' disputed':'')+'" data-command="titles" title="查看头衔谱牒">'+icon('book',13)+'<span>法理 · '+safe(law.line)+'</span></button>':'')+(course?courseNote(s):'')+estateSummary(site,market)+
     '<div class="site-facts"><span title="本地产出">'+icon('coin',11)+' '+outputLine(site)+'</span><span>驻军 '+market.garrison+'</span><span>'+(fortificationLevel(site,market)?'城防 '+fortificationLevel(site,market)+' 级':'无城墙')+'</span><span>好感 '+standing(s,market.faction)+'</span></div>'+
     (local?'<div class="site-arrival">'+icon(atSea?'port':'horse',15)+(atSea?' 船队已抵达泊位':' 你的队伍已抵达')+'</div>':atSea&&site.type!=='port'?'<p>请先到港口下船，再率队前往此地。</p>':buttonAction('travel',going?'正在前往'+site.name:(atSea?'驶向':'率队前往')+site.name,atSea?'沿沿岸航道前往泊位':'沿可通行的路线行军，到达后即可交互',true,going))+
     (site.type==='port'&&local?buttonAction(atSea?'dock':'harbor',atSea?'下船进港':'港务与船坞',atSea?'系好缆绳，进入港口市集':'登船出海、购买船只或修理船体',true):'')+
@@ -682,6 +685,11 @@ async function playBattle(config){
   respond(commit(result));
   if(result.openTraining){militaryPage='training';openLedger('military');}
 }
+// Holdings drawn on the world map answer the keyboard like the buttons beside them.
+$('#ledger-body').addEventListener('keydown',e=>{
+  const mark=e.target.closest?.('.map-site[data-command]');
+  if(mark&&(e.key==='Enter'||e.key===' ')){e.preventDefault();mark.dispatchEvent(new MouseEvent('click',{bubbles:true}));}
+});
 $('#ledger-body').addEventListener('click',async e=>{
   if(e.target.closest('[data-handbook]'))return openHandbook();
   if(e.target.closest('[data-school-route]'))return lessonPath();
@@ -723,7 +731,7 @@ $('#ledger-body').addEventListener('click',async e=>{
   }
   if(cmd==='milarmy'){militaryPage='army';return openLedger('military');}
   if(cmd==='muster'||cmd==='promote'){
-    const result=cmd==='muster'?recruitArm(s,id):promoteTroops(s,id,choice,Number(button.dataset.count??1));
+    const result=cmd==='muster'?(id==='regional'?recruitRegional(s):recruitArm(s,id)):promoteTroops(s,id,choice,Number(button.dataset.count??1));
     settingsMessage=result.message;if(result.ok){learn({type:cmd==='muster'?'recruit':'promote'});save();chime();}
     renderHud();renderLedger();
     return;
@@ -862,6 +870,7 @@ $('#map-tools').onclick=e=>{
   if(b.dataset.map==='orbit')showViewControls($('#view-controls').hidden);
   if(b.dataset.map==='layers')toggleLabels();
   if(b.dataset.map==='realms')showRealms($('#realm-legend').hidden);
+  if(b.dataset.map==='map'){harborPage='chart';ledgerTrail=[];openLedger('harbor');}
 };
 const movement=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
 window.addEventListener('keydown',e=>{

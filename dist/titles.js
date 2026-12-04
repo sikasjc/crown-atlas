@@ -15,15 +15,15 @@ export const KINGDOMS={
     note:'琥珀海峡以南的王国。长支为王，次支为金棘公爵；蜜谷在事实上归它，在法理上不归它。'}
 };
 export const DUCHIES={
-  ravencrown:{color:'#8b3d46',name:'鸦冠公爵领',style:'鸦冠公爵',kingdom:'raven',counties:['ravenhold','ashford','goldfield','westmead'],realm:CROWN},
+  ravencrown:{color:'#8b3d46',name:'鸦冠公爵领',style:'鸦冠公爵',kingdom:'raven',counties:['ravenhold','ashford','goldfield','westmead','whitesail'],realm:CROWN},
   north:{color:'#49677b',name:'北境公爵领',style:'北境公爵',kingdom:'raven',counties:['frostwatch','westgate','ironvale'],realm:NORTH},
   frostsea:{color:'#5f8f96',name:'霜海公爵领',style:'霜海公爵',kingdom:'raven',counties:['northhaven','cedarfall','icebay'],holder:null},
   tide:{color:'#36766d',name:'潮汐公爵领',style:'潮汐公爵',kingdom:'raven',counties:['saltport','reedmoor','southbay','saltpans'],realm:LEAGUE},
   dawn:{color:'#b08a3a',name:'晨钟教区',style:'晨钟教区主教',kingdom:'raven',counties:['dawnabbey','vinehill'],realm:CHURCH},
-  eyrie:{color:'#3d86a0',name:'鹰巢公爵领',style:'鹰巢公爵',kingdom:'cangling',counties:['eyrie','stonewell','thornpass'],realm:WEST},
-  highmoor:{color:'#6a5a7c',name:'高沼公爵领',style:'高沼公爵',kingdom:'cangling',counties:['highmoor','larkfield','millbrook','honeyvale'],holder:'aldric'},
-  amber:{color:'#a9552f',name:'琥珀公爵领',style:'琥珀公爵',kingdom:'amber',counties:['amberhall','oliveford','sunmarch'],realm:SOUTH},
-  goldthorn:{color:'#c08a2e',name:'金棘公爵领',style:'金棘公爵',kingdom:'amber',counties:['thornwick','lampabbey'],holder:'dragan'}
+  eyrie:{color:'#3d86a0',name:'鹰巢公爵领',style:'鹰巢公爵',kingdom:'cangling',counties:['eyrie','stonewell','thornpass','pinehold','manefold','staghaven','pinehaven'],realm:WEST},
+  highmoor:{color:'#6a5a7c',name:'高沼公爵领',style:'高沼公爵',kingdom:'cangling',counties:['highmoor','larkfield','millbrook','honeyvale','stonecrown'],holder:'aldric'},
+  amber:{color:'#a9552f',name:'琥珀公爵领',style:'琥珀公爵',kingdom:'amber',counties:['amberhall','oliveford','sunmarch','mistmere','goldsail','pearlhaven'],realm:SOUTH},
+  goldthorn:{color:'#c08a2e',name:'金棘公爵领',style:'金棘公爵',kingdom:'amber',counties:['thornwick','lampabbey','reedmere','twinmoon'],holder:'dragan'}
 };
 export const DUCHY_OF={};
 for(const [key,d] of Object.entries(DUCHIES))for(const site of d.counties)DUCHY_OF[site]=key;
@@ -272,7 +272,7 @@ function might(s,f,site,defending,season){
   let men=0;
   for(const k of Object.keys(SEATS))if(s.sites[k]?.faction===f)men+=s.sites[k].garrison||0;
   const marshal=officesOf(s,f).marshal,skill=marshal&&alive(s,marshal)?person(s,marshal).skills?.mar||0:4;
-  return men/10+skill*2+roll('might',f,site,season)*30+(defending?(s.sites[site].garrison||0)/20:4);
+  return men/10+skill*2+roll('might',f,site,season)*30+(defending?(s.sites[site].garrison||0)/20:9);
 }
 function settleWar(s,site,w,log){
   const t=T(s),m=s.sites[site],season=seasonOf(s.day),place=PLACES[site];

@@ -427,13 +427,16 @@ function harborCrane(p,x,z,size) {
   });
 }
 function port(p,site) {
-  const north=site.id==='northhaven', south=site.id==='southbay';
+  // The quays run out along the line from the town to its berth, whichever way the coast faces.
+  p.at(0,0,0,site.facing||0,1,()=>quays(p,site.style==='beacon',site.style==='grand',site.reach||5));
+}
+function quays(p,north,south,berth) {
   p.at(-1.22,0,0,0,1,()=>courtyard(p,3.35,2.75));
   cottage(p,-2.2,-1.22,-.09,north?1.02:1.24,north?P.slate:P.clay,true);
   if(south) greatHall(p,-1.72,1.2,2.42,1.48,1.68,.83,P.slate);
   else cottage(p,-2.43,1.36,.13,.87,P.slate);
   lighthouse(p,.50,-1.16,north);
-  const end=north?5.95:south?5.42:3.88;
+  const end=berth-(north?1.05:south?1.58:1.12);
   // The perpendicular quays frame a clear berth on the east side of each port.
   for(const z of [-1.77,1.68]) {
     const reach=z<0?end-.6:end;

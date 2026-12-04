@@ -34,7 +34,9 @@ for(const {x,z,berth} of PORTS) {
   assert.ok(land.terrainAt({x,z}) && !isNavigableSea(x,z));
   assert.ok(isNavigableSea(berth.x,berth.z) && !land.terrainAt(berth));
   assert.ok(!land.canWalk({x,z},berth),'陆军不得从码头步行进入近海');
-  for(let xx=berth.x;xx<100;xx+=.2) assert.ok(isNavigableSea(xx,berth.z),'各港应保持通向深水的出口');
+  // Every harbour opens onto water that leads away from its own shore, whichever way that shore faces.
+  const ux=(berth.x-x)/Math.hypot(berth.x-x,berth.z-z),uz=(berth.z-z)/Math.hypot(berth.x-x,berth.z-z);
+  for(let t=0;t<16;t+=.2) assert.ok(isNavigableSea(berth.x+ux*t,berth.z+uz*t),'各港应保持通向深水的出口');
 }
 for(let z=-60;z<=60;z+=.2) assert.ok(isNavigableSea(99,z),'东侧外海航线必须南北贯通');
-console.log('两处高原的平顶、山口、崖壁绕行与行军战力，以及三港出海、东海礁群和外海航线均通过。');
+console.log('两处高原的平顶、山口、崖壁绕行与行军战力，以及八港出海、东海礁群和外海航线均通过。');

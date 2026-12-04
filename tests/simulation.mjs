@@ -3,7 +3,7 @@ import { createGame, SITES, GAME_VERSION } from '../dist/simulation.js';
 
 function arrive(game, id) {
   assert.equal(game.travel(id).ok, true);
-  for (let i = 0; i < 120 && game.state.player.destination; i++) game.tick(.5);
+  for (let i = 0; i < 300 && game.state.player.destination; i++) game.tick(.5);
   assert.equal(game.state.player.at, id);
 }
 

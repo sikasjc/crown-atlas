@@ -65,7 +65,7 @@ export const LESSONS=[
   lesson('voyage','第一次跨港贸易','port','saltport','领航员埃尔莎','潮汐港码头已为你备好首艘圆帆商船“晨潮号”。运一批织布北上北灯港，完成第一笔跨港海贸。',[
     task('cargo','在潮汐港买入织布','在潮汐港“市集”买入 5 份织布。在目的港卖出前，货物会随队携带。','saltport/市集',button('buy-cloth'),(s,e)=>e?.type==='act'&&e.id==='buy-cloth'&&e.site==='saltport'),
     task('embark','领取商船并登船','在潮汐港点“港务与船坞”，选择“领取首艘商船并登船”。海图上标明了三座港口、岛屿与暗礁。','harbor',command('seaEmbark'),s=>s.sea.aboard&&s.sea.claimed),
-    task('land','驶到北灯港并下船','在“沿岸海图”选择“驶向北灯港”，抵近泊位后点选“下船进港”，船队会停泊于此。','crossing',command('seaGo:northhaven')+', '+command('seaDock')+', '+button('dock'),s=>held(s,'embark')&&inPort(s,'northhaven')),
+    task('land','驶到北灯港并下船','在“诸国舆图”选择“驶向北灯港”，抵近泊位后点选“下船进港”，船队会停泊于此。','crossing',command('seaGo:northhaven')+', '+command('seaDock')+', '+button('dock'),s=>held(s,'embark')&&inPort(s,'northhaven')),
     task('sell','在北灯港出售织布','打开北灯港“市集”售出 5 份织布，赚取跨港差价。','northhaven/市集',button('sell-cloth'),(s,e)=>e?.type==='act'&&e.id==='sell-cloth'&&e.site==='northhaven'&&inPort(s,'northhaven'))
   ]),
   lesson('naval','指挥护航舰队','port','saltport','潮汐港水师教习','黑鳍掠夺船团正在港外游弋。用拨给船坞的银币添置战舰，率护航船队打赢一场海战。',[
