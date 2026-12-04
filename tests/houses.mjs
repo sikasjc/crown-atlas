@@ -41,6 +41,7 @@ const run=(s,days,log=[])=>{for(let i=0;i<days;i++){s.day++;housesDay(s,(_,text)
   assert.equal(seatStyle(s,'frostwatch').style,'直辖领');
   // A realm holding most of the Marches is styled an empire.
   for(const id of ['westgate','northhaven','saltport','reedmoor'])s.sites[id].faction=CROWN;
+  assert.equal(tierOf(s,CROWN),'王国','九处领地尚不足以称帝');s.sites.icebay.faction=CROWN;
   assert.equal(tierOf(s,CROWN),'帝国');assert.equal(seatStyle(s,'ravenhold').style,'帝都');
   assert.equal(realmLegend(s)[0].faction,CROWN);assert.equal(realmLegend(s)[0].title,'鸦境帝国');
 }
@@ -57,7 +58,7 @@ const run=(s,days,log=[])=>{for(let i=0;i<days;i++){s.day++;housesDay(s,(_,text)
   for(const [site,id] of Object.entries(a.houses.seats)){
     assert.equal(holderOf(a,site),id);
     const old=SEATS[site].holder;
-    if(old&&old!==id&&holderOf(a,SEATS[site]&&site)!==old)assert.ok(landless(a,old)&&titleOf(a,old).startsWith('失地的'));
+    if(old&&old!==id&&holderOf(a,SEATS[site]&&site)!==old)assert.ok(landless(a,old)&&(rulerOf(a,SEATS[site].faction)===old||titleOf(a,old).startsWith('失地的')),old);
   }
   // Each realm still has exactly one ruling house, and its ruler belongs to it outside the crown.
   for(const f of HOUSE_REALMS){

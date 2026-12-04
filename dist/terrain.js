@@ -6,8 +6,10 @@ export { heightAt, biomeAt, roadPoint } from './terrain-geography.js';
 
 export function createTerrain(THREE,scene,sites,roads) {
   const routes=routesFor(sites,roads),texture=makeLandTexture(THREE,sites,routes);
-  const geometry=new THREE.PlaneGeometry(extent.east-extent.west,extent.south-extent.north,260,205);
+  const geometry=new THREE.PlaneGeometry(extent.east-extent.west,extent.south-extent.north,260,Math.round((extent.south-extent.north)/1.15));
   geometry.rotateX(-Math.PI/2);
+  // The chart is no longer centred on the origin since it grew northward.
+  geometry.translate((extent.east+extent.west)/2,0,(extent.south+extent.north)/2);
   const positions=geometry.getAttribute('position'),rock=new Float32Array(positions.count);
   for(let i=0;i<positions.count;i++) {
     const x=positions.getX(i),z=positions.getZ(i);

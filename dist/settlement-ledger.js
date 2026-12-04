@@ -1,3 +1,4 @@
+import {outputLine} from './produce.js';
 import { icon } from './art.js';
 import { factionThemes, themePalettes } from './faction-themes.js';
 import { settlementInfo, prosperityFactors } from './settlement-economy.js';
@@ -39,7 +40,7 @@ function tradeChart(market,day){
   }).join('')+'</div>';
 }
 
-export function estateReport(site,market,day,latin){
+export function estateReport(site,market,day,latin,outputs=''){
   const info=settlementInfo(site,market),t=factionThemes[market.faction];
   const factors=prosperityFactors(site,market);
   const reasons=[['基础分',8,8],['人口 · '+n(info.population)+' 人',factors.population,43],['七日成交 · '+n(info.tradeVolume)+' 件',factors.trade,34],['粮食库存 · '+n(market.stock)+' 份',factors.grain,15]];
@@ -49,6 +50,7 @@ export function estateReport(site,market,day,latin){
     gradeTrack(info)+'<div class="estate-totals"><span><small>繁荣度</small><strong>'+n(info.prosperity)+'<em> / 100</em></strong></span><span><small>居民人口</small><strong>'+n(info.population)+'</strong></span><span><small>今日人口变化</small><strong>'+change(info.populationChange)+'</strong></span></div>'+
     '<div class="estate-thresholds"><div class="prosper-bar" role="meter" aria-label="繁荣度" aria-valuenow="'+info.prosperity+'" aria-valuemin="0" aria-valuemax="100"><i style="width:'+info.prosperity+'%"></i></div><p>'+up+down+'</p></div>'+
     '<details class="estate-gazette prosperity-factors"><summary>繁荣度构成 · 当前估值 '+factors.target+'</summary>'+reasons.map(([label,value,maximum])=>'<div><span>'+label+'</span><b>'+n(Math.round(value*10)/10)+' / '+maximum+'</b></div>').join('')+'<p>每日结算时重新评估，繁荣度将逐步向当日估值靠拢。</p></details>'+
+    outputs+
     '<div class="trade-heading"><h4>集市成交量</h4><span>近七日 <b>'+n(info.tradeVolume)+'</b> 件</span></div>'+tradeChart(market,day)+
     '<p class="estate-note">市集每笔买卖（含往来商队与商船的交易）均按件计入近七日成交量。每日结算时，人口、贸易与粮食存量共同影响繁荣度。</p>'+
     '<details class="estate-gazette"><summary>地方志</summary><p>'+escape(site.description)+'</p></details><button class="row-button" data-command="site:'+site.id+'"><span>返回'+site.name+'</span>'+icon('right',14)+'</button></section>';
@@ -62,7 +64,7 @@ export function realmRegister(sites,state,filter){
   const rows=entries.map(site=>{
     const market=state.sites[site.id],info=settlementInfo(site,market),t=factionThemes[market.faction];
     return '<button class="estate-row" data-command="site:'+site.id+'" style="--house:'+t.primary+'">'+houseShield(market.faction,15)+
-      '<span class="estate-row-name"><b>'+site.name+'</b><small>'+market.faction+' · '+info.title+' '+numerals[info.level]+'</small></span><span>'+n(info.population)+'</span><span>'+n(info.prosperity)+'</span>'+icon('right',12)+'</button>';
+      '<span class="estate-row-name"><b>'+site.name+'</b><small>'+market.faction+' · '+info.title+' '+numerals[info.level]+' · '+outputLine(site)+'</small></span><span>'+n(info.population)+'</span><span>'+n(info.prosperity)+'</span>'+icon('right',12)+'</button>';
   }).join('');
   return '<div class="house-filters" aria-label="按势力筛选领地">'+buttons+'</div><div class="estate-table"><div class="estate-columns"><span>领地与归属</span><span>人口</span><span>繁荣度</span></div>'+
     (rows||'<p>该势力目前没有领地。</p>')+'</div>';

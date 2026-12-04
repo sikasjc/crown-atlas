@@ -4,7 +4,8 @@
 export const SKILLS = [['dip','外交'],['mar','军事'],['ste','管理'],['int','谋略'],['lea','学识'],['pro','武艺']];
 export const EDUCATION = ['','平庸','良好','优秀','卓越'];
 export const PLACES = {ravenhold:'鸦冠城',ashford:'白桦村',goldfield:'金穗庄园',westgate:'西风关',saltport:'潮汐港',frostwatch:'霜峭堡',
-  reedmoor:'芦泽村',dawnabbey:'晨钟修院',northhaven:'北灯港',southbay:'南湾港'};
+  reedmoor:'芦泽村',dawnabbey:'晨钟修院',northhaven:'北灯港',southbay:'南湾港',
+  ironvale:'铁炉镇',cedarfall:'雪松集',icebay:'冰湾站',westmead:'西牧庄园',vinehill:'圣藤酒庄',saltpans:'白盐村'};
 
 // Opposing tempers cool an acquaintance; shared ones warm it.
 export const TRAITS = {
@@ -75,7 +76,13 @@ export const SEATS = {
   saltport:{faction:'潮汐商盟',holder:null},
   reedmoor:{faction:'潮汐商盟',holder:'arno'},
   southbay:{faction:'潮汐商盟',holder:'ludovica'},
-  dawnabbey:{faction:'晨钟教团',holder:null}
+  dawnabbey:{faction:'晨钟教团',holder:null},
+  ironvale:{faction:'灰杉家族',holder:'birgit'},
+  cedarfall:{faction:'灰杉家族',holder:null},
+  icebay:{faction:'潮汐商盟',holder:'camilla'},
+  westmead:{faction:'瓦伦家族',holder:'owen'},
+  vinehill:{faction:'晨钟教团',holder:null},
+  saltpans:{faction:'潮汐商盟',holder:'vida'}
 };
 
 export const HOUSES = {
@@ -162,7 +169,7 @@ export const CHARACTERS = {
       '王廷为何请修院的人做司铎？','先王说过，账要总管记，仗要元帅打，可人心里那一笔，总得有个不收钱的人来管。')},
   runa:{name:'鲁娜',house:null,gender:'f',born:1072,faction:'瓦伦家族',title:'王印保管人',position:'掌印官',resident:'runa',site:'frostwatch',
     traits:['耐心','坦诚','孤僻'],edu:['lea',2],skills:{dip:7,mar:2,ste:9,int:6,lea:12,pro:2},...L('keeper','#705275','#c3977c','#77736b')},
-  owen:{name:'奥文·布雷克',house:'brake',gender:'m',born:1094,faction:'瓦伦家族',title:'骑兵统领',general:true,party:'owen',
+  owen:{name:'奥文·布雷克',house:'brake',gender:'m',born:1094,faction:'瓦伦家族',title:'骑兵统领',rank:'爵士',seat:'westmead',general:true,party:'owen',
     traits:['勤勉','勇敢','合群'],edu:['mar',3],skills:{dip:7,mar:13,ste:5,int:6,lea:4,pro:14},...L('warden','#954d4a','#b88464','#534437')},
   gareth:{name:'加雷斯·莱恩',house:'lane',gender:'m',born:1088,faction:'瓦伦家族',title:'金穗庄园领主',rank:'爵士',seat:'goldfield',site:'goldfield',figure:true,
     traits:['勇敢','急躁','慷慨'],edu:['mar',2],skills:{dip:6,mar:10,ste:7,int:4,lea:5,pro:15},...L('knight','#a3742e','#bf9072','#6d5546',null,true),
@@ -199,7 +206,7 @@ export const CHARACTERS = {
     traits:['公正','多疑','勤勉'],edu:['dip',3],skills:{dip:14,mar:9,ste:10,int:9,lea:7,pro:8},...L('lord','#4f6575','#c58d6b','#77736b','coronet',true),
     ...T('西风关 · 伯爵值房','关是我的，规矩是先人的。奥斯温管门，我管账。你想过关，就得两边都说得通。',
       '你为何总看着南边？','我妹妹嫁进了霜峭堡，我的关却挡在鸦冠城的路上。两边打起来，最先被问罪的总是守门的人。')},
-  birgit:{name:'比尔吉特·铁桦',house:'ironbirch',gender:'f',born:1090,faction:'灰杉家族',title:'北境元帅',office:'marshal',general:true,party:'birgit',
+  birgit:{name:'比尔吉特·铁桦',house:'ironbirch',gender:'f',born:1090,faction:'灰杉家族',title:'北境元帅',rank:'男爵',seat:'ironvale',office:'marshal',general:true,party:'birgit',
     traits:['勇敢','冷静','耐心'],edu:['mar',4],skills:{dip:6,mar:16,ste:7,int:8,lea:5,pro:14},...L('warden','#516d91','#b88464','#534437')},
   olaf:{name:'奥拉夫·鲸湾',house:'whalebay',gender:'m',born:1083,faction:'灰杉家族',title:'北灯港领主',rank:'伯爵',office:'steward',seat:'northhaven',site:'northhaven',figure:true,
     traits:['贪婪','勤勉','合群'],edu:['ste',3],skills:{dip:9,mar:7,ste:14,int:7,lea:6,pro:8},...L('lord','#3e5d6e','#c99171','#9b9380',null,true),
@@ -234,7 +241,7 @@ export const CHARACTERS = {
     traits:['勤勉','贪婪','耐心'],edu:['ste',4],skills:{dip:7,mar:3,ste:16,int:9,lea:9,pro:3},...L('steward',tideCoat,'#c49477','#77736b',null,true),
     ...T('潮汐港 · 商盟账房','我替商盟记了三十年账，从没记错过一笔，只是常常记得太清楚，没人喜欢。',
       '商盟最大的开销是什么？','不是船，是等待。一艘船在港里多停一天，比它在海上跑十天还贵。')},
-  vida:{name:'维达·盐岸',house:'saltshore',gender:'f',born:1093,faction:'潮汐商盟',title:'商盟耳目',office:'spymaster',site:'saltport',siblings:['arno'],
+  vida:{name:'维达·盐岸',house:'saltshore',gender:'f',born:1093,faction:'潮汐商盟',title:'商盟耳目',rank:'庄主',seat:'saltpans',office:'spymaster',site:'saltport',siblings:['arno'],
     traits:['狡诈','多疑','孤僻'],edu:['int',4],skills:{dip:8,mar:5,ste:7,int:17,lea:7,pro:7},...L('watchman','#5f5a4a','#c08c68','#2c2420'),
     ...T('潮汐港 · 鱼市阁楼','码头上每一只鸥我都认得。你不在其中，所以我想多看你两眼。',
       '商盟为何需要密探？','因为价钱是一种消息。谁先知道南湾的麦子歉收，谁就能在潮汐港多赚三成。')},
@@ -248,7 +255,7 @@ export const CHARACTERS = {
     traits:['合群','狡诈','野心勃勃'],edu:['dip',4],skills:{dip:16,mar:5,ste:12,int:11,lea:8,pro:4},...L('lady','#5b6b78','#c99171','#44322d','coronet'),
     ...T('南湾港 · 系缆石旁的宅邸','南湾的风比潮汐港软，说话也该软一些。你远道而来，想先谈麦子，还是先谈盟约？',
       '银锚家和潮汐家是朋友吗？','是对手，所以是朋友。没有我们盯着，潮汐家早就把总督的椅子钉在自家地板上了。')},
-  camilla:{name:'卡米拉·银锚',house:'silveranchor',gender:'f',born:1104,faction:'潮汐商盟',title:'南湾港领主之女',mother:'ludovica',site:'southbay',
+  camilla:{name:'卡米拉·银锚',house:'silveranchor',gender:'f',born:1104,faction:'潮汐商盟',title:'冰湾站主事',rank:'船主',seat:'icebay',mother:'ludovica',site:'southbay',
     traits:['合群','慷慨','坦诚'],edu:['ste',2],skills:{dip:10,mar:4,ste:11,int:7,lea:9,pro:5},...L('lady','#6a7d8c','#cf9e80','#44322d'),
     ...T('南湾港 · 码头集市','母亲说南湾的姑娘该会看潮汐，我会。我还会看账、看人，看谁在宴会上只喝水。',
       '你想嫁去哪里？','嫁去一个能看见海的地方。或者，嫁给一个肯陪我回来看海的人。')},

@@ -50,7 +50,7 @@ function addMountains(THREE,group,sites,nearRoad,castShadow) {
       for(let side=0;side<2;side++){
         for(let level=0;level<3;level++){
           const a=shelves[side][k][level],b=shelves[side][k+1][level],d=shelves[side][k][level+1],e=shelves[side][k+1][level+1];
-          const snow=level===2 && (spine[k][1]+spine[k+1][1])*.5-y>(z>15?6.8:4.5);
+          const snow=(level===2||(z<-92&&level===1)) && (spine[k][1]+spine[k+1][1])*.5-y>(z>15?6.8:z<-92?2.6:4.5);
           const lee=clamp((side?.66:.16)+(spine[k][1]-spine[k+1][1])/h*.40+rand()*.32);
           stone.copy(snow?snowLight:light).lerp(snow?snowShade:dark,lee);
           if(level===0)stone.lerp(new THREE.Color('#a6a47e'),.17);
@@ -173,13 +173,19 @@ function addForests(THREE,group,sites,nearRoad,peaks,castShadow) {
     for(let i=0;i<rx*rz*2.85;i++){
       const x=cx+(rand()*2-1)*rx*1.16,z=cz+(rand()*2-1)*rz*1.16,density=forestAt(x,z);
       if(rand()>.13+density*.86 || !open(x,z))continue;
-      const id=rand()<.78?Math.floor(rand()*18):18+Math.floor(rand()*6);
+      // North of the great ridge the woods are all conifer.
+      const id=cz<-70||rand()<.78?Math.floor(rand()*18):18+Math.floor(rand()*6);
       tree(x,z,id,(id<18?1.41:1.73)+rand()*2.33+density*.65);
     }
   }
   for(let i=0;i<230;i++) {
     const x=-99+rand()*199,z=-75+rand()*147;
     if(open(x,z))tree(x,z,Math.floor(rand()*cols*rows),1.1+rand()*1.5);
+  }
+  // Lone pines thin out toward the snow; a few oaks stand on the southern shore.
+  for(let i=0;i<190;i++) {
+    const north=i<150,x=-92+rand()*178,z=north?-140+rand()*66:72+rand()*16;
+    if(open(x,z)&&(!north||rand()>(-z-75)/90))tree(x,z,north?Math.floor(rand()*18):18+Math.floor(rand()*6),1+rand()*1.4);
   }
   const geom=new THREE.BufferGeometry();
   geom.setAttribute('position',new THREE.Float32BufferAttribute(points,3));geom.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));

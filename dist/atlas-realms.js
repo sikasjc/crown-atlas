@@ -37,8 +37,9 @@ export function createRealmOverlay(T,scene){
   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=Hh;
   const ctx=canvas.getContext('2d'),texture=new T.CanvasTexture(canvas);
   texture.colorSpace=T.SRGBColorSpace;texture.magFilter=T.LinearFilter;texture.minFilter=T.LinearFilter;texture.generateMipmaps=false;
-  const geometry=new T.PlaneGeometry(extent.east-extent.west,extent.south-extent.north,150,118);
+  const geometry=new T.PlaneGeometry(extent.east-extent.west,extent.south-extent.north,150,Math.round((extent.south-extent.north)/2));
   geometry.rotateX(-Math.PI/2);
+  geometry.translate((extent.east+extent.west)/2,0,(extent.south+extent.north)/2);
   const at=geometry.attributes.position;
   for(let i=0;i<at.count;i++)at.setY(i,Math.max(0,heightAt(at.getX(i),at.getZ(i)))+.42);
   at.needsUpdate=true;

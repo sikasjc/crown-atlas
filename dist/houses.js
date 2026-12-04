@@ -10,7 +10,7 @@ export const HOUSE_REALMS=[CROWN,NORTH,LEAGUE];
 // Only the duchy and the league let a rival house take the rule itself; the crown is settled by the main story.
 const CONTEST={[NORTH]:{verb:'逼宫',win:'在霜峭堡的长厅里接过了公爵的指环',keep:'公爵的指环没有易手'},
   [LEAGUE]:{verb:'改选',win:'在船主议会的改选里拿到了多数的票',keep:'船主议会的票数没有翻过来'}};
-export const BACK_COST=30,BACK_RENOWN=20,FEUD_SEASONS=2;
+export const EMPIRE_SEATS=10,BACK_COST=30,BACK_RENOWN=20,FEUD_SEASONS=2;
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const plain=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 function roll(...parts){
@@ -73,7 +73,7 @@ export function housePower(s,key){
 export function tierOf(s,faction){
   const base=REALMS[faction]?.tier||'';
   const held=Object.keys(SEATS).filter(site=>s.sites?.[site]?.faction===faction).length;
-  return ['王国','公国'].includes(base)&&held>=7?'帝国':base;
+  return ['王国','公国'].includes(base)&&held>=EMPIRE_SEATS?'帝国':base;
 }
 const CAPITALS={帝国:['帝都','皇帝的朝廷所在，诸王国的贡使都往这里来'],王国:['王都','王廷与王座所在'],公国:['首府','公爵的宫廷所在'],共和国:['首邑','船主议会的议事厅所在'],
   神权领:['圣座','大院长的座堂所在'],自立领:['主城','鸦旗领主升旗理事的地方'],佣兵团:['大营','佣兵团扎营分饷的地方']};

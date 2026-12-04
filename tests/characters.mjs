@@ -17,7 +17,7 @@ function talk(g,person,topic){return ok(g.dialogue.open(person,topic)).view;}
 function pick(g,key){return ok(g.dialogue.choose(key));}
 function offer(g,id,route){talk(g,STORIES[id].giver,'story-'+id);pick(g,'accept-'+route);}
 const stats=g=>JSON.parse(JSON.stringify({silver:g.state.player.silver,renown:g.state.player.renown,food:g.state.player.food,favor:g.state.favor,stories:g.state.stories}));
-const original=createGame();assert.equal(Object.keys(RESIDENTS).length,11);
+const original=createGame();assert.equal(Object.keys(RESIDENTS).length,17);
 for(const site of SITES){assert.ok(residentsAt(site.id).length);assert.ok(residentsAt(site.id).includes(postalClerk(site.id)));}
 assert.equal(original.dialogue.open('brida').ok,false);
 talk(original,'perrin','story-medicine');const unchanged=original.save();

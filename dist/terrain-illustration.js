@@ -1,4 +1,5 @@
-import { extent, coastDepth, lakeDepth, riverX, riverWidth, ridgeAt, forestAt, roadPoint, canyonRim, plateauAt, plateaus, REEFS } from './terrain-geography.js';
+import { extent, coastDepth, lakeDepth, riverX, riverWidth, ridgeAt, forestAt, roadPoint, canyonRim, plateauAt, plateaus, REEFS, hillAt, flatAt, snowAt, hills, flats, lakes } from './terrain-geography.js';
+import { OUTPUTS } from './produce.js';
 
 export function seeded(seed) {
   return () => {
@@ -43,6 +44,8 @@ function landscapeWash(ctx, rand) {
       if(coast<0) {
         const deep=clamp(-coast/13), shallow=Math.exp(coast/.91);
         r=144-37*deep+52*shallow+pigment*.8; g=178-13*deep+24*shallow+pigment*.63; b=168-10*deep+13*shallow+pigment*.48;
+        // The Frost Sea runs paler and greyer than the southern waters.
+        const frost=clamp((-108-z)/26); r+=frost*22; g+=frost*10; b+=frost*17;
         // Three fine coastal soundings follow the shoreline.
         const d=-coast;
         for(const [distance,tone,line] of [[.26,.09,38],[.84,.08,24],[1.65,.077,17],[2.8,.069,10]]) {
@@ -54,6 +57,11 @@ function landscapeWash(ctx, rand) {
         r=226 - moisture*64 - ridge*25 + edge*8 + pigment;
         g=213 - moisture*31 - ridge*23 + edge*3 + pigment*.83;
         b=161 - moisture*37 - ridge*17 + edge*14 + pigment*.66;
+        const down=hillAt(x,z), lee=down-hillAt(x-.7,z-.9);
+        r+=down*4+lee*46; g+=down*9+lee*40; b+=-down*12+lee*26;
+        const snow=snowAt(x,z)*(.72+.28*n2), cold=clamp((-74-z)/40)*(1-snow);
+        r+=(236-r)*snow-cold*13; g+=(237-g)*snow-cold*3; b+=(226-b)*snow+cold*9;
+        if(flatAt(x,z)){ r+=(232-r)*.55; g+=(229-g)*.55; b+=(212-b)*.55; }
         const ink=clamp(1-coast/.4); r-=ink*51+rim*24; g-=ink*46+rim*25; b-=ink*37+rim*20;
         const mesa=plateauAt(x,z);
         if(mesa) {
@@ -74,13 +82,13 @@ function landscapeWash(ctx, rand) {
 
 function chartLines(ctx,rand) {
   // Trace the actual shoreline and nested hill contours rather than placing decorative rings.
-  const noise=noiseGrid(rand),n=263,m=205,step=1.14;
+  const noise=noiseGrid(rand),step=1.14,n=Math.ceil(width/step),m=Math.ceil(depth/step);
   const xAt=i=>extent.west+i*step,zAt=j=>extent.north+j*step;
   const shores=new Float32Array(n*m),relief=new Float32Array(n*m);
   for(let j=0;j<m;j++)for(let i=0;i<n;i++){
     const x=xAt(i),z=zAt(j),idx=j*n+i;
     shores[idx]=Math.min(coastDepth(x,z),lakeDepth(x,z));
-    relief[idx]=ridgeAt(x,z)*2.24+(plateauAt(x,z)?.elevation || 0)*.47+noise(x*.045,z*.045)*.81+noise(x*.12,z*.12)*.18;
+    relief[idx]=ridgeAt(x,z)*2.24+hillAt(x,z)*.62+(plateauAt(x,z)?.elevation || 0)*.47+noise(x*.045,z*.045)*.81+noise(x*.12,z*.12)*.18;
   }
   function contour(field,level,color,pen,onLand) {
     ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=pen;
@@ -108,7 +116,7 @@ function chartLines(ctx,rand) {
 
 function seaSwell(ctx,rand) {
   ctx.lineJoin='round';ctx.lineCap='round';
-  for(let i=0;i<1150;i++){
+  for(let i=0;i<1350;i++){
     const x=extent.west+rand()*width,z=extent.north+rand()*depth;
     if(coastDepth(x,z)>-2.4 || rand()>.63)continue;
     const count=2+Math.floor(rand()*3),w=.48+rand()*.63;
@@ -126,7 +134,7 @@ function seaSwell(ctx,rand) {
 
 function stipple(ctx,rand) {
   ctx.lineCap='round';
-  for(let i=0;i<31000;i++) {
+  for(let i=0;i<36000;i++) {
     const x=extent.west+rand()*width,z=extent.north+rand()*depth,s=rand();
     const inWater = Math.min(coastDepth(x,z),lakeDepth(x,z))<-.6;
     if(inWater) {
@@ -177,7 +185,7 @@ function river(ctx,rand) {
 function fields(ctx,sites,rand) {
   const palettes=[['#b9a46c','#c9aa60','#998e51','#afa06a'],['#a7a770','#91995e','#b1ae7e','#c2ab62'],['#c2a16e','#c0b67b','#ac965b','#c7af69']];
   for(const s of sites) {
-    const farms=s.type==='manor'?5:s.type==='village'?4:2;
+    const farms=s.product==='守备'&&s.type==='village'?0:s.type==='manor'?5:s.type==='village'?4:2;
     for(let i=0;i<farms;i++) {
       const bearing=(i/farms)*Math.PI*2+.3+rand()*.67,distance=6.7+rand()*3.7;
       const x=s.x+Math.cos(bearing)*distance,z=s.z+Math.sin(bearing)*distance;
@@ -204,7 +212,7 @@ function fields(ctx,sites,rand) {
 
 function paintWetlands(ctx,rand) {
   ctx.lineCap='round';
-  for(const [cx,cz,rx,rz] of [[-26,49,9,8],[54,12,6,5]]) {
+  for(const [cx,cz,rx,rz] of [[-26,49,9,8],[54,12,6,5],[22,-113,7,4]]) {
     for(let i=0;i<150;i++) {
       const a=rand()*2*Math.PI, d=Math.sqrt(rand()), x=cx+Math.cos(a)*rx*d,z=cz+Math.sin(a)*rz*d;
       if(coastDepth(x,z)<.5 || lakeDepth(x,z)<.2)continue;
@@ -302,17 +310,145 @@ function mapLettering(ctx,x,z,label,size,rotation,color) {
   ctx.restore();
 }
 
+// Brooks too small to bar a march: the meltwater of the northern lakes and the hill streams of the south.
+const BROOKS=[
+  [[13,-103],[17,-110],[21,-116],[25,-121],[27,-127]], [[-68,-90],[-64,-84],[-58,-80],[-52,-72],[-49,-64]],
+  [[-30,-98],[-24,-104],[-27,-112],[-31,-120],[-31,-128]], [[46,-98],[52,-92],[60,-90],[68,-84],[76,-80]],
+  [[26,56],[30,62],[27,70],[24,78],[22,88]], [[-70,-30],[-76,-24],[-82,-20],[-88,-17]]
+];
+function brooks(ctx) {
+  ctx.lineCap='round';ctx.lineJoin='round';
+  for(const course of BROOKS) {
+    ctx.beginPath();
+    course.forEach(([x,z],i)=>{
+      if(!i)return ctx.moveTo(x,z);
+      const [px,pz]=course[i-1];ctx.quadraticCurveTo(px+(x-px)*.5+(z-pz)*.18,pz+(z-pz)*.5-(x-px)*.18,x,z);
+    });
+    for(const [w,c] of [[.46,'rgba(120,134,96,.5)'],[.3,'#9bbab0'],[.1,'rgba(237,231,186,.7)']]){ctx.lineWidth=w;ctx.strokeStyle=c;ctx.stroke();}
+  }
+}
+
+// Short hachures give the downs their roll; drift lines and floes mark the snow country and its sea.
+function downsAndSnow(ctx,rand) {
+  ctx.lineCap='round';
+  for(const [cx,cz,rx,rz] of hills) for(let i=0;i<rx*rz*1.5;i++) {
+    const x=cx+(rand()*2-1)*rx,z=cz+(rand()*2-1)*rz,rise=hillAt(x,z);
+    if(rise<.08||coastDepth(x,z)<1.2||lakeDepth(x,z)<1||forestAt(x,z)>.3)continue;
+    const w=.5+rand()*.9;
+    ctx.beginPath();ctx.moveTo(x-w,z+.12);ctx.quadraticCurveTo(x,z-.34-rise*.3,x+w,z+.12);
+    ctx.strokeStyle='rgba(104,99,62,.46)';ctx.lineWidth=.07;ctx.stroke();
+    if(rand()<.45){ctx.beginPath();ctx.moveTo(x-w*.5,z+.3);ctx.quadraticCurveTo(x+w*.1,z+.08,x+w*.7,z+.32);ctx.strokeStyle='rgba(243,232,190,.6)';ctx.stroke();}
+  }
+  for(let i=0;i<2600;i++) {
+    const x=extent.west+rand()*width,z=extent.north+rand()*52,shore=coastDepth(x,z);
+    if(shore>1&&snowAt(x,z)>.35&&lakeDepth(x,z)>.6) {
+      const w=.4+rand()*1.1;
+      ctx.beginPath();ctx.moveTo(x-w,z);ctx.quadraticCurveTo(x-w*.2,z-.2,x+w,z+.05);
+      ctx.strokeStyle=rand()<.5?'rgba(150,164,160,.5)':'rgba(255,253,240,.8)';ctx.lineWidth=.075;ctx.stroke();
+    } else if(shore<-1.6&&shore>-15&&z<-104&&rand()<.5) {
+      // Pack ice: small angular floes with a shadowed edge.
+      const r=.25+rand()*.6,a=rand()*6.28;
+      ctx.beginPath();
+      for(let k=0;k<5;k++){const b=a+k*1.257,q=r*(.7+rand()*.45);k?ctx.lineTo(x+Math.cos(b)*q,z+Math.sin(b)*q*.7):ctx.moveTo(x+Math.cos(b)*q,z+Math.sin(b)*q*.7);}
+      ctx.closePath();ctx.fillStyle='rgba(244,244,232,.85)';ctx.fill();ctx.strokeStyle='rgba(78,116,116,.5)';ctx.lineWidth=.05;ctx.stroke();
+    }
+  }
+  // Salt pans: a grid of shallow evaporation ponds behind a low sea wall.
+  for(const [cx,cz,rx,rz] of flats) for(let u=-rx;u<rx;u+=1.25)for(let v=-rz;v<rz;v+=.95) {
+    const x=cx+u+(rand()-.5)*.1,z=cz+v;
+    if(!flatAt(x+.5,z+.4)||coastDepth(x,z)<.8||coastDepth(x+1.1,z+.8)<.8)continue;
+    ctx.fillStyle=['rgba(246,246,236,.9)','rgba(206,224,220,.9)','rgba(232,226,208,.9)'][Math.floor(rand()*3)];
+    ctx.fillRect(x,z,1.08,.8);ctx.strokeStyle='rgba(118,112,84,.6)';ctx.lineWidth=.05;ctx.strokeRect(x,z,1.08,.8);
+  }
+}
+
+// The works that feed each holding's trade, drawn beside it: pits, yards, rows, paddocks and racks.
+function industries(ctx,sites,rand) {
+  const clear=(x,z)=>coastDepth(x,z)>1.4&&lakeDepth(x,z)>1&&Math.abs(x-riverX(z))>2&&!(plateauAt(x,z)?.level>.05);
+  const ink='rgba(88,78,52,.75)';
+  const draw={
+    iron(x,z){
+      ctx.fillStyle='rgba(120,104,84,.55)';ctx.beginPath();ctx.ellipse(x,z+.3,1.1,.5,0,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#3d362c';ctx.beginPath();ctx.moveTo(x-.42,z+.3);ctx.lineTo(x-.42,z-.2);ctx.quadraticCurveTo(x,z-.72,x+.42,z-.2);ctx.lineTo(x+.42,z+.3);ctx.closePath();ctx.fill();
+      ctx.strokeStyle='#8c7a5a';ctx.lineWidth=.1;ctx.stroke();
+      ctx.strokeStyle=ink;ctx.lineWidth=.06;ctx.beginPath();ctx.moveTo(x,z+.3);ctx.lineTo(x+1.5,z+.9);ctx.moveTo(x+.2,z+.22);ctx.lineTo(x+1.7,z+.82);ctx.stroke();
+      for(let i=0;i<7;i++){ctx.fillStyle=i%2?'#7b5a48':'#5d5148';ctx.beginPath();ctx.arc(x-1+rand()*.9,z+.5+rand()*.5,.09+rand()*.09,0,Math.PI*2);ctx.fill();}
+    },
+    timber(x,z){
+      for(let i=0;i<5;i++){const a=x-1+rand()*2,b=z-.6+rand()*1.2;ctx.fillStyle='#c9b184';ctx.beginPath();ctx.arc(a,b,.16,0,Math.PI*2);ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=.05;ctx.stroke();ctx.beginPath();ctx.arc(a,b,.07,0,Math.PI*2);ctx.stroke();}
+      ctx.strokeStyle='#7a5f3c';ctx.lineWidth=.17;ctx.lineCap='round';
+      for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(x+.5,z+.75+i*.2);ctx.lineTo(x+2,z+.6+i*.2);ctx.stroke();}
+    },
+    stone(x,z){
+      const steps=[[1.5,.95,'#b9b3a0'],[1.1,.7,'#cfc8b2'],[.7,.44,'#e2dbc4']];
+      for(const [w,h,c] of steps){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x-w,z-h*.6);ctx.lineTo(x+w*.8,z-h);ctx.lineTo(x+w,z+h*.5);ctx.lineTo(x-w*.7,z+h);ctx.closePath();ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=.06;ctx.stroke();}
+      for(let i=0;i<4;i++){ctx.fillStyle='#d8d0b8';ctx.fillRect(x+1.3+rand()*.7,z+.3+rand()*.6,.28,.2);ctx.strokeRect(x+1.3,z+.3,0,0);}
+    },
+    horses(x,z){
+      ctx.strokeStyle='#7c6846';ctx.lineWidth=.07;ctx.setLineDash([.22,.12]);
+      ctx.beginPath();ctx.ellipse(x,z,1.7,1.05,.1,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='rgba(152,170,104,.4)';ctx.fill();
+      for(let i=0;i<4;i++){const a=x-1+rand()*2,b=z-.5+rand();ctx.fillStyle=['#6a4a32','#3f342c','#a3876a','#d9cfb8'][i];ctx.beginPath();ctx.ellipse(a,b,.2,.09,0,0,Math.PI*2);ctx.fill();ctx.fillRect(a+.14,b-.2,.07,.16);}
+    },
+    wine(x,z){
+      ctx.save();ctx.translate(x,z);ctx.rotate(-.3);
+      for(let row=0;row<5;row++){
+        ctx.strokeStyle='rgba(98,86,52,.7)';ctx.lineWidth=.05;ctx.beginPath();ctx.moveTo(-1.5,row*.34-.7);ctx.lineTo(1.5,row*.34-.7);ctx.stroke();
+        for(let k=-1.4;k<1.5;k+=.28){ctx.fillStyle=(row+Math.round(k*4))%3?'#6f8a4a':'#7a4d63';ctx.beginPath();ctx.arc(k,row*.34-.7,.1,0,Math.PI*2);ctx.fill();}
+      }
+      ctx.restore();
+    },
+    salt(x,z){
+      for(let i=0;i<3;i++)for(let j=0;j<2;j++){ctx.fillStyle=(i+j)%2?'rgba(248,248,240,.92)':'rgba(208,226,222,.92)';ctx.fillRect(x-1.2+i*.8,z-.5+j*.56,.72,.5);ctx.strokeStyle=ink;ctx.lineWidth=.05;ctx.strokeRect(x-1.2+i*.8,z-.5+j*.56,.72,.5);}
+      ctx.fillStyle='#fbfaf2';for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(x+1.5+i*.4,z+.5);ctx.lineTo(x+1.68+i*.4,z+.1);ctx.lineTo(x+1.86+i*.4,z+.5);ctx.closePath();ctx.fill();ctx.stroke();}
+    },
+    fish(x,z){
+      ctx.strokeStyle=ink;ctx.lineWidth=.07;
+      for(let i=0;i<3;i++){const a=x-.9+i*.9;ctx.beginPath();ctx.moveTo(a-.3,z+.4);ctx.lineTo(a,z-.35);ctx.lineTo(a+.3,z+.4);ctx.moveTo(a,z-.35);ctx.lineTo(a+.9,z-.35);ctx.stroke();
+        if(i<2)for(let k=0;k<3;k++){ctx.fillStyle='#b9c4bb';ctx.fillRect(a+.15+k*.24,z-.32,.09,.3);}}
+    },
+    furs(x,z){
+      for(let i=0;i<3;i++){const a=x-.9+i*.9;ctx.strokeStyle='#6d5a3c';ctx.lineWidth=.06;ctx.strokeRect(a-.3,z-.38,.6,.76);
+        ctx.fillStyle=['#8a6a4a','#d9d2c0','#5c4a3a'][i];ctx.beginPath();ctx.moveTo(a,z-.3);ctx.lineTo(a+.22,z-.1);ctx.lineTo(a+.14,z+.3);ctx.lineTo(a-.14,z+.3);ctx.lineTo(a-.22,z-.1);ctx.closePath();ctx.fill();}
+    },
+    herbs(x,z){
+      for(let i=0;i<4;i++)for(let j=0;j<2;j++){ctx.fillStyle=['#7f9a5c','#9aa86a','#8d7fa0','#b3a05c'][(i+j)%4];ctx.fillRect(x-1+i*.52,z-.4+j*.44,.44,.36);ctx.strokeStyle=ink;ctx.lineWidth=.045;ctx.strokeRect(x-1+i*.52,z-.4+j*.44,.44,.36);}
+    }
+  };
+  for(const s of sites) (OUTPUTS[s.id]||[]).forEach((good,index)=>{
+    // Try a few bearings around the settlement until the works sit on open ground.
+    for(let attempt=0;attempt<9;attempt++){
+      const bearing=rand()*Math.PI*2,d=(s.type==='capital'?7.5:5.4)+rand()*2.2+index*.6;
+      const x=s.x+Math.cos(bearing)*d,z=s.z+Math.sin(bearing)*d*.8;
+      if(!clear(x,z)||!clear(x+1.6,z+.8)||!clear(x-1.6,z-.8))continue;
+      ctx.save();ctx.lineCap='round';ctx.lineJoin='round';draw[good]?.(x,z);ctx.restore();
+      break;
+    }
+  });
+}
+
 export function makeLandTexture(THREE,sites,routes) {
   const canvas=makeCanvas(width*scale,depth*scale),ctx=canvas.getContext('2d');
   ctx.scale(scale,scale);ctx.translate(-extent.west,-extent.north);
   const rand=seeded(803901);
-  landscapeWash(ctx,rand);chartLines(ctx,rand);stipple(ctx,rand);seaSwell(ctx,rand);river(ctx,rand);paintWetlands(ctx,rand);fields(ctx,sites,rand);highlandFarms(ctx);breakers(ctx,rand);paintRoutes(ctx,routes);
+  landscapeWash(ctx,rand);chartLines(ctx,rand);stipple(ctx,rand);seaSwell(ctx,rand);river(ctx,rand);paintWetlands(ctx,rand);fields(ctx,sites,rand);highlandFarms(ctx);breakers(ctx,rand);
+  const extra=seeded(440217);brooks(ctx);downsAndSnow(ctx,extra);industries(ctx,sites,extra);paintRoutes(ctx,routes);
   for(const p of plateaus)mapLettering(ctx,p.x-1,p.z-p.rz*.26,p.name,1.21,p.turn,'rgba(83,73,53,.82)');
   mapLettering(ctx,-66,45,'西 风 海',1.62,-.12,'rgba(65,98,93,.7)');
   mapLettering(ctx,79,6,'翡翠湾',1.4,.11,'rgba(65,98,93,.68)');
   mapLettering(ctx,-29,-22,'灰脊群山',1.27,-.22,'rgba(82,78,54,.72)');
   mapLettering(ctx,-14,20,'艾尔河',1.10,1.05,'rgba(70,99,83,.77)');
   mapLettering(ctx,19,49,'南境丘陵',1.21,.09,'rgba(90,84,62,.66)');
+  mapLettering(ctx,-2,-151,'霜 海',1.7,0,'rgba(65,98,103,.72)');
+  mapLettering(ctx,-52,-109.5,'霜齿山脉',1.27,.2,'rgba(82,78,54,.72)');
+  mapLettering(ctx,45,-110.5,'鹰喙岭',1.1,-.28,'rgba(82,78,54,.68)');
+  mapLettering(ctx,-22,-96,'雪松林',1.1,.04,'rgba(74,92,66,.72)');
+  mapLettering(ctx,-52,-130,'北岬雪原',1.21,-.1,'rgba(96,104,100,.72)');
+  mapLettering(ctx,10,-101.5,'寒镜湖',1,-.2,'rgba(70,99,93,.77)');
+  mapLettering(ctx,-14,-102,'风鸣丘',1,-.05,'rgba(90,84,62,.62)');
+  mapLettering(ctx,-80,-40,'西牧原',1.1,.3,'rgba(90,84,62,.62)');
+  mapLettering(ctx,15,90.5,'白盐滩',1,.02,'rgba(96,92,74,.72)');
+  mapLettering(ctx,48,77,'橡子林',1,.06,'rgba(74,92,66,.68)');
   const texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;
   return texture;

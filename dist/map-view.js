@@ -1,3 +1,4 @@
+import { extent } from './terrain-geography.js';
 // Orthographic picking, keyboard directions and dragging all share this ground-plane basis.
 export function horizontalVector(right, down, yaw) {
   const sin = Math.sin(yaw), cos = Math.cos(yaw);
@@ -6,6 +7,7 @@ export function horizontalVector(right, down, yaw) {
 
 const degrees = Math.PI / 180;
 const clamp = (n,a,b) => Math.min(b,Math.max(a,n));
+const NORTH=extent.north,SOUTH=extent.south;
 
 export function createMapView(camera, renderer, canvas, {pick,tap,hover,onPan}) {
   const container=canvas.parentElement;
@@ -20,9 +22,9 @@ export function createMapView(camera, renderer, canvas, {pick,tap,hover,onPan}) 
     const xExtent=(aspect*absCos+absSin/Math.sin(pitch))/2;
     const zExtent=(aspect*absSin+absCos/Math.sin(pitch))/2;
     const normalSpan=aspect<.78?Math.min(132,73/aspect):clamp(164/aspect,79,93);
-    span=Math.min(normalSpan/zoom,148/xExtent,116/zExtent);
+    span=Math.min(normalSpan/zoom,148/xExtent,(SOUTH-NORTH-4)/2/zExtent);
     x=clamp(x,-149+xExtent*span,149-xExtent*span);
-    z=clamp(z,-117+zExtent*span,117-zExtent*span);
+    z=clamp(z,NORTH+1+zExtent*span,SOUTH-1-zExtent*span);
     camera.left=-span*aspect/2; camera.right=-camera.left;
     camera.top=span/2; camera.bottom=-camera.top;
     const radius=235*Math.cos(pitch);

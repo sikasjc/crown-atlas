@@ -6,7 +6,8 @@ const SPECS = {
   // Mounted or mixed speed, wagon speed, battle strength, marching morale per simulation second.
   驿道: [1, 1, 1, .04], 草原: [.98, .94, .99, -.024], 森林: [.76, .66, .82, -.23],
   山地: [.67, .57, .77, -.34], 峡谷: [.72, .62, .79, -.27], 地峡: [.85, .76, .88, -.12],
-  高原: [.82, .68, 1.07, -.21], 沼泽: [.48, .39, .63, -.55]
+  高原: [.82, .68, 1.07, -.21], 沼泽: [.48, .39, .63, -.55],
+  丘陵: [.88, .78, 1.04, -.11], 雪原: [.66, .52, .86, -.38], 盐滩: [.84, .7, .9, -.14]
 };
 const WEATHER = { 晴天: [1, 1, 0], 阴天: [.98, .99, 0], 细雨: [.9, .95, -.05],
   暴雨: [.76, .87, -.14], 雷电: [.69, .82, -.2] };
@@ -16,7 +17,7 @@ const cell = (x, z, width) => Math.floor(x / width) * 512 + Math.floor(z / width
 const cart = party => party?.job === 'trader' || party?.job === 'steward';
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-const within = p => Number.isFinite(p?.x) && Number.isFinite(p.z) && Math.abs(p.x) <= 98 && Math.abs(p.z) <= 68;
+const within = p => Number.isFinite(p?.x) && Number.isFinite(p.z) && Math.abs(p.x) <= 98 && p.z >= -146 && p.z <= 92;
 const coordinates = ({ x, z }) => ({ x, z });
 
 function addToBucket(buckets, key, value) {

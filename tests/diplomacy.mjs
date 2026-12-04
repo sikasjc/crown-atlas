@@ -71,8 +71,8 @@ assert.equal(clash.scene,'field');assert.ok(!clash.defense);
 assert.ok(intercepted.resolveBattle(clash.siteId,{token:clash.token,outcome:'victory',report:{enemy:{fallen:4},friendly:{fallen:0}}}).ok);
 assert.ok(!army(intercepted,'reedmoor'));assert.equal(intercepted.state.sites.reedmoor.faction,banner);
 
-// Dawn Abbey is the Church's only holding. Its standing army is an actual source of soldiers.
-const last=createGame();travel(last,'dawnabbey');
+// With the hill vineyard in other hands, Dawn Abbey is the Church's only holding. Its standing army is an actual source of soldiers.
+const last=createGame();last.state.sites.vinehill.faction=last.state.sites.goldfield.faction;travel(last,'dawnabbey');
 const abbeyguard=last.state.npcs.find(n=>n.id==='abbeyguard');const available=abbeyguard.strength;
 capture(last,'dawnabbey',8);until(last,()=>army(last,'dawnabbey'));
 const churchArmy=army(last,'dawnabbey');
@@ -96,5 +96,5 @@ const treaty=createGame();transferSettlement(treaty.state,site('westgate'),banne
 assert.ok(!claim(treaty,'westgate'));assert.equal(standing(treaty.state,'灰杉家族'),0);
 const unrecorded=JSON.parse(treaty.save());delete unrecorded.favor;unrecorded.relations[church]=true;
 const allied=createGame(unrecorded);assert.equal(standing(allied.state,church),40);
-assert.equal(createGame(allied.save()).state.npcs.length,9);
+assert.equal(createGame(allied.save()).state.npcs.length,11);
 console.log('好感上下限与结盟、失地扣减、真实调兵和路上截击、驻军守城胜负、驻守时迎战、教团失去唯一修院后的反攻以及往返存档均已通过。');

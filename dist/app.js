@@ -30,11 +30,12 @@ import { HAPPENINGS } from './happenings.js';
 import { loreCount, LORE_TOTAL } from './lore.js';
 import { RANKS } from './renown.js';
 import { seatStyle, realmLegend } from './houses.js';
+import { outputLine, outputsOf, makersOf, lordShare } from './produce.js';
 
 const $ = selector => document.querySelector(selector);
 const sites = Object.fromEntries(SITES.map(s=>[s.id,s]));
 const numbers = ['零','一','二','三','四','五'];
-const romanNames = {ravenhold:'RAVENHOLD',ashford:'ASHFORD',goldfield:'GOLDFIELD',westgate:'WESTGATE',saltport:'SALTPORT',frostwatch:'FROSTWATCH',reedmoor:'REEDMOOR',dawnabbey:'DAWN ABBEY',northhaven:'NORTH HAVEN',southbay:'SOUTH BAY'};
+const romanNames = {ravenhold:'RAVENHOLD',ashford:'ASHFORD',goldfield:'GOLDFIELD',westgate:'WESTGATE',saltport:'SALTPORT',frostwatch:'FROSTWATCH',reedmoor:'REEDMOOR',dawnabbey:'DAWN ABBEY',northhaven:'NORTH HAVEN',southbay:'SOUTH BAY',ironvale:'IRONVALE',cedarfall:'CEDARFALL',icebay:'ICE BAY',westmead:'WESTMEAD',vinehill:'VINE HILL',saltpans:'SALT PANS'};
 const resourceTypes = [['silver','银币','coin'],['food','粮草','wheat'],['troops','兵力','swords'],['renown','威望','star']];
 const sections = [['map','王国地图','map'],['military','战场军情','swords'],['quest','任务手记','book'],['realm','领地名册','castle'],['nobles','诸侯宫廷','crown'],['events','王国纪事','feather']];
 const chapters = {diplomacy:['DIPLOMACY','势力外交'],estate:['ESTATE SURVEY','领地发展'],heraldry:['HOUSE HERALDRY','势力纹章'],harbor:['EASTERN WATERS','东境航海'],fleet:['FLEET INTELLIGENCE','海上船讯'],military:['FIELD COMMAND','战场军情'],contact:['FIELD ENCOUNTER','野外遭遇'],court:['DYNASTIC COUNCIL','家族议事'],lord:['HOUSE VALEN','领主与部队'],quest:['CAMPAIGN JOURNAL','任务手记'],realm:['GAZETTEER','领地名册'],events:['ROYAL CHRONICLE','王国纪事'],settings:['CAMPAIGN SETTINGS','战役设置'],npc:['ON THE ROAD','行军队伍'],victory:['THE CORONATION','鸦境加冕']};
@@ -373,7 +374,7 @@ function renderSite(force=false){
   const services=siteTab==='人物'?peopleList(s,selected,local&&!atSea)+peerRows(s,selected,local&&!atSea):actions.filter(a=>a.group===siteTab).map(a=>buttonAction(a.id,a.label,a.disabled&&local?a.reason:a.detail,a.group==='主线',a.disabled)).join('');
   $('#site-panel').innerHTML='<div class="panel-top"><span class="eyebrow">'+icon('pin',14)+' 领地详情</span><button class="paper-close" data-close-site aria-label="关闭地点详情">'+icon('close',15)+'</button></div>'+
     siteMasthead(site,market,romanNames[selected],seat)+(seat?'<p class="seat-note">'+icon(seat.capital?'crown':'banner',13)+'<span>'+seat.note+'</span></p>':'')+(course?courseNote(s):'')+estateSummary(site,market)+
-    '<div class="site-facts"><span>'+site.product+'</span><span>驻军 '+market.garrison+'</span><span>'+(fortificationLevel(site,market)?'城防 '+fortificationLevel(site,market)+' 级':'无城墙')+'</span><span>好感 '+standing(s,market.faction)+'</span></div>'+
+    '<div class="site-facts"><span title="本地产出">'+icon('coin',11)+' '+outputLine(site)+'</span><span>驻军 '+market.garrison+'</span><span>'+(fortificationLevel(site,market)?'城防 '+fortificationLevel(site,market)+' 级':'无城墙')+'</span><span>好感 '+standing(s,market.faction)+'</span></div>'+
     (local?'<div class="site-arrival">'+icon(atSea?'port':'horse',15)+(atSea?' 船队已抵达泊位':' 你的队伍已抵达')+'</div>':atSea&&site.type!=='port'?'<p>请先到港口下船，再率队前往此地。</p>':buttonAction('travel',going?'正在前往'+site.name:(atSea?'驶向':'率队前往')+site.name,atSea?'沿沿岸航道前往泊位':'沿可通行的路线行军，到达后即可交互',true,going))+
     (site.type==='port'&&local?buttonAction(atSea?'dock':'harbor',atSea?'下船进港':'港务与船坞',atSea?'系好缆绳，进入港口市集':'登船出海、购买船只或修理船体',true):'')+
     '<div class="site-tabs">'+tabs+'</div>'+services;
@@ -475,7 +476,7 @@ function renderLedger(){
       break;
     }
     case 'estate':
-      body.innerHTML=estateReport(sites[estateId],s.sites[estateId],s.day,romanNames[estateId]);
+      body.innerHTML=estateReport(sites[estateId],s.sites[estateId],s.day,romanNames[estateId],outputsPanel(sites[estateId]));
       break;
     case 'heraldry':
       body.innerHTML=heraldryPage(s.houseColors);
@@ -487,7 +488,7 @@ function renderLedger(){
         '<h4>行军队伍</h4>'+s.npcs.map(n=>row('npc:'+n.id,n.name,n.task+(sites[n.target]?' · '+sites[n.target].name:''),'horse')).join('');
       break;
     case 'lord':
-      body.innerHTML='<div class="lord-profile">'+knight()+'<div><h3>埃德里克·瓦伦</h3><p>'+safe(p.faction||'无势力')+' · '+(s.won?'鸦境之王':p.faction?'领主':'自由骑手')+'</p></div></div><div class="roster">'+[['随从',p.troops],['威望',p.renown],['粮草',p.food],['织布',p.cloth]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+(course?'':famePanel())+'<h4>行军与补给</h4><p>'+ (s.sea.aboard?'领主正率船队航行于东境海':p.pursuit?'正在追截'+(s.npcs.find(n=>n.id===p.pursuit)?.name||'敌军'):p.destination?'正在前往'+sites[p.destination].name:p.waypoint?'正在向选定地点行军':p.at?'队伍驻扎在'+sites[p.at].name:'队伍驻扎在野外')+'。每日消耗 '+Math.max(1,Math.ceil(p.troops/10))+' 粮草，可在各地市集或村庄补给。正规新兵须于本方势力领地招募，自由骑手可在市镇雇用独立佣兵。</p>'+row('diplomacy','查看势力外交','查看诸侯好感、盟约与收复军动向','banner')+'<h4>领地与盟友</h4><p>'+ (s.estate?'金穗庄园谷仓已修缮，每日按收成收取田租。':'可在金穗庄园出资修缮谷仓，次日起按日收取田租。')+'<br>缔盟势力：'+(Object.keys(s.relations).filter(k=>s.relations[k]).map(safe).join('、')||'尚未缔结盟约')+'。</p>'+row('milarmy','查看部队编制','查看兵种路线、晋升老兵或招募新兵','swords')+row('court','召集家族议会',s.court.spouse?'现任配偶 · '+s.court.spouse:'议会职位、季节政令与家族婚约','shield')+row('nobles','诸侯宫廷','各势力统治者、继承人、议会与家族','crown')+row('peer:player','你的人物卡','能力、性格与家人','feather')+row('locate','在地图上定位队伍','','locate');
+      body.innerHTML='<div class="lord-profile">'+knight()+'<div><h3>埃德里克·瓦伦</h3><p>'+safe(p.faction||'无势力')+' · '+(s.won?'鸦境之王':p.faction?'领主':'自由骑手')+'</p></div></div><div class="roster">'+[['随从',p.troops],['威望',p.renown],['粮草',p.food],['织布',p.cloth]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+(course?'':famePanel()+cargoPanel())+'<h4>行军与补给</h4><p>'+ (s.sea.aboard?'领主正率船队航行于东境海':p.pursuit?'正在追截'+(s.npcs.find(n=>n.id===p.pursuit)?.name||'敌军'):p.destination?'正在前往'+sites[p.destination].name:p.waypoint?'正在向选定地点行军':p.at?'队伍驻扎在'+sites[p.at].name:'队伍驻扎在野外')+'。每日消耗 '+Math.max(1,Math.ceil(p.troops/10))+' 粮草，可在各地市集或村庄补给。正规新兵须于本方势力领地招募，自由骑手可在市镇雇用独立佣兵。</p>'+row('diplomacy','查看势力外交','查看诸侯好感、盟约与收复军动向','banner')+'<h4>领地与盟友</h4><p>'+ (s.estate?'金穗庄园谷仓已修缮，每日按收成收取田租。':'可在金穗庄园出资修缮谷仓，次日起按日收取田租。')+'<br>缔盟势力：'+(Object.keys(s.relations).filter(k=>s.relations[k]).map(safe).join('、')||'尚未缔结盟约')+'。</p>'+row('milarmy','查看部队编制','查看兵种路线、晋升老兵或招募新兵','swords')+row('court','召集家族议会',s.court.spouse?'现任配偶 · '+s.court.spouse:'议会职位、季节政令与家族婚约','shield')+row('nobles','诸侯宫廷','各势力统治者、继承人、议会与家族','crown')+row('peer:player','你的人物卡','能力、性格与家人','feather')+row('locate','在地图上定位队伍','','locate');
       break;
     case 'court': {
       const options=court.decisions(),spouse=spouseId(s),kinRealm=spouse&&peerOf(s,spouse).faction;
@@ -538,6 +539,19 @@ function chronicle(){
     html+='<div class="chronicle-line" data-kind="'+safe(log.kind||'world')+'"><i title="'+label+'">'+icon(image,14)+'</i><span>'+safe(log.text)+'</span></div>';
   }
   return html||'<p>纪事尚是空白。</p>';
+}
+// What a holding yields: its staple, and each specialty with the stock in its yard and where else it is made.
+function outputsPanel(site){
+  const o=outputsOf(site),stock=s.produce?.stock?.[site.id]||{};
+  const rows=o.goods.map(g=>'<div class="output-row"><i>'+icon(g.icon,15)+'</i><span><strong>'+g.name+'</strong><small>'+g.use+' · 产地：'+makersOf(g.key,SITES).join('、')+'</small></span><b>'+(stock[g.key]??0)+'<small>担在栈</small></b></div>').join('');
+  const share=lordShare(s,site);
+  return '<div class="trade-heading"><h4>领地产出</h4><span>'+outputLine(site)+'</span></div>'+(o.staple?'<p class="estate-note">本地'+(o.staple==='关税'?'靠过关的车马抽税':o.staple==='军械'?'的工匠为驻军修造军械':'出产'+o.staple)+(o.goods.length?'，另有特产：':'，没有可供驮运的特产。各地特产在这里都卖得上价。')+'</p>':'')+
+    (rows?'<div class="output-list">'+rows+'</div><p class="estate-note">特产只在产地的市集购入，运得离产地越远卖价越高；同一处连续出货会压低行情，过几日恢复。'+(share?'亲领此地的领主每七日可得特产岁入 '+share+' 银币。':'')+'</p>':'');
+}
+function cargoPanel(){
+  const c=game.produce.cargo();
+  return '<h4>驮队货物 · '+c.count+' / '+c.cap+' 担</h4>'+(c.rows.length?'<div class="output-list">'+c.rows.map(g=>'<div class="output-row"><i>'+icon(g.icon,15)+'</i><span><strong>'+g.name+'</strong><small>'+g.use+' · 产地：'+makersOf(g.good,SITES).join('、')+'</small></span><b>'+g.n+'<small>担</small></b></div>').join('')+'</div>':
+    '<p class="story-meta">驮队还空着。各地特产只在产地的市集购入，运到远处的市集出售；每名随从可多带 1 担。</p>');
 }
 function famePanel(){
   const f=game.fame();

@@ -1,21 +1,39 @@
 // Map-space distances are shared by the illustration, the travel simulation and picking.
 import {riverX,riverWidth,inRiver} from './river.js';
 export {riverX,riverWidth} from './river.js';
-export const extent = { west: -150, east: 150, north: -118, south: 118 };
+// The chart was extended northward to the Frost Sea: the old northern edge lay at z = -118.
+export const extent = { west: -150, east: 150, north: -158, south: 118 };
 
 export const ridges = [
   // center x/z, orientation, length, breadth, and prominence
   [-46, -32, -.46, 28, 7, 1.0], [-18, -44, -.24, 19, 7.6, 1.1],
   [37, -43, .48, 20, 7, .93], [0, -68, .14, 46, 9, 1.0],
   [-52, 24, .7, 15, 6, .79], [41, 44, .34, 13, 5.8, .77],
-  [75, -63, -.42, 18, 5, .85], [-76, -3, 1.05, 11, 4.5, .55]
+  [75, -63, -.42, 18, 5, .85], [-76, -3, 1.05, 11, 4.5, .55],
+  // The Frostfang range and the lesser northern heights beyond the old chart.
+  [-52, -103, .2, 22, 7, 1.05], [44, -104, -.28, 19, 6.5, .95], [-4, -127, .06, 11, 4, .68]
 ];
 
 export const woods = [
   [-43, -8, 14, 9], [-20, 4, 8, 8], [-23, 28, 11, 9], [13, 15, 13, 9],
   [23, -22, 11, 9], [46, -5, 9, 9], [49, 31, 12, 8], [-4, -30, 9, 6],
-  [-59, -48, 14, 8], [-49, 53, 22, 13], [12, 62, 14, 11], [64, -38, 12, 9]
+  [-59, -48, 14, 8], [-49, 53, 22, 13], [12, 62, 14, 11], [64, -38, 12, 9],
+  // Northern taiga, and the oak belt of the far south.
+  [-22, -90, 17, 9], [18, -86, 13, 8], [62, -88, 11, 9], [-68, -74, 10, 8], [48, 72, 11, 6]
 ];
+
+// Rolling downs: slower than open grass, but a company holds a slope well.
+export const hills = [
+  [20, 52, 15, 8], [-14, -108, 16, 7], [58, -70, 10, 7], [-62, -52, 9, 6], [30, 74, 13, 6]
+];
+// Tidal flats where the sea is boiled down for salt.
+export const flats = [[14, 86, 7.5, 3.6]];
+export const lakes = [
+  { name:'镜湖', x:52.5, z:4.5, rx:6.8, rz:3.1, turn:.43 },
+  { name:'寒镜湖', x:10, z:-106, rx:7.4, rz:3.5, turn:-.2 },
+  { name:'鹿饮潭', x:-70, z:-92, rx:3.6, rz:2.3, turn:.5 }
+].map(l => ({...l, cos:Math.cos(l.turn), sin:Math.sin(l.turn)}));
+export const SNOWLINE = -112;
 
 // The pass points along the local x axis. Roads, off-road travel and the cartographer
 // sample this same surface, including both rock ledges and the opening between them.
@@ -74,7 +92,10 @@ export function coastDepth(x,z) {
   const south = 87 - 24*Math.exp(-((x+22)**2)/360) + 4*Math.sin(x*.13) + coastRipple(x)*.7;
   // Two tidal arms leave a narrow, walkable strip between the marsh and the western headland.
   const inlet = Math.max(49-z, Math.abs(x+19+3*Math.sin((z-50)*.16))-3.3-.13*Math.max(0,z-53));
-  let shore=Math.min(x-west, east-x, south-z, inlet);
+  // The northern cape: two fjords bite into a shore that falls back toward both corners.
+  const north = z + 141 - .0042*x*x + 3.5*Math.sin(x*.085) + coastRipple(x*1.07)*.8
+    - 13*Math.exp(-((x-27)**2)/26) - 9*Math.exp(-((x+31)**2)/20);
+  let shore=Math.min(x-west, east-x, south-z, inlet, north);
   // Keep near-shore soundings around the islands continuous out into deep water.
   for(const island of islands) {
     if(Math.abs(x-island.x)<island.rx+22 && Math.abs(z-island.z)<island.rz+22)
@@ -89,10 +110,24 @@ export function isNavigableSea(x,z) {
 }
 
 export function lakeDepth(x,z) {
-  const dx = x-52.5, dz = z-4.5;
-  const a = dx*.91+dz*.42, b = -dx*.42+dz*.91;
-  return (Math.sqrt((a/6.8)**2+(b/3.1)**2) - 1)*3 + .50*Math.sin(x*.85+z*.57)+.23*Math.cos(z*1.55);
+  let depth = 99;
+  for (const l of lakes) {
+    const dx = x-l.x, dz = z-l.z;
+    if (Math.abs(dx)>l.rx*2.6 || Math.abs(dz)>l.rx*2.6) continue;
+    const a = dx*l.cos+dz*l.sin, b = -dx*l.sin+dz*l.cos;
+    depth = Math.min(depth, (Math.sqrt((a/l.rx)**2+(b/l.rz)**2) - 1)*3 + .50*Math.sin(x*.85+z*.57)+.23*Math.cos(z*1.55));
+  }
+  return depth;
 }
+const inside = (list,x,z,grow=1) => list.some(([cx,cz,rx,rz]) => ((x-cx)/(rx*grow))**2+((z-cz)/(rz*grow))**2 < 1);
+export function hillAt(x,z) {
+  let rise = 0;
+  for (const [cx,cz,rx,rz] of hills) rise = Math.max(rise, 1-((x-cx)/rx)**2-((z-cz)/rz)**2);
+  return rise;
+}
+export const flatAt = (x,z) => inside(flats,x,z);
+// Snow lies all year on the cape north of the Frostfangs.
+export const snowAt = (x,z) => Math.max(0,Math.min(1,(SNOWLINE + 4*Math.sin(x*.11) - z)/9));
 
 export function ridgeAt(x,z) {
   let strongest = 0;
@@ -121,7 +156,10 @@ export function biomeAt(x,z) {
   if (p && p.level>.84) return '高原';
   if (ridge>.14 || p && p.level>.14) return '山地';
   if (forestAt(x,z) > .25) return '森林';
-  if (((x+26)/9)**2 + ((z-49)/8)**2 < 1 || ((x-54)/6)**2+((z-12)/5)**2<1) return '沼泽';
+  if (((x+26)/9)**2 + ((z-49)/8)**2 < 1 || ((x-54)/6)**2+((z-12)/5)**2<1 || ((x-22)/7)**2+((z+113)/4)**2<1) return '沼泽';
+  if (flatAt(x,z)) return '盐滩';
+  if (snowAt(x,z) > .5) return '雪原';
+  if (hillAt(x,z) > .12) return '丘陵';
   if (z > 50 && z < 62 && x > -36 && x < -16) return '地峡';
   if (z > -49 && z < -27 && Math.abs(x-riverX(z)) < 3.9) return '峡谷';
   return '草原';
@@ -131,7 +169,7 @@ export function heightAt(x,z) {
   const land = Math.max(0, Math.min(1, coastDepth(x,z)/3, lakeDepth(x,z)/1.7));
   const bank = z > -58 ? Math.max(0,Math.min(1,(Math.abs(x-riverX(z))-.35*riverWidth(z))/2.1)) : 1;
   const rim = canyonRim(x,z);
-  return land * (.13 + bank*(.28 + .10*Math.sin(x*.15+z*.12) + .12*Math.cos(z*.22) + 1.55*ridgeAt(x,z)) + rim*2.15 + (plateauAt(x,z)?.elevation || 0));
+  return land * (.13 + bank*(.28 + .10*Math.sin(x*.15+z*.12) + .12*Math.cos(z*.22) + 1.55*ridgeAt(x,z) + .62*hillAt(x,z)) + rim*2.15 + (plateauAt(x,z)?.elevation || 0));
 }
 
 export function canyonRim(x,z) {

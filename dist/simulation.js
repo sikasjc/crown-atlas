@@ -18,6 +18,7 @@ import { restoreHappenings, dawnHappening, happeningView, happeningAct } from '.
 import { restoreOutposts, dawnOutposts, outpostView, outpostAct } from './outposts.js';
 import { restoreTalk } from './talk.js';
 import { restoreHouses, housesDay, backFeud } from './houses.js';
+import { restoreProduce, produceDay, goodsMarket, buyGood, sellGood, cargoView, GOODS } from './produce.js';
 import { buyPrice, sellPrice, clothBar, tradeNote, musterBar, volunteers, renownNeed, restoreFame, witnessFame, fameView, audienceBar } from './renown.js';
 
 // Every save records the release that wrote it. A campaign from any other release is refused, not migrated.
@@ -46,7 +47,14 @@ export const SITES = [
   { id: 'frostwatch', name: '霜峭堡', type: 'fort', x: 21, z: -44, faction: NORTH, product: '守备', description: '筑于北境峭壁之上的石堡，俯瞰通往王城的北道。先王失落的王冠，至今仍秘藏于堡中印玺室。' },
   { id: 'reedmoor', name: '芦泽村', type: 'village', x: -8, z: 45, faction: LEAGUE, product: '谷物', description: '毗邻艾尔河畔芦苇荡的水磨村落，盛产谷物与河鲜。往来旅人常在此歇脚，顺道捎带寄往邻镇的驿信。' },
   { id: 'dawnabbey', name: '晨钟修院', type: 'abbey', x: 61, z: 43, faction: CHURCH, product: '织布', description: '南境山麓的修院。修士们织造细布、抄录往来名册并照料旅人，赠礼与护助可赢得教团敬重。' },
-  ...PORTS.slice(1)
+  ...PORTS.slice(1),
+  // The lands opened by the northern survey, and the new holdings on the western and southern marches.
+  { id: 'ironvale', name: '铁炉镇', type: 'village', x: -42, z: -90, faction: NORTH, product: '守备', description: '霜齿山脉南麓的矿镇。山腹里的赤铁矿由铁桦家的工头看管，炉火昼夜不熄，北境的枪头与马掌大半出自这里。' },
+  { id: 'cedarfall', name: '雪松集', type: 'village', x: 2, z: -88, faction: NORTH, product: '守备', description: '两片针叶林之间的伐木集镇。雪松顺着冰封的溪谷拖下山，在这里锯成梁木，再由车队运往霜峭堡与各处船坞。' },
+  { id: 'icebay', name: '冰湾站', type: 'village', x: 34, z: -120, faction: LEAGUE, product: '守备', description: '商盟设在北岬峡湾里的皮货站。猎户与渔人每逢开冻便带着貂皮和腌鱼下山，换走南方的盐、布与铁器。' },
+  { id: 'westmead', name: '西牧庄园', type: 'manor', x: -74, z: -26, faction: CROWN, product: '谷物', description: '西风海岸的草场庄园。海风吹不倒的矮草养出了鸦境最耐跑的马，王室骑兵的坐骑历来在这里挑选。' },
+  { id: 'vinehill', name: '圣藤酒庄', type: 'manor', x: 42, z: 64, faction: CHURCH, product: '谷物', description: '南境丘陵向阳坡上的修会酒庄。修士们照看的老藤已有百年，每年头一桶新酒照例送往晨钟修院的圣坛。' },
+  { id: 'saltpans', name: '白盐村', type: 'village', x: 12, z: 80, faction: LEAGUE, product: '守备', description: '南岸滩涂上的煮盐村。退潮后的盐池白得晃眼，商盟的盐车从这里出发，腌肉、制革和过冬都离不开它。' }
 ];
 
 export const ROADS = [
@@ -54,7 +62,9 @@ export const ROADS = [
   ['ravenhold', 'saltport'], ['ravenhold', 'frostwatch'], ['ravenhold', 'reedmoor'],
   ['ashford', 'westgate'], ['ashford', 'reedmoor'], ['westgate', 'frostwatch'],
   ['saltport', 'frostwatch'], ['saltport', 'goldfield'], ['goldfield', 'dawnabbey'],
-  ['goldfield', 'reedmoor'], ['frostwatch','northhaven'], ['dawnabbey','southbay']
+  ['goldfield', 'reedmoor'], ['frostwatch','northhaven'], ['dawnabbey','southbay'],
+  ['westgate','westmead'], ['westgate','ironvale'], ['ironvale','cedarfall'], ['frostwatch','cedarfall'], ['cedarfall','icebay'],
+  ['northhaven','icebay'], ['goldfield','vinehill'], ['dawnabbey','vinehill'], ['vinehill','saltpans'], ['reedmoor','saltpans']
 ];
 
 const byId = Object.fromEntries(SITES.map(site => [site.id, site]));
@@ -127,7 +137,9 @@ function newGame() {
     ['bram', '庄园收粮队', 'caravan', 'steward', CROWN, 'reedmoor', 'goldfield'],
     ['redlance', '赤枪游骑', 'patrol', 'raider', '赤枪佣兵团', 'westgate', 'goldfield'],
     ['tideguard', '商盟护路军', 'patrol', 'marshal', LEAGUE, 'saltport', 'reedmoor'],
-    ['abbeyguard', '晨钟守望军', 'patrol', 'marshal', CHURCH, 'dawnabbey', 'southbay']
+    ['abbeyguard', '晨钟守望军', 'patrol', 'marshal', CHURCH, 'dawnabbey', 'southbay'],
+    ['sten', '斯滕的矿车队', 'caravan', 'trader', NORTH, 'ironvale', 'cedarfall'],
+    ['pia', '皮娅的盐车队', 'caravan', 'trader', LEAGUE, 'saltpans', 'vinehill']
   ];
   const npcs = roster.map(([id, name, kind, job, faction, home, target], i) => {
     const start = job === 'raider' ? {x:10,z:7} : roadPoint(byId[home], byId[target], .22 + (i % 3) * .16);
@@ -204,6 +216,7 @@ function dailyTurn(s) {
   }
   nobilityDay(s, record);
   housesDay(s, record);
+  produceDay(s, record, SITES);
   dawnHappening(s, record);
   dawnOutposts(s, record, byId);
 }
@@ -447,6 +460,20 @@ function options(s, siteId) {
         return '售出 ' + units + ' ' + name + '，收得 ' + sell + ' 银币。';
       });
   }
+  // Local specialties are bought where they are made; whatever the pack train carries can be sold anywhere.
+  if (!s.tutorial) {
+    const goods = goodsMarket(s, site, SITES), note = tradeNote(s) && ' · ' + tradeNote(s);
+    for (const o of goods.offers) add('buy-good-' + o.good, '市集', '购入' + o.name, o.units + ' 担 · ' + o.price + ' 银币 · 货栈存 ' + o.have + ' 担 · ' + GOODS[o.good].use + note, o.reason, () => {
+      const done = buyGood(s, site, o.good, SITES);
+      recordTrade(market, done.units);
+      return done.message;
+    });
+    for (const o of goods.bids) add('sell-good-' + o.good, '市集', '出售' + o.name, o.units + ' 担 · 收入 ' + o.price + ' 银币 · ' + o.note + '（驮队尚有 ' + o.held + ' 担）' + note, '', () => {
+      const done = sellGood(s, site, o.good, SITES);
+      recordTrade(market, done.units);
+      return done.message;
+    });
+  }
   const house = market.faction;
   const allies = house === p.faction || s.relations[house];
   if (!p.faction) {
@@ -553,7 +580,7 @@ function meetParty(s, npc) {
 
 const positiveInt = value => Number.isSafeInteger(value) && value >= 0;
 const pointIsValid = point => point && Number.isFinite(point.x) && Number.isFinite(point.z)
-  && Math.abs(point.x) <= 101 && Math.abs(point.z) <= 71;
+  && Math.abs(point.x) <= 101 && point.z >= -149 && point.z <= 95;
 const siteExists = id => typeof id === 'string' && Object.hasOwn(byId, id);
 const routeIsValid = route => Array.isArray(route) && route.length <= 800 && route.every(pointIsValid);
 const moraleIsValid = value => Number.isFinite(value) && value >= 0 && value <= 100;
@@ -573,6 +600,8 @@ function restore(saved) {
     if (typeof s?.version === 'string' || typeof s?.version === 'number') throw versionMismatch(s.version);
     invalid();
   }
+  // Holdings added to the chart after a save was written start from their founding state.
+  if (s.sites && typeof s.sites === 'object') for (const site of SITES.slice(10)) s.sites[site.id] ??= baseline.sites[site.id];
   if (s.sea === undefined && s.sites) {
     for (const port of PORTS.slice(1)) s.sites[port.id] ??= baseline.sites[port.id];
   }
@@ -602,6 +631,8 @@ function restore(saved) {
       && validDevelopment(m,s.day);
   })) invalid();
   if(s.favor!==undefined && (!s.favor || typeof s.favor!=='object' || Array.isArray(s.favor) || !Object.entries(s.favor).every(([house,n])=>FACTIONS.includes(house)&&Number.isInteger(n)&&Math.abs(n)<=100)))invalid();
+  // Wagon trains raised after a save was written join the roads from their home yards.
+  if (Array.isArray(s.npcs)) baseline.npcs.forEach((known,index) => { if (!s.npcs.some(n => n?.id === known.id)) s.npcs.splice(index,0,known); });
   if (s.npcs.length < baseline.npcs.length || s.npcs.length>baseline.npcs.length+SITES.length || new Set(s.npcs.map(n=>n?.id)).size!==s.npcs.length || !s.npcs.every((npc, index) => {
     const known = baseline.npcs[index];
     if(!pointIsValid(npc)||!siteExists(npc.target))return false;
@@ -630,7 +661,7 @@ export function createGame(saved) {
   restoreStories(state,FACTIONS);
   expireStories(state,record);
   restoreVoyage(state);
-  restoreLore(state);restoreChains(state);restoreLandmarks(state);restoreHappenings(state);restoreOutposts(state,FACTIONS);restoreTalk(state);restoreFame(state);restoreHouses(state);
+  restoreLore(state);restoreChains(state);restoreLandmarks(state);restoreHappenings(state);restoreOutposts(state,FACTIONS);restoreTalk(state);restoreFame(state);restoreHouses(state);restoreProduce(state);
   const p = state.player;
   restoreSiegeTrain(p);
   if(p.troopBands!==undefined&&!validTroopBands(p.troopBands,p.roster,p.troops))throw new Error('兵种名册数据无效。');
@@ -987,6 +1018,7 @@ export function createGame(saved) {
     quest: () => currentQuest(state),
     fame: () => fameView(state),
     // Landmarks, road happenings and outposts are settled where the lord stands; each writes its own line in the chronicle.
+    produce:{cargo:()=>cargoView(state)},
     houses:{back:(faction,side)=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:backFeud(state,faction,side,record)},
     landmarks:{view:id=>landmarkView(state,id),act:(id,key)=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:landmarkAct(state,id,key,record)},
     happenings:{view:()=>happeningView(state),act:key=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:happeningAct(state,key,record)},
