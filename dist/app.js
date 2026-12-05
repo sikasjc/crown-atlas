@@ -356,7 +356,6 @@ function showViewControls(shown){
   $('[data-map="orbit"]').setAttribute('aria-expanded',String(shown));
 }
 function walkTo(x,z){
-  if(!s.sea.aboard&&(Math.abs(x)>98||Math.abs(z)>68)){notify('此处位于领地边界之外。');return;}
   requestedHarbor=null;closeSite();atlas?.setFollow(false);
   if(!s.speed)s.speed=pauseSpeed;
   const result=game.travelTo(x,z);

@@ -19,7 +19,8 @@ const cell = (x, z, width) => Math.floor(x / width) * 512 + Math.floor(z / width
 const cart = party => party?.job === 'trader' || party?.job === 'steward';
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-const within = p => Number.isFinite(p?.x) && Number.isFinite(p.z) && p.x >= -264 && p.x <= 98 && p.z >= -146 && p.z <= 226;
+const BOUNDS = { west: -264, east: 98, north: -146, south: 226 };
+const within = p => Number.isFinite(p?.x) && Number.isFinite(p.z) && p.x >= BOUNDS.west && p.x <= BOUNDS.east && p.z >= BOUNDS.north && p.z <= BOUNDS.south;
 const coordinates = ({ x, z }) => ({ x, z });
 
 function addToBucket(buckets, key, value) {
@@ -117,7 +118,7 @@ export function createNavigation(sites, roads) {
 
   function costs(a, b) {
     if(!within(a)||!within(b)||!riverPassage(a,b,bridgeCovers))return null;
-    const length = distance(a, b), steps = Math.max(1, Math.ceil(length / .35));
+    const length = distance(a, b), steps = Math.max(1, Math.ceil(length / .2));
     let foot = 0, wagon = 0;
     for (let i = 0; i <= steps; i++) {
       const x = i===steps?b.x:a.x+(b.x-a.x)*i/steps, z = i===steps?b.z:a.z+(b.z-a.z)*i/steps;
@@ -147,7 +148,8 @@ export function createNavigation(sites, roads) {
     if (built) return;
     built = true;
     const grid = new Map();
-    for (let ix = -28; ix <= 28; ix++) for (let iz = -19; iz <= 19; iz++) {
+    // The open-ground field spans the whole walkable continent, not only the old heartland.
+    for (let ix = Math.ceil(BOUNDS.west / spacing); ix <= Math.floor(BOUNDS.east / spacing); ix++) for (let iz = Math.ceil(BOUNDS.north / spacing); iz <= Math.floor(BOUNDS.south / spacing); iz++) {
       const point = { x: ix * spacing, z: iz * spacing };
       if (!terrainAt(point)) continue;
       const id = add(point);

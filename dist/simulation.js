@@ -159,6 +159,13 @@ function casualties(deployed, report, fallback = 0) {
   return lost;
 }
 
+// The realm whose country a point lies in: the holder of the nearest settlement, if one is near enough to claim it.
+export function territoryOf(s, position) {
+  let best = null, gap = 34;
+  for (const site of SITES) { const d = dist(site, position); if (d < gap) { gap = d; best = site; } }
+  return best ? s.sites[best.id]?.faction ?? null : null;
+}
+
 function localSite(position) {
   return SITES.find(site => dist(site, position) <= (site.type === 'capital' ? 9 : 6.6))?.id ?? null;
 }
@@ -835,8 +842,11 @@ export function createGame(saved) {
     }
     if (npc.strength < 6 && npc.job === 'raider' && npc.readyAt <= now(state)) npc.strength = 12;
     // Raiders patrol the open country and pursue an exposed party, then resume their own itinerary.
-    const chase = npc.job === 'raider' && !state.sea.aboard && !p.at && !localSite(npc) && dist(npc,p) < 16 - scoutCover(state) &&
-      npc.readyAt <= now(state) && state.encounterCooldown <= now(state) && p.troops >= 3;
+    // A hostile realm's army rides out after a lord crossing its own country, but is leashed to the lands it guards.
+    const exposed = !state.sea.aboard && !p.at && !localSite(npc) && npc.readyAt <= now(state) && state.encounterCooldown <= now(state) && p.troops >= 3;
+    const chase = exposed && (npc.job === 'raider' ? dist(npc,p) < 16 - scoutCover(state) :
+      npc.job === 'marshal' && npc.hostile && !state.tutorial && dist(npc,p) < 13 - scoutCover(state) &&
+      territoryOf(state,p) === npc.faction && dist(npc,byId[npc.home]) < 70);
     if (chase) {
       if (offer(npc,p.pursuit === npc.id ? 'intercept' : 'ambush')) return;
       if (!npc.chasing || now(state) >= npc.repathAt) {
@@ -845,7 +855,7 @@ export function createGame(saved) {
       }
       npc.chasing = true; npc.task = '追击暴露的队伍';
     } else if (npc.chasing) {
-      npc.chasing = false; npc.task = '巡掠荒野'; npc.route = planVisit(npc);
+      npc.chasing = false; npc.task = npc.job === 'raider' ? '巡掠荒野' : '返回驻地'; if (npc.job !== 'raider') npc.target = npc.home; npc.route = planVisit(npc);
     }
     moveAlongRoute(navigation,npc,dt,state.weather);
     if (!npc.route.length && !npc.chasing) fulfillVisit(state,npc);
