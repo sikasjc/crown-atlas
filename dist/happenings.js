@@ -1,6 +1,7 @@
 // 路途见闻 —— small decisions that find the lord on the march: a figure at the edge of the firelight,
 // a letter from a liege, a cart stuck in the mud. One arrives every few days and waits two days for an answer.
 import {lacking,effectText,applyEffects} from './effects.js';
+import {COURT_HAPPENINGS} from './happenings-court.js';
 
 const CROWN='瓦伦家族',NORTH='灰杉家族',LEAGUE='潮汐商盟',CHURCH='晨钟教团',FREE='鸦旗领';
 const wet=s=>['细雨','暴雨','雷电'].includes(s.weather);
@@ -97,6 +98,8 @@ export const HAPPENINGS={
       C('north','请北境的信使带话：我的马不慢','北境人笑了一声，翻身上马。鸦冠城的信使走之前，把你的营地仔细看了一遍。',{favor:{[NORTH]:5,[CROWN]:-2}}),
       C('both','两封都收下，两位都留饭，谁也不答复','两个信使吃的是同一锅粥。临走时他们得出了同一个结论：这个人不好招揽，所以值得招揽。',{renown:2},{food:2})]}
 };
+// Events of court and family, war, harbour and holdings share the same pool.
+Object.assign(HAPPENINGS,COURT_HAPPENINGS);
 const ids=Object.keys(HAPPENINGS);
 function hash(n){let h=2166136261^n;h=Math.imul(h^(h>>>13),16777619);h=Math.imul(h^(h>>>11),2246822519);return (h^(h>>>15))>>>0;}
 
@@ -119,7 +122,10 @@ export function dawnHappening(s,record){
     h.seen[h.pending.id]=s.day;h.pending=null;h.next=s.day+3;
   }
   if(h.pending||s.day<h.next||s.sea?.aboard)return;
-  const open=ids.filter(id=>!h.seen[id]&&HAPPENINGS[id].when(s));
+  // A lord with an empty purse or larder is not offered events that only ask him to spend.
+  const poor=s.player.silver<15&&s.player.food<10;
+  const spendOnly=id=>HAPPENINGS[id].choices.filter(c=>typeof c.cost==='object'&&(c.cost.silver||c.cost.food)).length>=2;
+  const open=ids.filter(id=>!h.seen[id]&&HAPPENINGS[id].when(s)&&!(poor&&spendOnly(id)));
   if(!open.length){h.next=s.day+4;return;}
   h.pending={id:open[hash(s.day*31+Object.keys(h.seen).length)%open.length],day:s.day};h.last=null;
 }

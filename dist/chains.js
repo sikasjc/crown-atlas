@@ -83,7 +83,7 @@ export const CHAINS={
         choices:[
           {key:'warn',label:'把海图抄给三港的领航员，谁也别再上当。',end:'昭告三港',fx:{renown:3,favor:{[LEAGUE]:6,[NORTH]:4},lore:['falselight']},reply:'好。我今晚就抄，一港一份。往后雾天里我多敲一遍钟，钟声黑鳍学不去。'},
           {key:'sell',label:'把消息卖给奥拉夫伯爵，让他出钱清剿。',end:'待价而沽',fx:{silver:55,renown:-1,favor:{[NORTH]:2},lore:['falselight']},reply:'伯爵会付钱的，他一向肯为省钱的事花钱。只是在他凑齐船之前，那盏灯还要再亮几夜。'},
-          {key:'raze',label:'我有船。我亲自去把那座灯座拆了。',end:'亲手拆灯',need:s=>s.sea?.claimed?'':'需要先在潮汐港领取自己的船',fx:{renown:5,favor:{[LEAGUE]:4,[NORTH]:4},lore:['falselight']},reply:'拆下来的石头，带一块给我。我要把它砌进灯塔的台阶，让每个上塔的人都踩一脚。'}]}
+          {key:'raze',label:'我有船。我亲自去把那座灯座拆了。',end:'亲手拆灯',need:s=>s.sea?.ships?.length?'':'需要先在港口置办自己的船',fx:{renown:5,favor:{[LEAGUE]:4,[NORTH]:4},lore:['falselight']},reply:'拆下来的石头，带一块给我。我要把它砌进灯塔的台阶，让每个上塔的人都踩一脚。'}]}
     ],
     epilogue:{昭告三港:'昨晚又有孩子来报数。五次，一次不多。',待价而沽:'伯爵的船上个月才出港。那盏黄灯多亮的那几夜，我一夜没合眼。',亲手拆灯:'你带回来的那块石头砌在第三级台阶上。我每天上塔都踩它一脚。'}},
 

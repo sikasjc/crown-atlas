@@ -36,8 +36,9 @@ old.player.silver=409;old.contract={title:'公文',from:'ravenhold',target:'gold
 const restored=createGame(old);
 assert.equal(restored.state.player.silver,409);assert.deepEqual(restored.state.contract,old.contract);
 assert.ok(SITES.every(site=>restored.state.sites[site.id]));
-landTravel(restored,'saltport');succeeds(restored.sea.buyShip('carrack'));
+landTravel(restored,'saltport');succeeds(restored.sea.charter());succeeds(restored.sea.buyShip('carrack'));
 assert.deepEqual(restored.state.sea.ships.map(u=>u.kind),['cog','carrack']);
+assert.equal(restored.sea.charter().ok,false,'晨潮号只卖一次');
 // A save written before the western harbours keeps its four eastern flotillas and gains the new ones at their home waters.
 {
   const before=JSON.parse(createGame().save());
@@ -74,8 +75,14 @@ assert.deepEqual(Object.fromEntries(sea.fleets.map(f=>[f.id,fleetFaction(f)])),{
   heron:'瓦伦家族',fleece:'苍岭王国',amberjar:'琥珀王国',pearl:'琥珀王国',pinelog:'苍岭王国',
   ravenwing:'瓦伦家族',antler:'苍岭王国',straitguard:'琥珀王国',redsail:null
 });
-assert.equal(g.sea.embark().ok,false);
-landTravel(g,'saltport');succeeds(g.sea.embark());
+assert.equal(g.sea.embark().ok,false);assert.equal(sea.moored,null,'新局没有船队');
+landTravel(g,'saltport');assert.equal(g.sea.embark().ok,false,'没有船不能出海');
+p.silver+=120;succeeds(g.sea.charter());assert.equal(sea.moored,'saltport');assert.equal(sea.ships[0].name,'晨潮号');
+{ // A household larger than the hold cannot board.
+  const crowd=p.troops;p.troops=sea.ships.reduce((n,u)=>n+SHIP_TYPES[u.kind].crew,0)+1;
+  assert.match(g.sea.embark().message,/船位不足/);p.troops=crowd;
+}
+succeeds(g.sea.embark());
 assert.equal(sea.ships.length,1);assert.equal(g.fieldReadiness('redlance').canFight,false);
 assert.equal(g.travel('ravenhold').ok,false);assert.equal(g.travelTo(55,-19).ok,false);
 for (let i=0;i<14;i++) g.move(-1,0,.2);
@@ -92,7 +99,13 @@ const fair=g.sea.status().speed;s.weather='雷电';assert.ok(g.sea.status().spee
 passage(g,'northhaven');const balance=p.silver;succeeds(g.act('sell-cloth','northhaven'));
 assert.equal(p.cloth,cloth);assert.ok(p.silver>balance);
 landTravel(g,'frostwatch');assert.equal(sea.moored,'northhaven');assert.equal(g.sea.embark().ok,false);
-landTravel(g,'northhaven');succeeds(g.sea.embark());passage(g,'southbay');succeeds(g.sea.embark());
+landTravel(g,'saltport');assert.equal(g.sea.embark().ok,false);assert.equal(g.sea.buyShip('cog').ok,false,'新船只能在船队停泊的船坞编入');
+{ // A pilot brings the fleet round for a fee.
+  const fee=g.sea.summonCost('saltport'),purse=p.silver;assert.ok(fee>0);
+  succeeds(g.sea.summon());assert.equal(sea.moored,'saltport');assert.equal(p.silver,purse-fee);
+  succeeds(g.sea.embark());passage(g,'northhaven');
+}
+landTravel(g,'frostwatch');landTravel(g,'northhaven');succeeds(g.sea.embark());passage(g,'southbay');succeeds(g.sea.embark());
 const oldSpeed=s.speed;s.speed=0;const paused=g.save();g.move(1,0,1);g.tick(2);assert.equal(g.save(),paused);s.speed=oldSpeed;
 const merchant=sea.fleets.find(f=>f.role==='merchant');
 Object.assign(merchant,{x:p.x,z:p.z,route:[],cargo:5,ware:'stock'});const prevFood=p.food;
@@ -129,6 +142,10 @@ succeeds(g.sea.embark());const defeated=encounter();
 succeeds(g.sea.resolveBattle({token:defeated.token,outcome:'defeat',allies:defeated.allies.map(u=>({id:u.id,hp:0})),enemies:defeated.enemies}));
 assert.equal(sea.aboard,false);assert.equal(p.at,sea.moored);assert.equal(sea.ships.length,0);
 assert.equal(g.sea.embark().ok,false);succeeds(g.sea.buyShip('cog'));assert.equal(sea.ships.length,1);
+{ // A lord whose ships have all gone down may buy again at any harbour.
+  const z=createGame(),zs=z.state.sea;landTravel(z,'saltport');succeeds(z.sea.buyShip('cog'));zs.ships=[];
+  landTravel(z,'ravenhold');assert.ok(z.sea.yardAt()===null);
+}
 const world=createGame(),w=world.state;
 let bought=false,delivered=false;
 for (let i=0;i<2400 && !(bought && delivered && w.sea.clashes && w.sea.fleets.every(f=>f.trips>0));i++) {

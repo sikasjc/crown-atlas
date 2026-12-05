@@ -23,7 +23,7 @@ const game=createGame(),s=game.state,p=s.player;
 assert.deepEqual(s.voyage,{done:{},closed:null});
 assert.equal(VOYAGE_STEPS.length,5);
 const card=text(voyageChain(game));
-assert.match(card,/东境航海/);assert.match(card,/0 \/ 5/);assert.match(voyageChain(game),/class="current"><i><\/i><span><strong>领取晨潮号/);
+assert.match(card,/东境航海/);assert.match(card,/0 \/ 5/);assert.match(voyageChain(game),/class="current"><i><\/i><span><strong>置船出海/);
 assert.doesNotMatch(card,/undefined|NaN/);
 
 // A warship bought at the yard and the first sailing each complete their step once.
@@ -35,7 +35,7 @@ assert.equal(standing(s,'潮汐商盟'),league+4);
 assert.ok(p.silver<funds,'护航奖励不发银币，购船花费照常扣除');
 assert.equal(s.voyage.done.escort,s.day);
 const fame=p.renown;
-assert.match(ok(game.sea.embark()).message,/领取晨潮号/);
+assert.match(ok(game.sea.embark()).message,/置船出海/);
 assert.equal(p.renown,fame+2);
 ok(game.sea.dock());
 assert.doesNotMatch(ok(game.sea.embark()).message,/东境航海/,'同一步奖励只发一次');
@@ -91,6 +91,6 @@ assert.equal(createGame(JSON.stringify(undated)).state.voyage.done.claim,undefin
 
 // Practice lessons keep their own resources, so the chain stays still while a lesson runs.
 const lesson=newLesson('voyage'),practice=lesson.state;
-ok(lesson.act('buy-cloth','saltport'));ok(lesson.sea.embark());
+ok(lesson.act('buy-cloth','saltport'));ok(lesson.sea.charter());ok(lesson.sea.embark());
 assert.deepEqual(practice.voyage.done,{});
 console.log('东境航海任务链：五段航程、一次性奖励、缺失记录重置、存档恢复与教程隔离均通过。');

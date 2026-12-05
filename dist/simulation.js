@@ -24,6 +24,12 @@ import { restoreProduce, produceDay, goodsMarket, buyGood, sellGood, cargoView, 
 import { restoreGear } from './gear-data.js';
 import { gearDay, battleWear, battleLoot, fealtyGift, grantGear, leaderPower, heroStats, spared, gearView, shopView, kitView, partyKit, equip, unequip, buyGear, sellGear, mendGear, discardGear, giftGear, SHOPS } from './gear.js';
 import { gearBonus } from './gear-data.js';
+import { restoreRealm, roll as rollFate, combatBonus, siegeBonus, upkeepFactor, allianceNeed } from './realm-state.js';
+import { dynastyDay, refreshSuitors, fallInBattle, wound, blessed, setFocus, takePerk, takeLegacy, holdActivity, setEducation, marrySuitor, matchChild } from './dynasty.js';
+import { schemesDay, startScheme, abandonScheme, useHook, exposePlot } from './schemes.js';
+import { warsDay, atWar, warEvent, warBar, declareWar, makePeace } from './wars.js';
+import { restoreAmbitions, checkAmbitions, noteAmbition, ambitionView, claimAmbition } from './ambitions.js';
+import { demesneDay, build, grantFief, revokeFief } from './demesne.js';
 import { buyPrice, sellPrice, clothBar, tradeNote, musterBar, volunteers, renownNeed, restoreFame, witnessFame, fameView, audienceBar } from './renown.js';
 
 // Every save records the release that wrote it. A campaign from any other release is refused, not migrated.
@@ -112,7 +118,7 @@ const raiderTrail = [{x:24,z:10}, {x:17,z:23}, {x:5,z:15}, {x:-18,z:-20}, {x:-6,
 const now = s => (s.day - 1) * DAY_SECONDS + s.time;
 const borderRivals=(a,b)=>(a===CROWN&&b===NORTH)||(a===NORTH&&b===CROWN);
 const hostile = (s,npc) => !!npc && (npc.job==='raider' || (npc.job==='marshal' && npc.faction!==s.player.faction && !s.relations[npc.faction] &&
-  (npc.reclaim || standing(s,npc.faction)<=-30 || borderRivals(s.player.faction,npc.faction))));
+  (npc.reclaim || atWar(s,npc.faction) || standing(s,npc.faction)<=-30 || borderRivals(s.player.faction,npc.faction))));
 const planVisit = npc => navigation.plan(npc, npc.job === 'raider' ? raiderTrail[npc.trips % raiderTrail.length] : byId[npc.target], npc);
 
 const arms = ['infantry','spear','archer','knight'];
@@ -238,7 +244,7 @@ function dailyTurn(s) {
       market.guardRoster = fitEnemyRoster(market.guardRoster,ready);
     }
   }
-  const upkeep = Math.max(1, Math.ceil(s.player.troops / 10));
+  const upkeep = Math.max(1, Math.ceil(s.player.troops / 10 * upkeepFactor(s)));
   if (s.player.food < upkeep && s.player.troops > 6) {
     s.player.troops--;playerRoster(s);
     record(s, '军粮告罄，一名随从因缺粮离队。请尽快前往村庄、庄园或市集补给粮草。', 'army');
@@ -255,12 +261,17 @@ function dailyTurn(s) {
     record(s, seasonNote);
   }
   nobilityDay(s, record);
+  dynastyDay(s, record);
+  schemesDay(s, record);
+  warsDay(s, SITES, (site,owner)=>transferSettlement(s,byId[site],owner,Math.max(4,s.sites[site].garrison),false), record);
+  demesneDay(s, SITES, record);
   housesDay(s, record);
   titlesDay(s, record);
   produceDay(s, record, SITES);
   gearDay(s, record);
   dawnHappening(s, record);
   dawnOutposts(s, record, byId);
+  checkAmbitions(s, record);
 }
 
 const otherSite = (current, ids, score) => ids.filter(id => id !== current).sort((a, b) => score(b) - score(a))[0];
@@ -538,7 +549,8 @@ function options(s, siteId) {
     !allies?'须由本家或盟友治理':market.lastResettled===s.day?'今日已安置流民':!movers?'领地住户已满':
       p.silver<15||p.food<10?'需 15 银币与 10 粮草':'',()=>{changeFavor(s,house,4);return resettle(s,site);});
   if (!allies) add('conquer','军务',fortificationLevel(site,market)?'围攻城池':'攻占领地','守军 '+market.garrison+' 人 · '+(fortificationLevel(site,market)?'破防须备冲车或云梯':'将在聚落外与守军交战')+'。得胜后归属'+(p.faction||'新建的'+FREE_BANNER)+'，原主好感 −45 并可能发兵收复。',
-    p.troops<6 && '至少需要 6 名随从（当前 '+p.troops+' 人）');
+    (p.troops<6 && '至少需要 6 名随从（当前 '+p.troops+' 人）') || (p.faction && !s.tutorial && !atWar(s,house) ? '须先向'+house+'宣战（领地页“宣战”或王朝页“战争”）' : ''));
+  if (!allies && p.faction && !s.tutorial && !atWar(s,house)) add('declare','军务','向'+house+'宣战','开战须有正当理由：宣称、收复或征服。战争期间'+house+'的部队与你为敌，攻城与野战计入战争分数。',warBar(s,house),()=>null);
   const recruitCost = 36, extra = Math.max(0, Math.min(volunteers(s), market.garrison - 6));
   add('recruit', '军务', '招募当地随从', '新募 6 名一阶乡勇 · 耗 ' + recruitCost + ' 银币（从本方驻军调拨）' + (extra ? ' · 慕名另有 ' + extra + ' 人自愿相随' : ''),
     recruitmentReason(s,siteId) || (p.silver < recruitCost ? '尚缺 '+(recruitCost-p.silver)+' 银币（需 '+recruitCost+' 银币）' : market.garrison < 6 ? '当地可供招募的驻军不足 6 人' : musterBar(s,6)), () => {
@@ -581,8 +593,8 @@ function options(s, siteId) {
         p.silver-=30;market.lastGift=s.day;changeFavor(s,house,18);
         return house+'收下礼物，当前好感升至 '+standing(s,house)+'。';
       });
-    if (!s.relations[house]) add('alliance','领地','与'+house+'缔结盟约','需 '+house+'好感达 30、威望 20 · 结盟后互不敌对，可安置流民并参与家族议政',
-      standing(s,house)<30?'当前好感 '+standing(s,house)+'，需达 30 才可结盟':renownNeed(s,20,'，诸侯才肯与你对等立约'),()=>{
+    if (!s.relations[house]) add('alliance','领地','与'+house+'缔结盟约','需 '+house+'好感达 '+allianceNeed(s)+'、威望 20 · 结盟后互不敌对，可安置流民并参与家族议政',
+      atWar(s,house)?'正与'+house+'交战':standing(s,house)<allianceNeed(s)?'当前好感 '+standing(s,house)+'，需达 '+allianceNeed(s)+' 才可结盟':renownNeed(s,20,'，诸侯才肯与你对等立约'),()=>{
         makeAlliance(s,house);return '你与'+house+'正式缔结盟约。';
     });
   }
@@ -706,7 +718,8 @@ export function createGame(saved) {
   restoreStories(state,FACTIONS);
   expireStories(state,record);
   restoreVoyage(state);
-  restoreLore(state);restoreChains(state);restoreLandmarks(state);restoreHappenings(state);restoreOutposts(state,FACTIONS);restoreTalk(state);restoreFame(state);restoreHouses(state);restoreTitles(state);restoreProduce(state);restoreGear(state);
+  restoreLore(state);restoreChains(state);restoreLandmarks(state);restoreHappenings(state);restoreOutposts(state,FACTIONS);restoreTalk(state);restoreFame(state);restoreHouses(state);restoreTitles(state);restoreProduce(state);restoreGear(state);restoreRealm(state);restoreAmbitions(state);if(!state.tutorial)refreshSuitors(state);
+  if(!state.court||typeof state.court!=='object')state.court={spouse:null,lastCouncil:-1};
   const p = state.player;
   restoreSiegeTrain(p);
   if(p.troopBands!==undefined&&!validTroopBands(p.troopBands,p.roster,p.troops))throw new Error('兵种名册数据无效。');
@@ -737,7 +750,7 @@ export function createGame(saved) {
     if(party===p){
       playerRoster(state);
       // A marshal on the family council drills the household troops.
-      const kit=gearBonus(state),drill=(1+marshalBonus(state))*(1+kit.command/100);status.combat*=drill;status.powerFactor*=drill;
+      const kit=gearBonus(state),drill=(1+marshalBonus(state))*(1+kit.command/100)*(1+combatBonus(state))*(blessed(state)?1.04:1);status.combat*=drill;status.powerFactor*=drill;
       status.power=Math.round(troopStrength(p.troopBands,status.biome)*status.powerFactor)+kit.power;status.gearPower=kit.power;
       status.homeMen=homeMen(p.troopBands,status.biome);
     }
@@ -851,6 +864,8 @@ export function createGame(saved) {
   }
   function tick(seconds) {
     if (pendingBattle || sea.fighting || !Number.isFinite(seconds) || seconds <= 0 || !state.speed) return;
+    // When the house of Valen has no one left to carry it, the campaign stops.
+    if (state.realm?.ended && !state.tutorial) { state.speed = 0; return; }
     let remaining = Math.min(seconds,120) * state.speed;
     while (remaining > .00001) {
       const dt = Math.min(.5,remaining);
@@ -945,7 +960,7 @@ export function createGame(saved) {
       conquest,siege,defense,allyFaction:p.faction,enemyFaction:npc?npc.faction:market.faction,allyName:p.faction?p.faction+'军':'自由小队',
       settlement:site?{...site,faction:market.faction,level:market.level}:null,title,enemyName:npc?npc.name:site.name+'守备军',
       enemyId:npc?.id??null,terrain:ally.biome,routeTerrain:ally.terrain,enemies,allies,troops:p.troops,
-      allyRoster,allyDeployment,enemyRoster:opposition,playerFactors:factors(ally),enemyFactors:factors(enemy),
+      allyRoster,allyDeployment,enemyRoster:opposition,playerFactors:walls&&!defense&&siegeBonus(state)?{...factors(ally),combat:factors(ally).combat*(1+siegeBonus(state))}:factors(ally),enemyFactors:factors(enemy),
       homeMen:homeMen(allyDeployment,ally.biome),enemyHome:!!enemy.homeGround,playerPower:Math.round(troopStrength(allyDeployment,ally.biome)*ally.powerFactor)+(ally.gearPower||0),enemyPower:Math.round(enemies*enemy.powerFactor)+(npc?leaderPower(state,npc):0),weather:state.weather,season:state.season,
       enemyJob:npc?.job||null,hero:state.tutorial?null:heroStats(state)};
     lockTroopPromotion(state,true);
@@ -1004,6 +1019,9 @@ export function createGame(saved) {
     const win = result.outcome === 'victory';
     const training=settleTroopBattle(state,battle.allyDeployment,losses,result,enemyLoss);
     for (const key of ['silver','renown','food','morale']) p[key] += delta[key];
+    // However badly a field goes, the lord's own bodyguard brings him home.
+    let guard = '';
+    if (!state.tutorial && p.troops < 3) { enlistTroops(state,'levy',3-p.troops); guard = ' 三名亲卫护着领主杀出重围。'; }
     pendingBattle = null; state.encounter = null;
     let message;
     if (battle.enemyId) {
@@ -1029,6 +1047,12 @@ export function createGame(saved) {
       market.guardRoster = survivors;
       message = result.outcome === 'retreat' ? '你收拢队伍撤离战场。' : '你的部队退回营地，可以招募援军后再次出阵。';
     }
+    if (win && battle.enemyId) noteAmbition(state,'fieldwin');
+    // Field battles and failed assaults both tell in the war; a taken holding is scored when it changes hands.
+    if (battle.enemyId || (!win && result.outcome !== 'retreat')) message += warEvent(state,battle.enemyFaction,win?'field-win':'field-loss',null,record);
+    if (!state.tutorial && state.realm) state.realm.stress = Math.min(400, Math.max(0, state.realm.stress + (win ? 8 : 25)));
+    if (!state.tutorial && result.outcome==='defeat') message += fallInBattle(state,record);
+    else if (!state.tutorial && win && (result.heroDown || (battle.hero && rollFate('hurt',state.battleSerial,state.day)<.06))) message += ' '+wound(state,result.heroDown?'grave':'light');
     message += witnessBattle(state,battle,result,record);
     message += witnessChainBattle(state,battle,result,record);
     message += consumeSiegeEngines(p,battle,result);
@@ -1038,7 +1062,9 @@ export function createGame(saved) {
       if(win&&!battle.enemyId&&!battle.conquest&&state.stage===6)message += ' '+grantGear(state,'oath',['oathblade'],null,'霜峭堡的守臣连同王冠一并交出了先王的佩剑。');
     }
     message += ' 本战折损 ' + (-delta.troops) + ' 兵。';
+    message += guard;
     record(state,message,win && !battle.enemyId && !battle.conquest ? 'quest' : 'war');
+    const goals=checkAmbitions(state,record);if(goals.length)message+=' '+goals.join(' ');
     return {ok:true,message,delta,training};
   }
   function act(id, siteId) {
@@ -1053,9 +1079,10 @@ export function createGame(saved) {
     record(state, message, kind);
     nobilityDay(state, record);
     // Cloth carried by ship to another harbour completes the first sea trade of the journal chain.
-    const shipped = id === 'sell-cloth' && ['northhaven','southbay'].includes(siteId) && state.sea.claimed && state.sea.moored === siteId;
+    const shipped = id === 'sell-cloth' && ['northhaven','southbay'].includes(siteId) && state.sea.ships.length > 0 && state.sea.moored === siteId;
     const note = shipped ? completeVoyage(state, 'cargo', record) : '';
-    return { ok: true, message: note ? message + ' ' + note : message };
+    const goals = checkAmbitions(state, record).join(' ');
+    return { ok: true, message: [message, note, goals].filter(Boolean).join(' ') };
   }
   const game={
     state,sea,tick,travel,travelTo,move,act,intercept,beginFieldBattle,previewBattle,resolveBattle,evade,marchStatus,fieldReadiness,
@@ -1092,6 +1119,29 @@ export function createGame(saved) {
         equip:(u,slot)=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:equip(state,u,slot),unequip:slot=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:unequip(state,slot),
         buy:run('trade',buyGear),sell:run('trade',sellGear),mend:run('army',mendGear),discard:run('army',discardGear),gift:run('council',giftGear)};
     })(),
+    // The lord's own life and reign (dynasty.js, schemes.js, wars.js, demesne.js). Each action is refused mid-battle.
+    realm:(()=>{
+      const guard=fn=>(...args)=>{
+        if(pendingBattle||state.sea.fighting)return {ok:false,message:'请先结束当前战斗。'};
+        if(state.realm?.ended)return {ok:false,message:'瓦伦家族已经断绝。'};
+        const result=fn(...args);
+        if(result?.ok){const goals=checkAmbitions(state,record);if(goals.length)return {...result,message:result.message+' '+goals.join(' ')};}
+        return result;
+      };
+      const transfer=(site,owner)=>transferSettlement(state,byId[site],owner,Math.max(4,state.sites[site].garrison),false);
+      const logged=r=>{if(r.ok)record(state,r.message,'council');return r;};
+      return {
+        focus:guard(key=>setFocus(state,key)),perk:guard(key=>logged(takePerk(state,key))),legacy:guard(key=>logged(takeLegacy(state,key))),
+        activity:guard(key=>holdActivity(state,key,record)),educate:guard((id,focus)=>setEducation(state,id,focus)),
+        marry:guard(id=>marrySuitor(state,id,record)),match:guard((child,id)=>matchChild(state,child,id,record)),
+        scheme:guard((kind,id)=>startScheme(state,kind,id,record)),abandon:guard(()=>abandonScheme(state)),
+        hook:guard((id,key)=>useHook(state,id,key,record)),expose:guard(id=>exposePlot(state,id,record)),
+        declare:guard((faction,cb,target)=>{const r=declareWar(state,faction,cb,target,SITES,record);if(r.ok)noteAmbition(state,'war');return r;}),
+        peace:guard((id,key)=>{const r=makePeace(state,id,key,transfer,record);if(r.ok&&key==='enforce')noteAmbition(state,'victory');return r;}),
+        build:guard((site,key)=>build(state,site,key,record)),grant:guard((site,id)=>grantFief(state,site,id,record)),revoke:guard(site=>revokeFief(state,site,record))
+      };
+    })(),
+    ambitions:{view:()=>ambitionView(state),check:()=>checkAmbitions(state,record),claim:id=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:claimAmbition(state,id,record)},
     houses:{back:(faction,side)=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:backFeud(state,faction,side,record)},
     landmarks:{view:id=>landmarkView(state,id),act:(id,key)=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:landmarkAct(state,id,key,record)},
     happenings:{view:()=>happeningView(state),act:key=>pendingBattle?{ok:false,message:'请先结束当前战斗。'}:happeningAct(state,key,record)},

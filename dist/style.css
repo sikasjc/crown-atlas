@@ -389,3 +389,17 @@ button.seat-note{width:100%;border:0;border-left:2px solid #a48a55;text-align:le
 .troop-node.regional:not([aria-pressed="true"]){border-color:#5c7a3f;background:#eef2dc}
 .seat-note.region{border-left-color:#5c7a3f;margin-top:2px}.seat-note.region svg{color:#5c7a3f}
 .realm-land{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:2px 0 6px;color:#5a4a30;font-size:11px;line-height:1.5}.realm-land b{padding:0 6px;background:var(--house);color:var(--trim);font:600 10.5px/1.6 var(--serif)}.realm-land svg{color:var(--house)}
+
+/* Dynasty and life ledger */
+.reign-head{display:flex;gap:12px;align-items:flex-start;margin:4px 0 10px}
+.reign-head h3{margin:0}
+.reign-head p{margin:2px 0}
+.reign-traits b{display:inline-block;margin:3px 4px 0 0;padding:1px 7px;border:1px solid currentColor;border-radius:999px;font-size:.78em;font-weight:600;opacity:.85}
+.reign-note{font-size:.88em;line-height:1.55;opacity:.88}
+.reign-bar{margin:4px 0 8px}
+.reign-focus{flex-wrap:wrap}
+.reign-sub{margin:12px 0 4px;font-size:.92em}
+.war-score{margin-top:6px}
+.reign-ended{border-left:3px solid #9a3b30}
+.ambition-next{border-left:3px solid #8a7a45;margin-bottom:6px}
+.ambition-next strong{display:flex;gap:6px;align-items:center}

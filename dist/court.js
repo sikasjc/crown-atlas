@@ -13,7 +13,8 @@ export function createCourt(game){
   const s=game.state;
   const previous=s.court;
   s.court={
-    spouse:CANDIDATES.some(c=>CHARACTERS[c.id].name===previous?.spouse)?previous.spouse:null,
+    // A spouse may be one of the named brides or a match arranged through the dynasty page (state.realm.suitors).
+    spouse:CANDIDATES.some(c=>CHARACTERS[c.id].name===previous?.spouse)||s.realm?.suitors?.some(m=>m.married==='player'&&m.name===previous?.spouse)?previous.spouse:null,
     lastCouncil:Number.isSafeInteger(previous?.lastCouncil)?previous.lastCouncil:-1
   };
   const court=s.court;

@@ -62,14 +62,14 @@ export const LESSONS=[
     task('column','等候收复军出动','关闭名册并继续推进时间（按空格或右下角按钮）。次日灰杉家族将发出收复令，可在“势力外交”追踪敌军。本课请留在关内。','clock','#pause, #speed',s=>s.npcs.some(n=>n.reclaim&&n.target==='westgate')),
     task('repulse','在西风关亲自击退反攻','留在关内继续推进时间。收复军抵达后选择亲自迎战，灵活调度守门、守墙，城防若破则回防内堡守住军旗。','guard',command('fight:reclaim-westgate')+', [data-siege="gate"], [data-siege="keep"]',(s,e)=>siegeResult(s,e,true))
   ]),
-  lesson('voyage','第一次跨港贸易','port','saltport','领航员埃尔莎','潮汐港码头已为你备好首艘圆帆商船“晨潮号”。运一批织布北上北灯港，完成第一笔跨港海贸。',[
+  lesson('voyage','第一次跨港贸易','port','saltport','领航员埃尔莎','你还没有船。先在潮汐港船坞买下圆帆商船“晨潮号”，再运一批织布北上北灯港，完成第一笔跨港海贸。',[
     task('cargo','在潮汐港买入织布','在潮汐港“市集”买入 5 份织布。在目的港卖出前，货物会随队携带。','saltport/市集',button('buy-cloth'),(s,e)=>e?.type==='act'&&e.id==='buy-cloth'&&e.site==='saltport'),
-    task('embark','领取商船并登船','在潮汐港点“港务与船坞”，选择“领取首艘商船并登船”。海图上标明了三座港口、岛屿与暗礁。','harbor',command('seaEmbark'),s=>s.sea.aboard&&s.sea.claimed),
+    task('embark','购船并登船出海','在潮汐港点“港务与船坞”，切到“船队与船坞”，向塞拉买下“晨潮号”（或购置任意船只），再点“登上船队”。有了船、从港口登船，队伍才会化作船队。','shipyard',command('seaCharter')+', '+command('seaBuy:cog')+', '+command('seaEmbark'),s=>s.sea.aboard&&s.sea.claimed),
     task('land','驶到北灯港并下船','在“诸国舆图”选择“驶向北灯港”，抵近泊位后点选“下船进港”，船队会停泊于此。','crossing',command('seaGo:northhaven')+', '+command('seaDock')+', '+button('dock'),s=>held(s,'embark')&&inPort(s,'northhaven')),
     task('sell','在北灯港出售织布','打开北灯港“市集”售出 5 份织布，赚取跨港差价。','northhaven/市集',button('sell-cloth'),(s,e)=>e?.type==='act'&&e.id==='sell-cloth'&&e.site==='northhaven'&&inPort(s,'northhaven'))
   ]),
   lesson('naval','指挥护航舰队','port','saltport','潮汐港水师教习','黑鳍掠夺船团正在港外游弋。用拨给船坞的银币添置战舰，率护航船队打赢一场海战。',[
-    task('warship','购置长桨战舰或重帆舰','在潮汐港点“港务与船坞”，切到“船队与船坞”，购买长桨战舰或楼式重帆舰，与“晨潮号”编成护航船队。','shipyard',command('seaBuy:galley')+', '+command('seaBuy:carrack'),s=>s.sea.ships.some(h=>h.kind==='galley'||h.kind==='carrack')),
+    task('warship','购置长桨战舰或重帆舰','在潮汐港点“港务与船坞”，切到“船队与船坞”，购买长桨战舰或楼式重帆舰，编成你的护航船队。','shipyard',command('seaBuy:galley')+', '+command('seaBuy:carrack'),s=>s.sea.ships.some(h=>h.kind==='galley'||h.kind==='carrack')),
     task('sail','率舰队出港','在船坞点击登船出海。航行时可在“海上船讯”中查看各支船队动向并展开追截。','harbor',command('seaEmbark'),s=>s.sea.aboard),
     task('naval','发出旗语并打赢海战','在“海上船讯”中追截黑鳍掠夺船团并迎战。开战前先选择“旗舰信号”向僚舰发令，再点“升帆交战”；交战中亦可亲自掌舵与齐射。','pirate',command('seaPursue:blackfin')+', '+command('seaFight:blackfin')+', .nv-battle [data-signal="advance"], .nv-battle [data-commit]',(s,e)=>atSeaBattle(e)&&e.result.orders>0)
   ]),

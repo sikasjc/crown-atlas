@@ -1,13 +1,12 @@
-// The Eastern Waters chain in the campaign journal. Five steps take a land lord to sea, from the first hull
-// at Saltport to a victory over the Blackfin raiders. Steps may be finished in any order; each pays out once.
+// The Eastern Waters chain in the campaign journal. Five steps take a land lord to sea, from buying the first hull to a victory over the Blackfin raiders. Steps may be finished in any order; each pays out once.
 import {changeFavor} from './diplomacy.js';
 
 const LEAGUE='潮汐商盟',NORTH='灰杉家族';
 export const VOYAGE_PATRON='潮汐港船坞领班塞拉';
 export const VOYAGE_STEPS=[
-  {id:'claim',title:'领取晨潮号',page:'chart',reward:{renown:2},
-    text:'率队前往潮汐港，在港口点“港务与船坞”，领取首艘圆帆商船“晨潮号”并登船出海。',
-    line:'塞拉在船坞簿上记下晨潮号的首航：“船底刚刮过，帆也补好了。头一趟别贪远，沿着岸走。”'},
+  {id:'claim',title:'置船出海',page:'fleet',reward:{renown:2},
+    text:'你起初没有船。率队到任一港口，在“港务与船坞 → 船队与船坞”购置第一艘船（潮汐港的塞拉愿以 30 银币让出晨潮号），再从船队停泊的港口登船出海。',
+    line:'塞拉在船坞簿上记下你的首航：“船底刚刮过，帆也补好了。头一趟别贪远，沿着岸走。”'},
   {id:'cargo',title:'第一笔海贸',page:'chart',reward:{silver:24,favor:{[LEAGUE]:3}},
     text:'在潮汐港市集买入织布，乘船运到北灯港或南湾港，在当地市集售出。',
     line:'港务所按商盟旧例，给头一回走海路的货主补了一笔脚钱。'},

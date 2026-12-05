@@ -66,7 +66,7 @@ const protect=ok(defense.beginFieldBattle(defense.state.encounter.npcId)).battle
 guard.start();guard.command('gate');for(let i=0;i<2600&&!guard.outcome;i++){guard.command('volley');if(guard.state.gateBroken||guard.state.wallTaken)guard.command('keep');guard.update(.09);}
 assert.equal(guard.outcome,'victory');const defended={token:protect.token,outcome:guard.outcome,report:guard.report()};
 ok(defense.resolveBattle(protect.siteId,defended));observe(defense,'land-result',{config:protect,result:defended});done(defense);
-const trade=setup('voyage');act(trade,'buy-cloth');ok(trade.sea.embark());observe(trade);
+const trade=setup('voyage');act(trade,'buy-cloth');assert.equal(trade.sea.embark().ok,false,'教程也要先买船');ok(trade.sea.charter());ok(trade.sea.embark());observe(trade);
 ok(trade.travel('northhaven'));until(trade,()=>!trade.state.sea.destination&&trade.sea.nearPort()==='northhaven');
 ok(trade.sea.dock());observe(trade);act(trade,'sell-cloth');done(trade);
 const fleet=setup('naval');ok(fleet.sea.buyShip('galley'));observe(fleet);ok(fleet.sea.embark());observe(fleet);ok(fleet.sea.pursue('blackfin'));

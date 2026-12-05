@@ -56,6 +56,8 @@ assert.deepEqual(createGame(game.save()).state,s);
 
 // Independently capturing the quest castle must leave its dynasty reward available later.
 visit(game,'frostwatch');
+assert.equal(game.act('conquer','frostwatch').ok,false,'已有势力的领主须先宣战');
+s.player.renown=Math.max(s.player.renown,25);assert.ok(game.realm.declare(north,'conquest','frostwatch').ok);
 const castle=engage('frostwatch');
 assert.equal(castle.settlement.type,'fort');
 const breached=assault(castle);assert.equal(breached.outcome,'victory');assert.ok(game.resolveBattle('frostwatch',breached).ok);

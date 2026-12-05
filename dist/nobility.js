@@ -4,6 +4,7 @@ import {charmOf} from './gear-data.js';
 import {CHARACTERS,HOUSES,REALMS,REALM_ORDER,COUNCIL,TRAITS,SKILLS,CANDIDATES,CHILD_NAMES,SEATS,PLACES} from './nobles.js';
 import {standing,changeFavor,makeAlliance} from './diplomacy.js';
 import {audienceBar} from './renown.js';
+import {roll as fate,hasPerk,hasLegacy,giftFactor,chancelloryFactor,YEAR as Y_DAYS} from './realm-state.js';
 
 export const BASE_YEAR=1124,YEAR_DAYS=28,SEASON_DAYS=7,ADULT_AGE=16;
 const CROWN='瓦伦家族',NORTH='灰杉家族',LEAGUE='潮汐商盟',CHURCH='晨钟教团',BANNER='鸦旗领';
@@ -42,10 +43,10 @@ export function restoreNobility(s){
   n.crowned=saved.crowned===true||(saved.crowned===undefined&&!!s.won);
   if(whole(saved.nextChild)&&saved.nextChild>0)n.nextChild=saved.nextChild;
   if(whole(saved.wedding)&&saved.wedding>=1&&saved.wedding<=s.day)n.wedding=saved.wedding;
-  if(Array.isArray(saved.children))for(const k of saved.children.slice(0,6)){
+  if(Array.isArray(saved.children))for(const k of saved.children.slice(0,16)){
     if(record(k)&&/^heir\d+$/.test(k.id)&&!n.children.some(c=>c.id===k.id)&&typeof k.name==='string'&&k.name.length<=16&&['m','f'].includes(k.gender)
-      &&whole(k.born)&&k.born>=1&&k.born<=s.day&&known(k.mother)&&Object.hasOwn(TRAITS,k.trait))
-      n.children.push({id:k.id,name:k.name,gender:k.gender,born:k.born,mother:k.mother,trait:k.trait});
+      &&whole(k.born)&&k.born>=1&&k.born<=s.day&&(known(k.mother)||/^suit\d+$/.test(k.mother))&&Object.hasOwn(TRAITS,k.trait)&&(k.father===undefined||/^anc\d+$/.test(k.father)))
+      n.children.push({id:k.id,name:k.name,gender:k.gender,born:k.born,mother:k.mother,trait:k.trait,...(k.father?{father:k.father}:{})});
   }
   const ids=new Set([...Object.keys(CHARACTERS),...n.children.map(k=>k.id)]);
   if(record(saved.dead))for(const [id,day] of Object.entries(saved.dead))if(known(id)&&!CHARACTERS[id].died&&id!=='player'&&whole(day)&&day>=1&&day<=s.day)n.dead[id]=day;
@@ -78,24 +79,65 @@ export function restoreNobility(s){
 const N=s=>s.nobility||restoreNobility(s);
 
 // —— People ——
-function childPerson(s,k){
-  const mother=CHARACTERS[k.mother]||{},father=CHARACTERS.player,age=Math.floor((s.day-k.born)/YEAR_DAYS);
-  const grown=Math.min(1,(age+2)/(ADULT_AGE+2));
-  const skills=Object.fromEntries(SKILLS.map(([key])=>[key,Math.max(1,Math.round((father.skills[key]+(mother.skills?.[key]??6))/2*grown))]));
-  const royal=!!s.won,son=k.gender==='m';
-  return {id:k.id,name:k.name,house:'valen',gender:k.gender,born:yearOf(k.born),bornDay:k.born,father:'player',mother:k.mother,
-    faction:s.player.faction,title:royal?(son?'王子':'公主'):(son?'公子':'小姐'),traits:[k.trait],edu:null,skills,
-    look:'youth',coat:son?'#813f48':'#9a4652',skin:mother.skin||'#c99171',hair:Number(k.id.slice(4))%2?father.hair:(mother.hair||father.hair),
-    crown:royal?'circlet':null,beard:false,
-    place:'随行营地',opening:{好奇:'你的马叫什么名字？它为什么总要甩尾巴？',顽皮:'嘘——别告诉乳母我在这儿。',端庄:'父亲，今日的功课我已经背完了。'}[k.trait],
-    question:'今天学了什么？',answer:{好奇:'学了怎样数星星。先生说北边那颗不会动，我就盯着它看到了半夜。',顽皮:'学了爬墙。先生说那不算功课，可我爬得比谁都高。',端庄:'学了诸领的家训。瓦伦家的是“鸦羽所至，誓约不毁”。'}[k.trait]};
+// Childhood tempers settle into an adult temperament; one more trait comes from a parent.
+const GROWN={好奇:['勤勉','狡诈'],顽皮:['勇敢','急躁'],端庄:['公正','耐心']};
+const NATURAL_FOCUS={好奇:'lea',顽皮:'mar',端庄:'dip'};
+export function focusOf(s,k){return s.realm?.education?.[k.id]||NATURAL_FOCUS[k.trait]||'dip';}
+// The schooling a child receives is fixed on the day it comes of age (see dynasty.js); before then it is a forecast.
+export function schoolingOf(s,k){
+  const fixed=s.realm?.schooled?.[k.id];if(fixed)return fixed;
+  const focus=focusOf(s,k),father=person(s,k.father||'player'),tutor=(father?.skills?.[focus]??6);
+  const level=Math.max(1,Math.min(4,1+Math.floor((tutor+fate('school',k.id)*10)/9)+(hasPerk(s,'tutor')?1:0)+(hasLegacy(s,'erudition')?1:0)));
+  return [focus,level];
 }
+function grownTraits(s,k,father,mother){
+  const pair=GROWN[k.trait]||['勤勉','耐心'],first=pair[fate('temper',k.id)<.5?0:1];
+  const pool=[...(father?.traits||[]),...(mother?.traits||[])].filter(t=>TRAITS[t]&&!TRAITS[t].child&&t!==first&&TRAITS[first]?.opposite!==t);
+  const second=pool.length?pool[Math.floor(fate('blood',k.id)*pool.length)]:null;
+  return second?[first,second]:[first];
+}
+function childPerson(s,k){
+  const fid=k.father||'player',mother=person(s,k.mother)||{},father=person(s,fid)||CHARACTERS.player,age=Math.floor((s.day-k.born)/YEAR_DAYS);
+  const grown=Math.min(1,(age+2)/(ADULT_AGE+2)),adultNow=age>=ADULT_AGE,school=adultNow?schoolingOf(s,k):null;
+  const skills=Object.fromEntries(SKILLS.map(([key])=>[key,Math.max(1,Math.round((father.skills[key]+(mother.skills?.[key]??6))/2*grown)+(school&&school[0]===key?school[1]*2:0))]));
+  const royal=!!s.won,son=k.gender==='m',ours=fid==='player';
+  return {id:k.id,name:k.name,house:'valen',gender:k.gender,born:yearOf(k.born),bornDay:k.born,father:fid,mother:k.mother,
+    faction:s.player.faction,title:royal?(ours?(son?'王子':'公主'):(son?'王弟':'王妹')):(son?'公子':'小姐'),traits:adultNow?grownTraits(s,k,father,mother):[k.trait],edu:school,skills,
+    look:adultNow?(son?'lord':'lady'):'youth',coat:son?'#813f48':'#9a4652',skin:mother.skin||'#c99171',hair:Number(k.id.slice(4))%2?father.hair:(mother.hair||father.hair),
+    crown:royal?'circlet':null,beard:adultNow&&son,
+    place:'随行营地',opening:adultNow?'有什么吩咐？':{好奇:'你的马叫什么名字？它为什么总要甩尾巴？',顽皮:'嘘——别告诉乳母我在这儿。',端庄:'父亲，今日的功课我已经背完了。'}[k.trait],
+    question:adultNow?'近来如何？':'今天学了什么？',answer:adultNow?'一切都好。家里的事，我会替你多看着些。':{好奇:'学了怎样数星星。先生说北边那颗不会动，我就盯着它看到了半夜。',顽皮:'学了爬墙。先生说那不算功课，可我爬得比谁都高。',端庄:'学了诸领的家训。瓦伦家的是“鸦羽所至，誓约不毁”。'}[k.trait]};
+}
+// The head of the house is always "player". After a succession the chair holds a former child or kinsman;
+// the static roll describes only the first lord. Perks and old wounds show in the abilities the ledger reads.
+function rulerPerson(s){
+  const base=CHARACTERS.player,r=s.realm?.ruler,src=r||base,skills={...src.skills};
+  const wise=hasPerk(s,'polymath'),maimed=!!s.realm?.conditions&&Object.hasOwn(s.realm.conditions,'maimed');
+  if(!r&&!wise&&!maimed)return base;
+  if(wise)for(const k of Object.keys(skills))skills[k]++;
+  if(maimed)skills.pro=Math.max(0,skills.pro-2);
+  const female=(r?.gender||base.gender)==='f';
+  return {...base,id:'player',...(r?{name:r.name,gender:r.gender,traits:r.traits,edu:r.edu||null,father:r.father,mother:r.mother,born:r.born,bornDay:r.bornDay,
+    look:female?'lady':'lord',beard:!female}:{}),skills};
+}
+const ancestorPerson=a=>({...CHARACTERS.player,id:a.id,name:a.name,gender:a.gender,born:a.born??yearOf(a.bornDay||1),died:a.died,traits:a.traits,skills:a.skills,edu:a.edu||null,
+  father:a.father,mother:a.mother,spouse:a.spouse||null,faction:null,title:a.title||'先代家主',look:a.gender==='f'?'lady':'lord',beard:a.gender==='m',crown:null});
+const suitorPerson=m=>({id:m.id,name:m.name,house:m.house,gender:m.gender,born:m.born,faction:null,title:m.title,traits:m.traits,skills:m.skills,edu:m.edu||null,
+  look:m.gender==='f'?'lady':'lord',coat:HOUSES[m.house]?.colors?.[0]||'#5b4a3a',skin:'#c99171',hair:m.gender==='f'?'#6a4a32':'#4b3526',crown:null,beard:m.gender==='m',
+  place:'客舍',opening:'幸会。家父说你会来。',question:'近来可好？',answer:'还过得去。'});
 export function person(s,id){
+  if(id==='player')return rulerPerson(s);
   if(Object.hasOwn(CHARACTERS,id))return CHARACTERS[id];
   const k=N(s).children.find(c=>c.id===id);
-  return k?childPerson(s,k):null;
+  if(k)return childPerson(s,k);
+  const a=s.realm?.ancestors?.find(v=>v.id===id);if(a)return ancestorPerson(a);
+  const m=s.realm?.suitors?.find(v=>v.id===id);if(m)return suitorPerson(m);
+  return null;
 }
-export const everyone=s=>[...Object.keys(CHARACTERS),...N(s).children.map(k=>k.id)];
+// Kinsmen who stepped into the chair are the player now and no longer appear on their own.
+const absorbed=s=>new Set([s.realm?.ruler?.from,...(s.realm?.ancestors||[]).map(a=>a.from)].filter(Boolean));
+export const everyone=s=>{const gone=absorbed(s);return [...Object.keys(CHARACTERS).filter(k=>!gone.has(k)),...N(s).children.map(k=>k.id),...(s.realm?.ancestors||[]).map(a=>a.id),
+  ...(s.realm?.suitors||[]).filter(m=>m.married).map(m=>m.id)];};
 export function alive(s,id){const c=person(s,id);return !!c&&!c.died&&!N(s).dead[id];}
 const birth=(s,id)=>{const c=person(s,id);return c.bornDay?yearOf(c.bornDay)+((c.bornDay-1)%YEAR_DAYS)/YEAR_DAYS:c.born;};
 export function ageOf(s,id){
@@ -110,11 +152,15 @@ export function skillOf(s,id,key){return person(s,id)?.skills?.[key]??0;}
 // —— Family ——
 export function spouseId(s){
   const name=s.court?.spouse;
-  return name?CANDIDATES.map(c=>c.id).find(id=>CHARACTERS[id].name===name)||null:null;
+  if(!name)return null;
+  return CANDIDATES.map(c=>c.id).find(id=>CHARACTERS[id].name===name)||s.realm?.suitors?.find(m=>m.married==='player'&&m.name===name)?.id||null;
 }
 export function spouseOf(s,id){
   if(id==='player')return spouseId(s);
   if(id&&spouseId(s)===id)return 'player';
+  if(id&&s.realm?.dowager===id)return s.realm.ancestors.at(-1)?.id||null;
+  const wed=s.realm?.suitors?.find(m=>m.id===id&&m.married);if(wed)return wed.married;
+  const anc=s.realm?.ancestors?.find(a=>a.id===id);if(anc)return anc.spouse||null;
   const c=person(s,id);if(c?.spouse)return c.spouse;
   return Object.keys(CHARACTERS).find(k=>CHARACTERS[k].spouse===id)||null;
 }
@@ -186,7 +232,8 @@ export function kinClass(path){
 // —— Courts and holdings ——
 export function courtList(s){
   const n=N(s),spouse=spouseId(s);
-  return [...new Set([...(spouse&&alive(s,spouse)?[spouse]:[]),...n.children.map(k=>k.id).filter(k=>alive(s,k)),...n.court.filter(k=>alive(s,k))])];
+  const dowager=s.realm?.dowager;
+  return [...new Set([...(spouse&&alive(s,spouse)?[spouse]:[]),...(dowager&&alive(s,dowager)?[dowager]:[]),...n.children.map(k=>k.id).filter(k=>alive(s,k)),...n.court.filter(k=>alive(s,k))])];
 }
 export const inCourt=(s,id)=>courtList(s).includes(id);
 export const guests=s=>N(s).court.filter(id=>alive(s,id));
@@ -218,7 +265,11 @@ export function holderOf(s,site){
   // A county taken in a war over its charter is held by the lord it was taken for (see titles.js).
   const taken=s.titles?.seats?.[site];
   if(taken&&alive(s,taken)&&person(s,taken)?.faction===market.faction)return taken;
-  if(market.faction===BANNER||(market.faction===s.player.faction&&N(s).grants[site]==='player'))return 'player';
+  const mineHere=market.faction===BANNER||(market.faction===s.player.faction&&N(s).grants[site]==='player');
+  // A county the lord has granted to one of his courtiers is held by that vassal (see demesne.js).
+  const vassal=s.realm?.vassals?.[site];
+  if(mineHere&&vassal&&alive(s,vassal))return vassal;
+  if(mineHere)return 'player';
   return rulerOf(s,market.faction);
 }
 export const fiefsOf=(s,id)=>Object.keys(SEATS).filter(site=>holderOf(s,site)===id);
@@ -294,7 +345,7 @@ export function titleOf(s,id){
 export function opinionOf(s,id){
   const c=person(s,id),lines=[],p=s.player,n=N(s);
   if(!c||id==='player'||!alive(s,id))return {value:0,lines};
-  const mine=CHARACTERS.player.traits;
+  const mine=person(s,'player').traits;
   const shared=c.traits.filter(t=>mine.includes(t)),clash=c.traits.filter(t=>mine.some(m=>TRAITS[m]?.opposite===t));
   if(shared.length)lines.push(['性格相合 · '+shared.join('、'),shared.length*8]);
   if(clash.length)lines.push(['性格相冲 · '+clash.join('、'),-clash.length*8]);
@@ -323,6 +374,11 @@ export function opinionOf(s,id){
   if(n.bonds[id])lines.push(['往来交情',n.bonds[id]]);
   for(const [value,reason] of n.memory[id]||[])lines.push([reason,value]);
   if(n.friends.includes(id))lines.push(['挚友',25]);
+  if(hasPerk(s,'amiable'))lines.push(['亲和',5]);
+  if(hasLegacy(s,'kin'))lines.push(['王朝 · 纵横之术',5]);
+  const reign=s.realm?.ruler&&s.day-(s.realm.since||1)<Y_DAYS*2;
+  if(reign)lines.push(['新君初立',hasLegacy(s,'kin')?-5:-10]);
+  if(s.realm?.hooks?.[id])lines.push([s.realm.hooks[id].strong?'被你握有重大把柄':'被你握有把柄',-5]);
   return {value:clamp(lines.reduce((sum,[,v])=>sum+v,0),-100,100),lines};
 }
 export const opinionLabel=v=>v>=60?'敬爱':v>=30?'友善':v>=10?'和睦':v>-10?'平淡':v>-30?'冷淡':'敌视';
@@ -450,7 +506,8 @@ export function presence(s,id){
   return s.player.at===at.site?'':'请先前往'+placeName(at.site)+'。';
 }
 const chatGain=c=>5+(c.traits.includes('合群')?3:0)-(c.traits.includes('孤僻')?2:0);
-const giftGain=c=>c.traits.includes('贪婪')?18:c.traits.includes('慷慨')?8:12;
+const giftGain=(c,s)=>Math.round((c.traits.includes('贪婪')?18:c.traits.includes('慷慨')?8:12)*(s?giftFactor(s).gain:1));
+const giftCost=(s,realm)=>Math.round((realm?RULER_GIFT_COST:GIFT_COST)*giftFactor(s).cost);
 const candidate=id=>CANDIDATES.find(c=>c.id===id);
 
 export function marriageOffer(s,id,{reason:outside=''}={}){
@@ -479,8 +536,8 @@ export function interactions(s,id){
   const n=N(s),here=presence(s,id)||audienceBar(s,id),season=seasonOf(s.day),opinion=opinionOf(s,id).value,grown=adult(s,id);
   const list=[{key:'chat',label:grown?'闲谈叙旧':'陪孩子说说话',note:'好感 +'+chatGain(c),reason:here||(n.talked[id]===season?'本季已经叙谈过':'')}];
   if(!grown)return list;
-  const realm=realmOf(s,id),cost=realm?RULER_GIFT_COST:GIFT_COST;
-  list.push({key:'gift',label:'奉上礼物',note:'银币 −'+cost+' · 好感 +'+giftGain(c)+(realm&&DIPLOMATIC.includes(realm)?' · '+realm+'好感 +6':''),
+  const realm=realmOf(s,id),cost=giftCost(s,realm);
+  list.push({key:'gift',label:'奉上礼物',note:'银币 −'+cost+' · 好感 +'+giftGain(c,s)+(realm&&DIPLOMATIC.includes(realm)?' · '+realm+'好感 +6':''),
     reason:here||(n.gifted[id]===season?'本季已经赠过礼':s.player.silver<cost?'尚缺 '+(cost-s.player.silver)+' 银币（需 '+cost+' 银币）':'')});
   if(candidate(id)&&!spouseId(s)){const offer=marriageOffer(s,id,{reason:here});list.push({key:'propose',label:'提亲',note:offer.detail,reason:offer.reason});}
   if((c.wanderer||c.invitable)&&!n.court.includes(id))list.push({key:'invite',label:'邀请加入宫廷',note:'银币 −'+INVITE_COST+' · 随你同行，可任命为议会成员',
@@ -512,7 +569,7 @@ export function interact(s,key,id){
     return {ok:true,message:'你与'+c.name+'叙谈良久，对方好感 +'+gain+'。',line:adult(s,id)?voice(c,replies.chat):'再给我讲一个骑马的故事吧！'};
   }
   if(key==='gift'){
-    const realm=realmOf(s,id),cost=realm?RULER_GIFT_COST:GIFT_COST,gain=giftGain(c);
+    const realm=realmOf(s,id),cost=giftCost(s,realm),gain=giftGain(c,s);
     s.player.silver-=cost;bond(s,id,gain);n.gifted[id]=season;
     if(realm&&DIPLOMATIC.includes(realm))changeFavor(s,realm,6);
     return {ok:true,message:'你向'+c.name+'奉上 '+cost+' 银币的礼物，对方好感 +'+gain+(realm&&DIPLOMATIC.includes(realm)?'，'+realm+'好感 +6':'')+'。',line:voice(c,replies.gift)};
@@ -545,8 +602,9 @@ function seasonal(s,log){
   const [chancellor,regard]=holder('chancellor');
   if(chancellor){
     const touched=DIPLOMATIC.filter(f=>f!==p.faction&&standing(s,f)>-30);
-    for(const f of touched)changeFavor(s,f,regard);
-    if(touched.length)notes.push('宰相'+person(s,chancellor).name+'斡旋诸侯，'+touched.join('、')+'好感 +'+regard);
+    const gain=chancelloryFactor(s)>1?Math.max(regard+1,Math.round(regard*chancelloryFactor(s))):regard;
+    for(const f of touched)changeFavor(s,f,gain);
+    if(touched.length)notes.push('宰相'+person(s,chancellor).name+'斡旋诸侯，'+touched.join('、')+'好感 +'+gain);
   }
   const [steward,income]=holder('steward');
   if(steward){p.silver+=income;notes.push('总管'+person(s,steward).name+'入账银币 +'+income);}
@@ -558,9 +616,11 @@ function seasonal(s,log){
   }
   if(notes.length)log('家族议会本季奏报：'+notes.join('；')+'。');
   const spouse=spouseId(s);
-  if(spouse&&alive(s,spouse)&&ageOf(s,spouse)<=44&&n.children.length<4){
-    const since=n.children.length?n.children.at(-1).born:n.wedding??0,wait=n.children.length?YEAR_DAYS:SEASON_DAYS;
-    if(s.day-since>=wait&&roll('birth',s.day,n.children.length)<.45){
+  const mine=n.children.filter(k=>(k.father||'player')==='player');
+  const fertile=spouse&&alive(s,spouse)&&ageOf(s,spouse)<=44&&ageOf(s,'player')<=60&&ageOf(s,'player')>=ADULT_AGE;
+  if(fertile&&mine.length<4&&n.children.length<16){
+    const since=mine.length?mine.at(-1).born:n.wedding??0,wait=mine.length?YEAR_DAYS:SEASON_DAYS;
+    if(s.day-since>=wait&&roll('birth',s.day,n.children.length)<.45+(hasLegacy(s,'blood')?.15:0)){
       const index=n.children.length,gender=roll('sex',s.day,index)<.5?'m':'f';
       const names=CHILD_NAMES[gender],used=n.children.filter(k=>k.gender===gender).length;
       const child={id:'heir'+n.nextChild++,name:names[used%names.length]+'·瓦伦',gender,born:s.day,mother:spouse,trait:['好奇','顽皮','端庄'][Math.floor(roll('trait',s.day,index)*3)]};
@@ -569,6 +629,7 @@ function seasonal(s,log){
     }
   }
 }
+export const protectedPerson=(s,id)=>id==="player"||!!CHARACTERS[id]?.resident||!!CHARACTERS[id]?.party||spouseId(s)===id;
 const safe=(s,id)=>id==='player'||!!CHARACTERS[id]?.resident||!!CHARACTERS[id]?.party||spouseId(s)===id;
 function refill(s,faction,seat){
   const n=N(s),taken=Object.values(aiOffices(s,faction)),key=seatById[seat].skill;

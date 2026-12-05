@@ -6,7 +6,7 @@ import { SHIP_TYPES } from './naval-ships.js';
 export { SHIP_TYPES };
 export { REEFS } from './terrain-geography.js';
 export const PORTS = [
-  {id:'saltport', name:'潮汐港', x:53, z:-19, berth:{x:60,z:-19}, product:'织布', faction:'潮汐商盟', description:'潮汐商盟的母港与织布集散地。河口船坞为领主留有一艘圆帆商船“晨潮号”，可由此开启东境海航路。'},
+  {id:'saltport', name:'潮汐港', x:53, z:-19, berth:{x:60,z:-19}, product:'织布', faction:'潮汐商盟', description:'潮汐商盟的母港与织布集散地。河口船坞的领班塞拉手里有一艘待售的圆帆商船“晨潮号”，愿以半价让给头一回出海的领主。'},
   {id:'northhaven', name:'北灯港', x:79, z:-48, berth:{x:86,z:-48}, product:'守备', faction:'灰杉家族', style:'beacon', description:'高耸的石灯塔俯瞰东境北海航道。灰杉家族的沿岸水师常驻于此，巡防南来北往的商船。'},
   {id:'southbay', name:'南湾港', x:70, z:42, berth:{x:77,z:42}, product:'谷物', faction:'潮汐商盟', style:'grand', description:'温暖平缓的南岸良港。周边农庄的谷物汇聚于此装船，顺风北运至北方诸港。'},
   // The harbours of the wider chart: both shores of the West Wind Sea, the Amber Strait, the far east coast and the pine coast.
@@ -130,8 +130,11 @@ function muster({id,name,role,home,target,kinds,haunts}) {
     ships:kinds.map((kind,i)=>ship(id+'-'+i,kind)),ware:'stock',cargo:0,silver:165,
     task:{merchant:'装载货物',navy:'巡查航线',pirate:'巡掠近海'}[role],tradedDay:0};
 }
+// A new lord owns no hull. The household becomes a fleet only after it buys a ship at some harbour's yard and boards it there.
+export const MORNING_TIDE_PRICE=30;
+export const crewOf=ships=>ships.reduce((n,u)=>n+(SHIP_TYPES[u.kind]?.crew||0),0);
 function initialSea() {
-  return {aboard:false,moored:'saltport',ships:[],fleets:flotillas.map(muster),serial:0,claimed:false,route:[],destination:null,
+  return {aboard:false,moored:null,ships:[],fleets:flotillas.map(muster),serial:0,claimed:false,morningTide:false,route:[],destination:null,
     waypoint:null,pursuit:null,encounter:null,grace:0,repath:0,clashes:0,lastBattle:null};
 }
 
@@ -150,7 +153,8 @@ function validRoute(list,from) {
 }
 function validate(s,player) {
   const ids=Array.isArray(s?.fleets)?s.fleets.map(f=>f?.id):[], elapsed=v=>Number.isFinite(v)&&v>=0;
-  if (!(typeof s?.aboard==='boolean' && typeof s.claimed==='boolean' && portId(s.moored) && integer(s.serial) && integer(s.clashes) &&
+  if (s && s.morningTide===undefined) s.morningTide=s.ships?.some?.(u=>u?.name==='晨潮号')||false;
+  if (!(typeof s?.aboard==='boolean' && typeof s.claimed==='boolean' && typeof s.morningTide==='boolean' && (portId(s.moored) || (s.moored===null && !s.ships?.length && !s.aboard)) && integer(s.serial) && integer(s.clashes) &&
       validShips(s.ships) && (!s.aboard || (s.ships.length && wet(player))) && validRoute(s.route,player) &&
       (s.destination===null || portId(s.destination)) && (s.pursuit===null || ids.includes(s.pursuit)) && (s.waypoint===null || wet(s.waypoint)) &&
       (s.encounter===null || (ids.includes(s.encounter) && FLEET_ROLES[s.encounter]==='pirate')) && elapsed(s.grace) && elapsed(s.repath) &&
@@ -191,44 +195,72 @@ export function createMaritime(state,record,unitPrice,landBattle) {
   const portNear = pos => PORTS.find(port=>distance(port.berth,pos)<4.5 && clearPassage(pos,port.berth))?.id || null;
   const nearPort = ()=>sea.aboard ? portNear(p) : portId(p.at) ? p.at : null;
   let battle=null;
-  const portReady=()=>!battle && !landBattle() && !sea.aboard && p.at===sea.moored;
+  // The family yard is wherever the fleet lies at anchor. A lord with no hull may buy one at any harbour.
+  const yardAt=()=>!battle && !landBattle() && !sea.aboard && portId(p.at) ? (!sea.ships.length || p.at===sea.moored ? p.at : null) : null;
+  const portReady=()=>!!yardAt();
   function stop() {sea.route=[];sea.destination=null;sea.pursuit=null;sea.waypoint=null;}
   function land(id) {
     const target=ports[id]; Object.assign(p,points(target),{at:id,route:[],destination:null,pursuit:null,waypoint:null});
     sea.aboard=false;sea.moored=id;sea.encounter=null;stop();
   }
+  const capacity=()=>crewOf(sea.ships);
   function embark() {
     if (battle || landBattle() || sea.aboard || !portId(p.at)) return no('请先率领队伍到港口登船。');
-    if (p.at!==sea.moored) return no('家族船队停泊在'+ports[sea.moored].name+'。');
-    if (!sea.ships.length && !sea.claimed) {
-      sea.ships.push(ship('hull-'+(++sea.serial),'cog','晨潮号'));sea.claimed=true;
-    }
-    if (!sea.ships.length) return no('请先在港口购置船舶。');
+    if (!sea.ships.length) return no('你还没有船。先在'+ports[p.at].name+'的船坞购置一艘船，才能从港口出海。');
+    if (p.at!==sea.moored) return no('家族船队停泊在'+ports[sea.moored].name+'。可以率队前往，或在本港雇引水人把船队调来。');
+    if (p.troops>capacity()) return no('船位不足：队伍 '+p.troops+' 人，船队只能载 '+capacity()+' 人。请再添置船只。');
     stop(); Object.assign(p,ports[p.at].berth,{at:null,route:[],destination:null,pursuit:null,waypoint:null});
     sea.aboard=true;sea.grace=6;state.encounter=null;
-    const msg='家族船队离开'+ports[sea.moored].name+'，共 '+sea.ships.length+' 艘船舶。';log(msg);return ok(msg);
+    const msg='队伍在'+ports[sea.moored].name+'登船，家族船队共 '+sea.ships.length+' 艘、可载 '+capacity()+' 人，驶出港口。';log(msg);return ok(msg);
   }
   function dock() {
     if (!sea.aboard || battle || sea.encounter) return no('当前无法靠岸。');
     const id=nearPort();if (!id) return no('请先驶入港口泊位。');
     land(id);const msg='船队停泊在'+ports[id].name+'，随从已经登岸，可以继续陆上行军。';log(msg);return ok(msg);
   }
+  function commission(hull,cost,here) {
+    if (!sea.ships.length) sea.moored=here;
+    sea.ships.push(hull);sea.claimed=true;p.silver-=cost;
+  }
   function buyShip(kind) {
-    const spec=SHIP_TYPES[kind];
-    if (!Object.hasOwn(SHIP_TYPES,kind) || !portReady()) return no('请在家族船队停泊的船坞购买船舶。');
+    const spec=SHIP_TYPES[kind],here=yardAt();
+    if (!Object.hasOwn(SHIP_TYPES,kind) || !here) return no(sea.ships.length&&portId(p.at)&&!sea.aboard?'家族船队停泊在'+ports[sea.moored].name+'，新船只能在那里的船坞编入。':'请在港口的船坞购买船舶。');
     if (sea.ships.length>=6) return no('家族船队最多可编入 6 艘船。');
     if (p.silver<spec.price) return no('购船所需银币不足。');
-    const hull=ship('hull-'+(++sea.serial),kind,spec.name+' · '+sea.serial+' 号');
-    // A purchased vessel may be commissioned before the initial grant is collected.
-    if (!sea.claimed) {
-      sea.ships.push(ship('hull-'+(++sea.serial),'cog','晨潮号'));sea.claimed=true;
-    }
-    sea.ships.push(hull);p.silver-=spec.price;
-    const msg=hull.name+'编入家族船队，花费 '+spec.price+' 银币。';log(msg,'trade');return ok(msg);
+    const hull=ship('hull-'+(++sea.serial),kind,spec.name+' · '+sea.serial+' 号'),first=!sea.ships.length;
+    commission(hull,spec.price,here);
+    const msg=hull.name+'在'+ports[here].name+'船坞编入家族船队，花费 '+spec.price+' 银币。'+(first?'从此你有了自己的船队，可在这里登船出海。':'');log(msg,'trade');return ok(msg);
+  }
+  // Sera at Saltport lets the Morning Tide go at half price, once, to a lord taking to the sea.
+  function charter() {
+    const here=yardAt();
+    if (here!=='saltport') return no('晨潮号停在潮汐港的滑道上，须亲自到那里的船坞与塞拉议价。');
+    if (sea.morningTide) return no('晨潮号已经归你了。');
+    if (sea.ships.length>=6) return no('家族船队最多可编入 6 艘船。');
+    if (p.silver<MORNING_TIDE_PRICE) return no('塞拉要 '+MORNING_TIDE_PRICE+' 银币的定钱。');
+    const first=!sea.ships.length;
+    commission(ship('hull-'+(++sea.serial),'cog','晨潮号'),MORNING_TIDE_PRICE,here);sea.morningTide=true;
+    const msg='塞拉收下 '+MORNING_TIDE_PRICE+' 银币，把晨潮号的船契递给你。'+(first?'这是你的第一艘船，可以就在潮汐港登船出海。':'晨潮号编入家族船队。');log(msg,'trade');return ok(msg);
+  }
+  // A pilot crew brings the moored fleet round to the harbour where the lord is standing.
+  function summonCost(to) {
+    if (!sea.ships.length || !portId(sea.moored) || !portId(to) || to===sea.moored) return 0;
+    const legs=seaRoute(ports[sea.moored].berth,ports[to].berth);
+    let length=0,from=ports[sea.moored].berth;for (const q of legs) {length+=distance(from,q);from=q;}
+    return legs.length ? Math.ceil(sea.ships.length*(6+length*.09)) : 0;
+  }
+  function summon() {
+    if (battle || landBattle() || sea.aboard || !portId(p.at)) return no('请先率领队伍抵达港口。');
+    if (!sea.ships.length) return no('你还没有船可调。');
+    if (p.at===sea.moored) return no('船队就泊在这里。');
+    const cost=summonCost(p.at);if (!cost) return no('两港之间没有可通行的海路。');
+    if (p.silver<cost) return no('雇引水人调船需要 '+cost+' 银币。');
+    const from=ports[sea.moored].name;p.silver-=cost;sea.moored=p.at;
+    const msg='引水人把家族船队从'+from+'开到'+ports[p.at].name+'，花费 '+cost+' 银币。';log(msg,'travel');return ok(msg);
   }
   const repairCost=()=>Math.ceil(sea.ships.reduce((n,u)=>n+u.maxHp-u.hp,0)/5);
   function repair() {
-    if (!portReady()) return no('请在船队停泊的船坞整修。');
+    if (!portReady() || !sea.ships.length) return no('请在船队停泊的船坞整修。');
     const cost=repairCost();if (!cost) return no('全队船体完好。');
     if (p.silver<cost) return no('修船所需银币不足。');
     for (const u of sea.ships) u.hp=u.maxHp;
@@ -446,6 +478,6 @@ export function createMaritime(state,record,unitPrice,landBattle) {
     return {biome:'海域',terrain,speed,power:fleetPower(sea.ships),morale:p.morale,moraleRate:0,troops:sea.ships.length,
       passable:true,onRoad:false,speedFactor:weatherSpeed[state.weather]||1,powerFactor:1,combat:1};
   }
-  return {nearPort,embark,dock,buyShip,repairCost,repair,sailTo,sailPoint:(x,z)=>plot({x,z},null),move,pursue,trade,beginBattle,resolveBattle,
+  return {nearPort,yardAt,capacity,embark,dock,buyShip,charter,summon,summonCost,repairCost,repair,sailTo,sailPoint:(x,z)=>plot({x,z},null),move,pursue,trade,beginBattle,resolveBattle,
     evade,status,tick,get fighting(){return !!battle;}};
 }

@@ -425,4 +425,4 @@ export const CANDIDATES = [
   {id:'edith',dowry:28},
   {id:'mirela',dowry:40}
 ];
-export const CHILD_NAMES = {m:['奥斯瑞克','瓦尔特','阿兰'],f:['艾莉诺','海伦娜','茉德']};
+export const CHILD_NAMES = {m:['奥斯瑞克','瓦尔特','阿兰','埃德蒙','戈弗雷','理查','亨利','西蒙'],f:['艾莉诺','海伦娜','茉德','罗薇娜','塞西莉','伊莎多拉','阿格妮丝','贝雅特丽丝']};

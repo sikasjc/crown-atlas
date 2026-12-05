@@ -35,6 +35,8 @@ import { seatStyle, realmLegend } from './houses.js';
 import { outputLine, outputsOf, makersOf, lordShare } from './produce.js';
 import { gearPage, shopPage, kitStrip } from './gear-ui.js';
 import { titlesPage } from './titles-ui.js';
+import { reignPage, schemeButtons, ambitionsPage, ambitionGoal } from './realm-ui.js';
+import { schemeBar } from './schemes.js';
 import { SHOPS } from './gear.js';
 
 const $ = selector => document.querySelector(selector);
@@ -42,10 +44,10 @@ const sites = Object.fromEntries(SITES.map(s=>[s.id,s]));
 const numbers = ['零','一','二','三','四','五'];
 const romanNames = {ravenhold:'RAVENHOLD',ashford:'ASHFORD',goldfield:'GOLDFIELD',westgate:'WESTGATE',saltport:'SALTPORT',frostwatch:'FROSTWATCH',reedmoor:'REEDMOOR',dawnabbey:'DAWN ABBEY',northhaven:'NORTH HAVEN',southbay:'SOUTH BAY',ironvale:'IRONVALE',cedarfall:'CEDARFALL',icebay:'ICE BAY',westmead:'WESTMEAD',vinehill:'VINE HILL',saltpans:'SALT PANS',eyrie:'EYRIE',stonewell:'STONEWELL',thornpass:'THORN PASS',millbrook:'MILLBROOK',highmoor:'HIGHMOOR',larkfield:'LARKFIELD',honeyvale:'HONEYVALE',thornwick:'THORNWICK',lampabbey:'LAMP ABBEY',amberhall:'AMBERHALL',oliveford:'OLIVEFORD',sunmarch:'SUNMARCH',pinehold:'PINEHOLD',manefold:'MANEFOLD',stonecrown:'STONECROWN',reedmere:'REEDMERE',twinmoon:'TWINMOON',mistmere:'MISTMERE',whitesail:'WHITESAIL',staghaven:'STAG HAVEN',goldsail:'GOLDSAIL',pearlhaven:'PEARL HAVEN',pinehaven:'PINE HAVEN'};
 const resourceTypes = [['silver','银币','coin'],['food','粮草','wheat'],['troops','兵力','swords'],['renown','威望','star']];
-const sections = [['map','王国地图','map'],['military','战场军情','swords'],['gear','行装','armor'],['quest','任务手记','book'],['realm','领地名册','castle'],['nobles','诸侯宫廷','crown'],['events','王国纪事','feather']];
+const sections = [['map','王国地图','map'],['military','战场军情','swords'],['gear','行装','armor'],['quest','任务手记','book'],['realm','领地名册','castle'],['nobles','诸侯宫廷','crown'],['reign','王朝与生活','star'],['events','王国纪事','feather']];
 const chapters = {gear:['ARMS & HARNESS','行装与坐骑'],gearshop:['OUTFITTER','铺子'],diplomacy:['DIPLOMACY','势力外交'],estate:['ESTATE SURVEY','领地发展'],heraldry:['HOUSE HERALDRY','势力纹章'],harbor:['HARBOURS & SEAS','港务与航海'],fleet:['FLEET INTELLIGENCE','海上船讯'],military:['FIELD COMMAND','战场军情'],contact:['FIELD ENCOUNTER','野外遭遇'],court:['DYNASTIC COUNCIL','家族议事'],lord:['HOUSE VALEN','领主与部队'],quest:['CAMPAIGN JOURNAL','任务手记'],realm:['GAZETTEER','领地名册'],events:['ROYAL CHRONICLE','王国纪事'],settings:['CAMPAIGN SETTINGS','战役设置'],npc:['ON THE ROAD','行军队伍'],victory:['THE CORONATION','鸦境加冕']};
 chapters.academy=['FIELD MANUAL','新手教程'];
-Object.assign(chapters,{nobles:['GREAT HOUSES','诸侯宫廷'],peer:['CHARACTER','人物'],dynasty:['DYNASTY','家族谱系'],codex:['GAZETTEER OF THE MARCHES','鸦境志'],landmark:['OFF THE ROAD','野外地标'],happening:['ON THE MARCH','路途见闻'],outpost:['STRONGHOLD','据点'],titles:['TITLES & CLAIMS','头衔谱牒']});
+Object.assign(chapters,{nobles:['GREAT HOUSES','诸侯宫廷'],peer:['CHARACTER','人物'],dynasty:['DYNASTY','家族谱系'],codex:['GAZETTEER OF THE MARCHES','鸦境志'],landmark:['OFF THE ROAD','野外地标'],happening:['ON THE MARCH','路途见闻'],outpost:['STRONGHOLD','据点'],titles:['TITLES & CLAIMS','头衔谱牒'],reign:['DYNASTY & LIFE','王朝与生活']});
 const route=screenRoute(location.hash),course=getLesson(route.lesson);
 const keyName=course?lessonKey(course.id):campaignKey(route.slot);
 const lessonExitLabel=route.slot?'返回正式战役':'返回主菜单';
@@ -57,7 +59,7 @@ let estateId=null,houseFilter='all',peerId=null,dynastyKey=null,ledgerTrail=[];
 let gearPick=null,gearNote='',gearGift=null,shopSite=null,titleNote='',realmMode='realm';
 let harborPage='chart',requestedHarbor=null,fleetId=null,militaryPage='scouts',three=null,inBattle=false,atlas=null,selected=null,siteTab=null,section=null,npcId=null,lastPanelKey='',pauseSpeed=1;
 let sound=false,audioContext=null,toastTimer,confirmRestart=false,settingsMessage='';
-let journalPage='main',shownRank=null,landmarkId=null,outpostId=null,sceneLine='',seenMarks=new Set(),shownHappening=null;
+let reignTab='lord',reignFocus=null,journalPage='main',shownRank=null,landmarkId=null,outpostId=null,sceneLine='',seenMarks=new Set(),shownHappening=null;
 const held=new Set();
 const conversations={
   changed(){learn();save();chime();renderHud();renderSite(true);if($('#ledger').open)renderLedger();},
@@ -447,7 +449,8 @@ function renderLedger(){
     case 'landmark':body.innerHTML=landmarkPage(game,landmarkId,sceneLine);break;
     case 'happening':body.innerHTML=happeningPage(game);break;
     case 'outpost':body.innerHTML=outpostPage(game,outpostId,settingsMessage);break;
-    case 'peer':body.innerHTML=characterPage(s,peerId);break;
+    case 'peer':body.innerHTML=characterPage(s,peerId)+(course?'':schemeButtons(s,peerId,schemeBar));break;
+    case 'reign':body.innerHTML=reignPage(game,SITES,reignTab,reignFocus)+(settingsMessage?'<div class="modal-status" role="status">'+safe(settingsMessage)+'</div>':'');break;
     case 'dynasty':body.innerHTML=housePage(s,dynastyKey);break;
     case 'titles':body.innerHTML=titlesPage(game,titleNote);break;
     case 'academy':
@@ -474,11 +477,12 @@ function renderLedger(){
       const atPost=s.contract&&!s.sea.aboard&&p.at===s.contract.target&&postClerk;
       const pendingId=!course&&s.happenings.pending?.id,chains=course?[]:activeChains(s);
       const errands=Object.values(s.stories).filter(r=>r.phase!=='closed').length+(s.contract?1:0);
-      const tabs=[['main','主线',s.won?0:1],...(course?[]:[['chains','纪事',chains.length+(pendingId?1:0)]]),['errands','委托',errands],
+      const goals=course?null:game.ambitions.view();
+      const tabs=[...(course?[]:[['ambitions','志向',goals.unclaimed||goals.total-goals.count]]),['main','主线',s.won?0:1],...(course?[]:[['chains','纪事',chains.length+(pendingId?1:0)]]),['errands','委托',errands],
         ...(course?[]:[['sea','航海',0],['wilds','见闻录',0]])];
       if(!tabs.some(([id])=>id===journalPage))journalPage='main';
       let html='<div class="military-tabs journal-tabs" role="tablist">'+tabs.map(([id,label,n])=>'<button role="tab" class="'+(id===journalPage?'selected':'')+'" aria-selected="'+(id===journalPage)+'" data-command="journal:'+id+'">'+label+(n?'<b>'+n+'</b>':'')+'</button>').join('')+'</div>';
-      if(journalPage==='main')html+='<div class="eyebrow">第'+numbers[q.chapter]+'章 / 共四章 · 总进度 '+q.stage+' / '+q.totalSteps+'</div><h3>'+q.title+'</h3>'+
+      if(journalPage==='main')html+=(goals?.next?ambitionGoal(goals.next):'')+'<div class="eyebrow">第'+numbers[q.chapter]+'章 / 共四章 · 总进度 '+q.stage+' / '+q.totalSteps+'</div><h3>'+q.title+'</h3>'+
         '<div class="fame-bar chapter-bar" role="img" aria-label="主线进度 '+q.stage+' / '+q.totalSteps+'"><i style="width:'+Math.round(q.stage/q.totalSteps*100)+'%"></i></div><p>'+q.description+'</p>'+
         (s.won?'':'<div class="quest-brief"><strong>当前目标与准备</strong><p>'+safe(mainQuestGuide(q))+'</p></div>')+
         '<ul class="quest-list">'+q.steps.map(step=>'<li class="'+(step.done?'done':'')+'"><i></i>'+safe(step.text)+(step.done?'（已完成）':'')+'</li>').join('')+'</ul>'+
@@ -488,6 +492,7 @@ function renderLedger(){
         (pendingId?row('happening','路途见闻 · '+HAPPENINGS[pendingId].title,'有一件事等你决断','feather'):'')+
         '<details class="story-notes"><summary>战役全章总览 · 已完成 '+q.stage+' / '+q.totalSteps+' 步</summary>'+questOverview()+'</details>'+
         (course?'':row('academy','新手教程','在独立练习中演练行军、军务、航海与领地治理','book'));
+      else if(journalPage==='ambitions')html+=ambitionsPage(goals);
       else if(journalPage==='chains')html+=(pendingId?row('happening','路途见闻 · '+HAPPENINGS[pendingId].title,'有一件事等你决断','feather'):'')+chainJournal(s);
       else if(journalPage==='errands')html+='<h4>驿站公文</h4>'+(s.contract?row(atPost?'talk:'+postClerkId+':post':'site:'+s.contract.target,atPost?'向'+postClerk.name+'交付密封公文':'送信至'+postTarget.name,'从'+sites[s.contract.from].name+'发往'+postTarget.name+'（收件：'+postClerk.role+postClerk.name+'）· 银币 +'+s.contract.reward+' · 威望 +2 · '+s.sites[s.contract.target].faction+'好感 +4','scroll'):
           '<p>当前未承接驿站公文。前往各地驿站可接单送信，赢取银币、威望与当地势力好感（累计已完成 '+s.contractCount+' 件）。</p>')+personalJournal(s,sites);
@@ -509,7 +514,8 @@ function renderLedger(){
         '<h4>行军队伍</h4>'+s.npcs.map(n=>row('npc:'+n.id,n.name,n.task+(sites[n.target]?' · '+sites[n.target].name:''),'horse')).join('');
       break;
     case 'lord':
-      body.innerHTML='<div class="lord-profile">'+knight()+'<div><h3>埃德里克·瓦伦</h3><p>'+safe(p.faction||'无势力')+' · '+(s.won?'鸦境之王':p.faction?'领主':'自由骑手')+'</p></div></div><div class="roster">'+[['随从',p.troops],['威望',p.renown],['粮草',p.food],['织布',p.cloth]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+(course?'':famePanel()+cargoPanel())+'<h4>行军与补给</h4><p>'+ (s.sea.aboard?'领主正率船队航行于东境海':p.pursuit?'正在追截'+(s.npcs.find(n=>n.id===p.pursuit)?.name||'敌军'):p.destination?'正在前往'+sites[p.destination].name:p.waypoint?'正在向选定地点行军':p.at?'队伍驻扎在'+sites[p.at].name:'队伍驻扎在野外')+'。每日消耗 '+Math.max(1,Math.ceil(p.troops/10))+' 粮草，可在各地市集或村庄补给。正规新兵须于本方势力领地招募，自由骑手可在市镇雇用独立佣兵。</p>'+row('diplomacy','查看势力外交','查看诸侯好感、盟约与收复军动向','banner')+'<h4>领地与盟友</h4><p>'+ (s.estate?'金穗庄园谷仓已修缮，每日按收成收取田租。':'可在金穗庄园出资修缮谷仓，次日起按日收取田租。')+'<br>缔盟势力：'+(Object.keys(s.relations).filter(k=>s.relations[k]).map(safe).join('、')||'尚未缔结盟约')+'。</p>'+(course?'':row('gear','行装与坐骑',gearLine(),'armor'))+row('milarmy','查看部队编制','查看兵种路线、晋升老兵或招募新兵','swords')+row('court','召集家族议会',s.court.spouse?'现任配偶 · '+s.court.spouse:'议会职位、季节政令与家族婚约','shield')+row('nobles','诸侯宫廷','各势力统治者、继承人、议会与家族','crown')+row('peer:player','你的人物卡','能力、性格与家人','feather')+row('locate','在地图上定位队伍','','locate');
+      body.innerHTML='<div class="lord-profile">'+knight()+'<div><h3>'+safe(peerOf(s,'player').name)+'</h3><p>'+safe(p.faction||'无势力')+' · '+(s.won?'鸦境之王':p.faction?'领主':'自由骑手')+'</p></div></div><div class="roster">'+[['随从',p.troops],['威望',p.renown],['粮草',p.food],['织布',p.cloth]].map(([k,v])=>'<div><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+(course?'':famePanel()+cargoPanel())+'<h4>行军与补给</h4><p>'+ (s.sea.aboard?'领主正率船队航行于东境海':p.pursuit?'正在追截'+(s.npcs.find(n=>n.id===p.pursuit)?.name||'敌军'):p.destination?'正在前往'+sites[p.destination].name:p.waypoint?'正在向选定地点行军':p.at?'队伍驻扎在'+sites[p.at].name:'队伍驻扎在野外')+'。每日消耗 '+Math.max(1,Math.ceil(p.troops/10))+' 粮草，可在各地市集或村庄补给。正规新兵须于本方势力领地招募，自由骑手可在市镇雇用独立佣兵。</p>'+row('diplomacy','查看势力外交','查看诸侯好感、盟约与收复军动向','banner')+'<h4>领地与盟友</h4><p>'+ (s.estate?'金穗庄园谷仓已修缮，每日按收成收取田租。':'可在金穗庄园出资修缮谷仓，次日起按日收取田租。')+'<br>缔盟势力：'+(Object.keys(s.relations).filter(k=>s.relations[k]).map(safe).join('、')||'尚未缔结盟约')+'。</p>'+(course?'':row('gear','行装与坐骑',gearLine(),'armor'))+row('milarmy','查看部队编制','查看兵种路线、晋升老兵或招募新兵','swords')+row('court','召集家族议会',s.court.spouse?'现任配偶 · '+s.court.spouse:'议会职位、季节政令与家族婚约','shield')+row('nobles','诸侯宫廷','各势力统治者、继承人、议会与家族','crown')+row('peer:player','你的人物卡','能力、性格与家人','feather')+row('locate','在地图上定位队伍','','locate');
+      if(!course)body.insertAdjacentHTML('afterbegin',row('reign','王朝与生活','健康与压力、生活方式、家族与继承、阴谋、战争与亲领','star'));
       break;
     case 'court': {
       const options=court.decisions(),spouse=spouseId(s),kinRealm=spouse&&peerOf(s,spouse).faction;
@@ -588,7 +594,10 @@ function famePanel(){
     '<p class="story-meta">威望还决定谁肯见你：各家之主须 30 威望、伯爵与廷臣须 20 威望方肯通传（血亲与本家主君的廷臣例外）；缔结盟约须 20 威望；不少任务链要等名声够响才有人开口相托。野战落败会折损威望。</p></details>';
 }
 function respond(result){
-  if(!result)return;notify(result.message);if(result.ok){chime();save();}
+  if(!result)return;
+  // A goal on the ambitions ladder reached by this action is announced with it.
+  const goals=result.ok&&!course?game.ambitions.check():[];
+  notify(goals.length?result.message+' '+goals.join(' '):result.message);if(result.ok){chime(!!goals.length);save();}
   renderHud();renderSite(true);
 }
 $('#site-panel').addEventListener('click',async event=>{
@@ -602,6 +611,7 @@ $('#site-panel').addEventListener('click',async event=>{
   if(btn.dataset.act==='estate-report'){estateId=selected;return openLedger('estate');}
   if(btn.dataset.act==='outfitter'&&!btn.disabled){shopSite=selected;gearNote='';gearGift=null;return openLedger('gearshop');}
   if(btn.dataset.act==='harbor'){harborPage='chart';return openLedger('harbor');}
+  if(btn.dataset.act==='declare'&&!btn.disabled){reignTab='war';reignFocus=selected;settingsMessage='';ledgerTrail=[];return openLedger('reign');}
   if(btn.dataset.act==='dock'){const outcome=game.sea.dock();if(outcome.ok)learn();respond(outcome);return;}
   if(btn.dataset.act==='travel'){
     if(!s.speed)s.speed=pauseSpeed;
@@ -653,7 +663,7 @@ async function seaCommand(cmd,id){
     settingsMessage=result.message;return renderLedger();
   }
   const travel=cmd==='seaGo'||cmd==='seaPursue';
-  const actions={seaGo:()=>game.travel(id),seaPursue:()=>api.pursue(id),seaBuy:()=>api.buyShip(id),seaRepair:()=>api.repair(),seaTrade:()=>api.trade(id),seaEmbark:()=>api.embark(),seaDock:()=>api.dock(),seaEvade:()=>api.evade()};
+  const actions={seaGo:()=>game.travel(id),seaPursue:()=>api.pursue(id),seaBuy:()=>api.buyShip(id),seaCharter:()=>api.charter(),seaSummon:()=>api.summon(),seaRepair:()=>api.repair(),seaTrade:()=>api.trade(id),seaEmbark:()=>api.embark(),seaDock:()=>api.dock(),seaEvade:()=>api.evade()};
   const result=actions[cmd]?.();
   if(!result)return;
   if(result.ok)learn();
@@ -783,6 +793,8 @@ $('#ledger-body').addEventListener('click',async e=>{
     if(result.ok){save();chime();}
     titleNote=result.message;notify(result.message);renderHud();renderLedger();return;
   }
+  if(cmd==='claim'){const r=game.ambitions.claim(id);settingsMessage='';notify(r.message);if(r.ok){chime(true);save();}renderHud();renderLedger();return;}
+  if(cmd==='goto'&&['military','realm'].includes(id)){if(id==='military')militaryPage='scouts';ledgerTrail=[];return openLedger(id);}
   if(cmd==='journal'){journalPage=id;renderLedger();$('#ledger').scrollTop=0;$('.journal-tabs .selected')?.focus({preventScroll:true});return;}
   if(cmd==='codex')return visitLedger('codex');
   if(cmd==='happening')return visitLedger('happening');
@@ -811,6 +823,17 @@ $('#ledger-body').addEventListener('click',async e=>{
   if(cmd==='peer'&&peerOf(s,id))return visitLedger('peer',()=>{peerId=id;});
   if(cmd==='dynasty'&&id)return visitLedger('dynasty',()=>{dynastyKey=id;});
   if(cmd==='peertalk')return speak('peer-'+id,undefined,button);
+  if(cmd==='reign'){if(!id){reignFocus=null;settingsMessage='';return visitLedger('reign');}reignTab=id;settingsMessage='';renderLedger();$('#ledger').scrollTop=0;return;}
+  if(cmd==='rl'||cmd==='scheme'){
+    const [a,b,c]=(choice||'').split('|'),api=game.realm;
+    const run={focus:()=>api.focus(choice),perk:()=>api.perk(choice),legacy:()=>api.legacy(choice),activity:()=>api.activity(choice),educate:()=>api.educate(a,b),
+      marry:()=>api.marry(choice),match:()=>api.match(a,b),abandon:()=>api.abandon(),hook:()=>api.hook(a,b),expose:()=>api.expose(choice),
+      declare:()=>api.declare(a,b,c),peace:()=>api.peace(a,b),build:()=>api.build(a,b),grant:()=>api.grant(a,b),revoke:()=>api.revoke(choice)};
+    const result=cmd==='scheme'?api.scheme(choice,id):run[id]?.();
+    if(!result)return;
+    settingsMessage=result.message;if(result.ok){save();chime();}
+    notify(result.message);renderHud();renderSite(true);renderLedger();return;
+  }
   if(cmd==='peeract'||cmd==='appoint'){
     const result=cmd==='peeract'?game.nobility.interact(id,choice):game.nobility.appoint(id,choice||null);
     settingsMessage=result.message;if(result.ok){learn();save();chime();}
@@ -914,7 +937,9 @@ export function openCampaign(file){
     game=file.game;lastSaved=file.raw;
     storageAvailable=!Object.hasOwn(history.state?.crownSlots||{},keyName);
   }
-  s=game.state;p=s.player;court=createCourt(game);pauseSpeed=s.speed||1;
+  s=game.state;p=s.player;court=createCourt(game);
+  // Opening the page with ?debug exposes the running campaign to the browser console for accelerated playtests.
+  if(new URLSearchParams(location.search).has('debug'))window.__crown={game,get state(){return s},court,renderHud,renderLedger,openLedger,save};pauseSpeed=s.speed||1;
   playerRoster(s);s.houseColors=applyFactionColors(s.houseColors);
   conversation=createDialogueWindow(game,()=>three,conversations);
   seenMarks=new Set(Object.keys(s.landmarks));shownHappening=null;shownRank=s.fame?.rank??null;
